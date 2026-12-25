@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: Reasons in behaviours: read-verb-loading.spec.md:32 'because the detail document is built from the workflow's definition', :39 'because the verb read the thread's checkpoint'; last-gate-decisions.spec.md:53 LGD-B5 'because the thread keeps it only for the last judged attempt'. Two readings: STL-B1 prints lines for several selectors with no --full while STL-B10 refuses only --short with -…",
+      "fix": "Drop the 'because' clauses; state what `--detail` with several selectors does; say whether `--full` equals the default document",
+      "status": "PARTIAL",
+      "place": "read-verb-loading.spec.md RVL-B2/B3 scenarios; last-gate-decisions.spec.md LGD-B5; status-lines.spec.md STL-B1/B3/B10",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Reasons in behaviours: read-verb-loading.spec.md:32 'because the detail document is built from the workflow's definition', :39 'because the verb read the thread's checkpoint'; last-gate-decisions.spec.md:53 LGD-B5 'because the thread keeps it only for the last judged attempt'. Two readings: STL-B1 prints lines for several selectors with no --full while STL-B10 refuses only --short with --detail, …",
+      "place": "read-verb-loading.spec.md RVL-B2/B3 scenarios; last-gate-decisions.spec.md LGD-B5; status-lines.spec.md STL-B1/B3/B10",
+      "fix": "Drop the 'because' clauses; state what `--detail` with several selectors does; say whether `--full` equals the default document",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}

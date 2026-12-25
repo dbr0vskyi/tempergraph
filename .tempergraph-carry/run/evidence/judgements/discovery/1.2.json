@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [],
+  "grades": [
+    {
+      "criterion": "ts-dis-wording",
+      "severity": "warning",
+      "status": "PARTIAL",
+      "evidence": "engine-cli.spec.md:160 (CLI-B12, 791 chars) and local-observability-store.spec.md:49 (LOS-B8, 1,411 chars) exceed 500; the hand-off says both were already over on base but the step lengthened them and split neither. New behaviours are estimated under 500 chars; grep of the six new specs found no vague word or placeholder.",
+      "place": "plugins/tempergraph/docs/specs/engine-cli.spec.md:160; local-observability-store.spec.md:49",
+      "fix": "Split CLI-B12 and LOS-B8 into sentences of one event and one result when next touched",
+      "marks": {},
+      "clipped": false,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/engine-cli.spec.md": "22f2898e96d2dbaa"
+      }
+    },
+    {
+      "criterion": "ts-dis-adrpair",
+      "severity": "warning",
+      "status": "PARTIAL",
+      "evidence": "The step wrote or changed no decision record. The 11 leads are pairs of accepted records, listed only because an edited spec (e.g. local-observability-store.spec.md lines 110 and 140) names one record. I did not open the records to see whether any pair disagrees, so I cannot clear the leads. The hand-off explains why it added no pointer lines.",
+      "place": "plugins/tempergraph/docs/adr/ (the 11 pairs in the check findings)",
+      "fix": "Read the 11 flagged record pairs and add pointer lines each way, or record that none disagree",
+      "marks": {
+        "unread": true
+      },
+      "clipped": false,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}

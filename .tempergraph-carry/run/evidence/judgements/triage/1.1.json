@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [],
+  "grades": [
+    {
+      "criterion": "ts-tri-uncertain",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Task L30 says short form is 'the default for a person at a terminal and for more than one thread', while criterion 8 (L36) says 'every document … stays'. Task L32 'Finished threads are left out' does not define finished. Note rows U1-U6 (L51-56) list neither the finished-state question nor the single-thread default-output and multi-thread JSON/exit-code question.",
+      "place": "docs/tasks/op1.triage.md:49-56",
+      "fix": "Add uncertainty rows for which states count as finished, and for how the terminal default and `--json` shape and exit code behave for single, several and unknown threads against criterion 8.",
+      "marks": {},
+      "clipped": false,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "docs/tasks/op1.triage.md": "d850a906a8137b6f"
+      }
+    }
+  ]
+}
