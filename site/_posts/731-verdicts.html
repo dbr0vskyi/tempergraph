@@ -14,7 +14,7 @@ summary: Twenty-one runs of a delivery workflow on one Raspberry Pi 5 produced 7
   <li><span class="lab">back</span><span class="track"><span class="fill" style="width:3.6%"></span></span><span class="val">19</span></li>
   <li><span class="lab">pause a person</span><span class="track"><span class="fill" style="width:6.4%"></span></span><span class="val">34</span></li>
 </ul>
-<p>535 steps passed on the first verdict. 143 times a step was retried with the findings that failed it, and 19 times the run went back to an earlier step because the problem started there. That adds up to <strong>697 of 731 verdicts settled inside the run</strong>, with nobody watching. 34 verdicts handed the decision up.</p>
+<p>535 verdicts let the run go on, including passes that came after a retry. 143 times a step was retried with the findings that failed it, and 19 times the run went back to an earlier step because the problem started there. That adds up to <strong>697 of 731 verdicts settled inside the run</strong>. 34 verdicts handed the decision up.</p>
 
 <h2>The pauses</h2>
 <p>In all, the batch paused 53 times, and the orchestrating agent answered all 53, with a median wait of 61 seconds. Each answer is recorded with the decision, the reason and who made it, so a person can audit afterwards what was decided on their behalf.</p>
