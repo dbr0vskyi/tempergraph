@@ -128,7 +128,8 @@ def test_icap_ac17_two_filings_of_one_cause_leave_one_issue_and_one_comment_unde
 
 
 def test_icap_ac17_two_filings_of_one_cause_leave_one_issue_and_one_comment_under_no_cap(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC17; AC 5
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC17, ICAP-AC9; AC 5
+    # ICAP-AC9: one issue and one comment, with no bound involved
     monkeypatch.setenv("TEMPERGRAPH_HOME", str(tmp_path / "home"))
     host = SlowCreate()
     both(host, tmp_path, REPO_A, REPO_A, cap=None, decisions=same_cause)
