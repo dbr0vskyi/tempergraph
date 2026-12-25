@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -115,7 +115,7 @@ def _write(root: Path, repo: str, key: str, record: dict[str, Any]) -> None:
         return
 
 
-def _matches(rec: dict[str, Any] | None, source: dict[str, Any]) -> bool:
+def _matches(rec: dict[str, Any] | None, source: Mapping[str, Any]) -> bool:
     """BND-B9: the record names this source with the close time and comment count the host now gives."""
     return (rec is not None and rec.get("source") == source.get("number")
             and rec.get("source_closed_at") == source.get("closed_at")
@@ -158,7 +158,7 @@ def _answered(root: Path, repo: str, key: str) -> None:
         _write(root, repo, key, {k: v for k, v in rec.items() if k != "failed_days"})
 
 
-def learn(host: Any, repo: str, key: str, source: dict[str, Any], root: Path, now: datetime) -> Binding:
+def learn(host: Any, repo: str, key: str, source: Mapping[str, Any], root: Path, now: datetime) -> Binding:
     """BND-B1, BND-B2, BND-B6, BND-B8 to BND-B10: the binding of the cause whose closed issue is `source` (its
     `number`, `closed_at` and `comments` as the closed read gave them)."""
     if not (hasattr(host, "issue_comments") and hasattr(host, "issue")):

@@ -1,7 +1,7 @@
 ---
 task: dc1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/loop-event-reports.spec.md, plugins/tempergraph/docs/specs/loop-cause-identity.spec.md, plugins/tempergraph/docs/specs/loop-issues.spec.md, plugins/tempergraph/docs/specs/cause-bindings.spec.md, plugins/tempergraph/docs/specs/cause-prebinding.spec.md, plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md, plugins/tempergraph/docs/specs/loop-overlapping-filings.spec.md, plugins/tempergraph/docs/specs/loop-mute-listing.spec.md, plugins/tempergraph/docs/specs/loop-filing-preview.spec.md, plugins/tempergraph/docs/specs/loop-own-proposals.spec.md, plugins/tempergraph/docs/specs/loop-filing-state.spec.md, plugins/tempergraph/docs/specs/loop-issue-cap.spec.md, plugins/tempergraph/docs/specs/loop-analysis-result.spec.md, plugins/tempergraph/docs/specs/loop-report-fields.spec.md, plugins/tempergraph/docs/specs/loop-report-conditions.spec.md, plugins/tempergraph/docs/specs/loop-held-findings.spec.md, plugins/tempergraph/docs/specs/artifact-lens.spec.md, plugins/tempergraph/docs/specs/self-improvement.spec.md, plugins/tempergraph/docs/specs/judge-fault-findings.spec.md, plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md, plugins/tempergraph/docs/specs/runs-without-a-final-exit.spec.md, plugins/tempergraph/docs/specs/environment-causes.spec.md]
 ---
 

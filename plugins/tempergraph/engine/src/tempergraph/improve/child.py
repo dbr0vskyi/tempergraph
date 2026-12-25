@@ -751,8 +751,9 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         if str(f.get("cause") or "").split(":", 1)[0] == filing.THREAD_COUNT_CAUSE:  # FFD-B8: the thread's count, all segments
             same = [g for g in cause_ids.counted(thread_findings, f)  # CID-B4: within one set of key ids
                     if g.get("fingerprint") == f.get("fingerprint")]
-            ids = sorted({str(x) for g in same for x in g.get("failed") or ()})  # FFD-B20: the ids of every segment
-            f = {**f, "count": sum(int(g.get("count") or 0) for g in same), **({"failed": ids[:20]} if ids else {})}
+            failed_ids = sorted({str(x) for g in same for x in g.get("failed") or ()})  # FFD-B20: the ids of every segment
+            f = {**f, "count": sum(int(g.get("count") or 0) for g in same),
+                 **({"failed": failed_ids[:20]} if failed_ids else {})}
         cands.append(filing.Candidate(finding=f, lens="friction", confidence=j["confidence"] if j else None,
                                       attributed=bool(j and j["attributed"]), request_digest=f.get("request_digest"),
                                       earlier_answers=[flag for got, flag in earlier.get(fp, ())

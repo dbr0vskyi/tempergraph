@@ -2011,7 +2011,7 @@ def _keep_muted(root: Path, plan: _Plan, now: datetime) -> None:
                       for (repo, url, key), xs in groups.items()])
 
 
-def _learn(host: CodeHost, repo: str, key: str, source: dict[str, Any], root: Path, now: datetime,
+def _learn(host: CodeHost, repo: str, key: str, source: Mapping[str, Any], root: Path, now: datetime,
            dry_run: bool) -> bindings.Binding:
     """BND-B1 to BND-B10: the binding of the cause. A dry run reads the host and the record as a filing does, and
     leaves nothing of it: what `learn` writes goes to a copy that is dropped."""

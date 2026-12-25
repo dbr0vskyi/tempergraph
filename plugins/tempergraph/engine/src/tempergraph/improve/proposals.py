@@ -253,7 +253,7 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
     by_twin: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for c in out:
         if c["side"] in ("engine", "workflow"):
-            by_twin.setdefault((c["unit"], c["cause"], ids_of[c["cluster_id"]]), []).append(c)
+            by_twin.setdefault((c["unit"], c["cause"], ids_of[str(c["cluster_id"])]), []).append(c)
     hidden: set[str] = set()
     for pair in by_twin.values():
         if len(pair) == 2:
@@ -630,7 +630,8 @@ def record_cause_key(rec: Mapping[str, Any]) -> str:
     kept = str(rec.get("cause_key") or "")
     if kept:
         return kept
-    cl = rec.get("cluster") if isinstance(rec.get("cluster"), Mapping) else {}
+    held = rec.get("cluster")
+    cl: Mapping[str, Any] = held if isinstance(held, Mapping) else {}
     return cause_ids.plain_key({"side": cl.get("side"), "workflow": rec.get("workflow"), "cause": cl.get("cause")})
 
 

@@ -442,6 +442,10 @@ def test_five_sightings_of_one_day_are_all_on_the_one_comment(tmp_path: Path) ->
     assert "Sightings: 5" in host.comments[0]["body"].splitlines()
 
 
+def test_no_daily_comment_bound_is_a_parameter() -> None:  # ISS-AC12; AC 5
+    assert "seen_again.max_per_issue_per_day" not in params.PARAMS
+
+
 @pytest.mark.parametrize("reason", ["reopened", ""])
 def test_a_reason_the_loop_does_not_read_changes_nothing(tmp_path: Path, reason: str) -> None:  # ISS-AC5; AC 1, AC 3
     host = closed_issue(tmp_path, reason, 3)

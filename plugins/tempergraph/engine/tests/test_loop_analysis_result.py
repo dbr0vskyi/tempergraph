@@ -243,4 +243,5 @@ def test_the_analysis_comment_stays_beside_the_running_comment(tmp_path: Path) -
     assert ops == ["comment_edited"]  # the running comment takes the sighting, and the analysis comment is as it was
     (seen,) = [c for c in host.comments if "Seen again" in c["body"]]
     assert "Sightings: 2" in seen["body"].splitlines()  # the analysis comment is not counted
+    assert any(ln.startswith("Since: ") and NOW.isoformat() in ln for ln in seen["body"].splitlines())  # SAC-B1
     assert [c["body"] for c in analysis_comments(host)] == [analysis]
