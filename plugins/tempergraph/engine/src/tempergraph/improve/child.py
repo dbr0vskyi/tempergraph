@@ -786,10 +786,6 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                    for d in decisions]
     else:
         filed_at = filing_clock()
-        try:  # ISS-B13, BND-B3: the "seen again" comments each issue got today over every workflow's runs; a failed read passes none
-            today: dict[tuple[str, int], int] | None = filing.comments_by_day(root, None, filed_at)
-        except Exception:  # noqa: BLE001 - best effort (SIL-B1)
-            today = None
         try:  # LAR-B3: the analyses written to an issue, over every thread of the state root; a failed read passes none
             from tempergraph.improve import analysis_result
 
@@ -799,7 +795,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         drafts = filing.Drafts(run_dir(root, wf, task), str(t.get("ticket_id") or "exit")) \
             if t.get("dry_run") else None  # LFS-B10, LFS-B12: a dry run keeps a draft of each write in the run folder
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
-                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t), drafts=drafts,
+                              now=filed_at, issue_cap=_ticket_cap(t), drafts=drafts,
                               analyses_written=analyses)
     report_rows: list[dict[str, Any]] = []
     try:  # LFS-B16, LFS-B17: after the send, in a guard of its own; a failure changes nothing that was sent

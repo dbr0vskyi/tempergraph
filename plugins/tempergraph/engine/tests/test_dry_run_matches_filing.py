@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.improve import filing, params, record
+from tempergraph.improve import filing, record
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.store.layout import run_dir
 
@@ -67,13 +67,14 @@ def _two_token_issues(host: Sent, root: Path) -> None:
     _person(host, f"{CAUSE} again {CANARY}", f"@someone {CANARY}")
 
 
-def _comment_bound(host: Sent, root: Path) -> None:
-    """The open loop issue has had the day's bound of comments from other threads of the state root (ISS-B13)."""
+def _running_comment(host: Sent, root: Path) -> None:
+    """The open loop issue holds the loop's running comment, recorded in the state root: a filing edits it."""
     n = seed(host, [], closed_days_ago=None, people=0)
-    log = run_dir(root, "demo", "EARLIER") / "loop.jsonl"
-    log.parent.mkdir(parents=True, exist_ok=True)
-    row = {"kind": "issue_commented", "ts": DAY.isoformat().replace("+00:00", "Z"), "repo": REPO, "number": n}
-    log.write_text((json.dumps(row) + "\n") * int(params.value("seen_again.max_per_issue_per_day")), encoding="utf-8")
+    host.add_comment(REPO, n, "Sightings: 1", "other", DAY.isoformat())
+    path = root / "improve" / "seen-again-comments.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({REPO: {str(n): {"number": n, "comment_id": host.thread[-1]["id"], "count": 1,
+                                                "units": ["draft"]}}}), encoding="utf-8")
 
 
 def _closed_duplicate(host: Sent, root: Path) -> None:
@@ -92,7 +93,7 @@ CASES: dict[str, Case] = {
     "pre_bind_comment": (_person_issue, {}, "would_bind", "commented"),
     "token_candidate_is_listed": (_token_issue, {}, "would_file", "filed"),
     "two_token_candidates_are_listed": (_two_token_issues, {}, "would_file", "filed"),
-    "comment_capped": (_comment_bound, {}, "comment_capped", "comment_capped"),
+    "edit_of_the_running_comment": (_running_comment, {}, "would_comment", "comment_edited"),
     "closed_duplicate_binding": (_closed_duplicate, {}, "would_comment", "commented"),
     "muted_by_not_planned": (_not_planned, {}, "would_file", "muted"),
     "issue_capped_create": (_new, {"issue_cap": 0}, "would_file", "capped"),
@@ -156,11 +157,9 @@ def test_lfs_ac14_a_dry_run_records_what_a_filing_of_the_same_findings_publishes
     drafts = _drafts(dry_root)
     assert not _drafts(real_root)  # a filing keeps no draft
 
-    if real_op in ("muted", "comment_capped"):  # a filing publishes nothing: no draft, and the record says why
+    if real_op == "muted":  # a filing publishes nothing: no draft, and the record says why
         assert not real_host.sent and not filing.Outbox.at(real_root).entries()
         assert not drafts and "draft" not in rec
-        if real_op == "comment_capped":
-            assert rec == pub  # the same record, with the issue's number and the repository
         return
 
     (draft,) = drafts
@@ -171,6 +170,9 @@ def test_lfs_ac14_a_dry_run_records_what_a_filing_of_the_same_findings_publishes
         published = {"op": kept["op"], "repo": kept["repo"], "title": kept["title"], "labels": kept["labels"],
                      "body": kept["body"]}
         assert pub["title"] == rec["title"] and pub["repo"] == rec["repo"]
+    elif real_op == "comment_edited":  # the draft's text is the text the filing sent as the edit
+        published = {"op": "comment", "repo": REPO, "number": pub["number"], "body": real_host.thread[-1]["text"]}
+        assert "capped" not in rec
     else:
         (published,) = real_host.sent
         assert "capped" not in rec

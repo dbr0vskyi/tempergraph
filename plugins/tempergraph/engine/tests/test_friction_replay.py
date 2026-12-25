@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.executors.standins import answer, standin
-from tempergraph.improve import child, params, record
+from tempergraph.improve import child, record
 from tempergraph.improve.codehost import MemoryCodeHost
 
 from .test_loop_child import friction_ticket, loop_rows
@@ -55,15 +55,13 @@ def test_five_runs_file_one_issue_for_the_steady_cause_and_nothing_for_the_other
     assert len(host.issues) == 1 and STEADY in host.issues[0]["body"]
     for cause in NOISE:  # no issue body or comment names a cause of the three
         assert all(cause not in text for text in [i["body"] for i in host.issues] + [c["body"] for c in host.comments])
-    bound = int(params.value("seen_again.max_per_issue_per_day"))
-    assert len(host.comments) == bound  # the fourth exit comments; the fifth is over the bound
+    assert len(host.comments) == 1  # the fourth exit comments; the fifth edits that comment (ISS-AC12)
+    assert "Sightings: 2" in host.comments[0]["body"].splitlines()
     rows = [r for n in range(1, 6) for r in loop_rows(root, f"F-{n}")]
-    assert len([r for r in rows if r["kind"] == "issue_commented"]) == bound
-    capped = [r for r in rows if r["kind"] == "loop_result" and r.get("op") == "comment_capped"]
-    # SAC-B1, SAC-B6: the fifth sighting edits the one comment, which the day's bound does not count, so none is capped
-    assert not capped
+    assert len([r for r in rows if r["kind"] == "issue_commented"]) == 1
+    assert not [r for r in rows if r["kind"] == "loop_result" and r.get("op") == "comment_capped"]
     edited = [r for r in rows if r["kind"] == "comment_edited"]
-    assert len(edited) == 5 - 3 - bound and all("body" not in r and "text" not in r for r in edited)
+    assert len(edited) == 1 and all("body" not in r and "text" not in r for r in edited)
 
 
 def test_the_five_runs_give_the_same_reasons_as_before_the_share_rule(tmp_path: Path) -> None:  # FFD-AC10, AC 6
@@ -221,7 +219,7 @@ def test_ffd_ac21_findings_made_from_run_records_file_only_when_they_hold_an_id(
     assert got["check_fail:a"]["op"] in ("filed", "grouped")  # the two findings of one cause key share one issue
     for cause in ("check_fail:b", "gap_escalation", "escalation:check"):
         assert got[cause]["op"] == "recorded" and got[cause]["reason"] == "no_failing_thing", cause
-    assert len(host.issues) == 2
+    assert len(host.issues) == 3  # CID-B2: the check's two ids are two causes, beside that of `check_fail:c`
 
 
 def test_ffd_ac21_a_spent_retry_budget_holds_the_ids_of_the_last_failed_check(

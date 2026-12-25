@@ -1,10 +1,10 @@
-"""The one edited "seen again" comment of an open loop issue, against a fake code host (SAC-AC1 to SAC-AC4; task f12 AC 4)."""
+"""The one running comment of the loop on an open issue, against a fake code host (SAC-AC1 to SAC-AC9)."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -17,16 +17,37 @@ from .test_filing import finding
 REPO = "team/notes"
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 LINE_PREFIX = "<!-- tempergraph:seen_again="
+CANARY = "CANARYWORD"
 
 
-def sighting(i: int, unit: str | None = None) -> Candidate:
-    f = finding(thread=f"demo/T-{i}", unit=unit or f"unit{i}", fingerprint=f"ab12cd34ef56ab{i:02d}")
+def sighting(i: int, unit: str | None = None, cause: str = "retry_burst", version: str = "1") -> Candidate:
+    f = finding(thread=f"demo/T-{i}", unit=unit or f"unit{i}", fingerprint=f"ab12cd34ef56ab{i:02d}", cause=cause,
+                workflow_version=version)
     return Candidate(finding=f, confidence=0.9, attributed=True)
 
 
-def file_one(host: MemoryCodeHost, tmp: Path, i: int, unit: str | None = None, **kw: Any) -> list[dict[str, Any]]:
-    c = sighting(i, unit)
-    return filing.file([decide(c, [], REPO)], host, Outbox.at(tmp), now=NOW, **kw)
+def file_one(host: MemoryCodeHost, tmp: Path, i: int, unit: str | None = None, *, cause: str = "retry_burst",
+             version: str = "1", now: datetime = NOW, **kw: Any) -> list[dict[str, Any]]:
+    c = sighting(i, unit, cause, version)
+    return filing.file([decide(c, [], REPO)], host, Outbox.at(tmp), now=now, **kw)
+
+
+def seen_again(host: MemoryCodeHost, number: int = 1) -> list[dict[str, Any]]:
+    return [c for c in host.issue_comments(REPO, number) if LINE_PREFIX in c["text"]]
+
+
+def only(host: MemoryCodeHost, number: int = 1) -> str:
+    (mine,) = seen_again(host, number)
+    return str(mine["text"])
+
+
+def line(text: str, start: str) -> str:
+    (row,) = [ln for ln in text.splitlines() if ln.startswith(start)]
+    return row
+
+
+def count_of(text: str) -> int:
+    return int(line(text, "Sightings: ").split(": ", 1)[1])
 
 
 def opened(host: MemoryCodeHost, tmp: Path) -> MemoryCodeHost:
@@ -39,105 +60,71 @@ def opened(host: MemoryCodeHost, tmp: Path) -> MemoryCodeHost:
     return host
 
 
-def seen_again(host: MemoryCodeHost) -> list[dict[str, Any]]:
-    return [c for c in host.issue_comments(REPO, 1) if LINE_PREFIX in c["text"]]
+def recorded(tmp: Path, number: int = 1) -> dict[str, Any]:
+    assert not (tmp / "seen-again-comments.json").exists()  # LOS-B19: not a top-level file of the state root
+    data = json.loads((tmp / "improve" / "seen-again-comments.json").read_text(encoding="utf-8"))
+    return dict(data[REPO][str(number)])
 
 
-def count_of(text: str) -> int:
-    (row,) = [ln for ln in text.splitlines() if ln.startswith("Sightings: ")]
-    return int(row.split(": ", 1)[1])
-
-
-def test_the_first_sighting_adds_one_comment_and_changes_nothing_else(tmp_path: Path) -> None:  # SAC-AC1; AC 4
+def test_the_first_sighting_adds_one_comment_and_changes_nothing_else(tmp_path: Path) -> None:  # SAC-AC1
     host = opened(MemoryCodeHost(), tmp_path)
     body = host.issues[0]["body"]
     before = host.issue_comments(REPO, 1)
     (res,) = file_one(host, tmp_path, 1, "a")
     assert res["op"] == "commented"
     after = host.issue_comments(REPO, 1)
-    assert [c["text"] for c in after[:4]] == [c["text"] for c in before]  # no older or person's comment changed
-    assert len(after) == 5
-    (mine,) = seen_again(host)
-    key = filing.cause_key(sighting(1).finding)
-    assert f"{LINE_PREFIX}{key} -->" in mine["text"].splitlines()
-    assert count_of(mine["text"]) == 1 and "demo/T-1" in mine["text"] and "`a`" in mine["text"]
+    assert [c["text"] for c in after[:4]] == [c["text"] for c in before] and len(after) == 5
+    text = only(host)
+    assert f"{LINE_PREFIX}{filing.cause_key(sighting(1).finding)} -->" in text.splitlines()
+    assert count_of(text) == 1 and "demo/T-1" in text and "`a`" in line(text, "**Seen again**")
+    assert "2026-11-24T12:00:00+00:00" in line(text, "Since: ")
+    assert "`retry_burst`" in line(text, "Causes: ") and "`1`" in line(text, "Workflow versions: ")
     assert host.issues[0]["body"] == body and host.issues[0]["state"] == "open"
 
 
-def test_five_sightings_leave_one_comment_with_count_5(tmp_path: Path) -> None:  # SAC-AC2; AC 4
-    host = opened(MemoryCodeHost(), tmp_path)
-    ops = [file_one(host, tmp_path, i, "ab"[i % 2] if i < 4 else "c")[0]["op"] for i in range(1, 6)]
-    assert ops == ["commented"] + ["comment_edited"] * 4
-    (mine,) = seen_again(host)
-    assert len(host.issue_comments(REPO, 1)) == 5  # four older ones and one of the loop's seen again
-    text = mine["text"]
-    assert count_of(text) == 5 and "demo/T-5" in text and "demo/T-4" not in text
-    seen_row = [ln for ln in text.splitlines() if ln.startswith("**Seen again**")]
-    assert len(seen_row) == 1 and all(seen_row[0].count(f"`{u}`") == 1 for u in "abc")
+def test_a_persons_issue_that_a_bind_line_names_gets_the_comment(tmp_path: Path) -> None:  # SAC-AC1
+    host = MemoryCodeHost()
+    host.create(REPO, "bug: retry_burst", "it retries\ntempergraph:bind=demo/retry_burst", ["bug"])
+    (first, res) = file_one(host, tmp_path, 1, "a")
+    assert (first["op"], res["op"]) == ("prebound", "commented")
+    assert count_of(only(host)) == 1 and "demo/T-1" in only(host)
+    assert [r["op"] for r in file_one(host, tmp_path, 2, "b")] == ["prebound", "comment_edited"]
+    assert count_of(only(host)) == 2 and len(host.issue_comments(REPO, 1)) == 1
+
+
+def test_five_sightings_of_two_causes_leave_one_comment(tmp_path: Path) -> None:  # SAC-AC2
+    host = MemoryCodeHost()
+    host.create(REPO, "bug", "tempergraph:bind=demo/retry_burst\ntempergraph:bind=demo/slow_step", ["bug"])
+    plan = [(1, "a", "retry_burst", "1"), (2, "b", "slow_step", "1"), (3, "a", "retry_burst", "2"),
+            (4, "b", "slow_step", "2"), (5, "c", "retry_burst", "1")]
+    for i, unit, cause, version in plan:
+        file_one(host, tmp_path, i, unit, cause=cause, version=version, now=NOW + timedelta(days=i))
+    text = only(host)
+    assert len(host.issue_comments(REPO, 1)) == 1 and count_of(text) == 5
+    assert "demo/T-5" in text and "demo/T-4" not in text
+    assert all(line(text, "**Seen again**").count(f"`{u}`") == 1 for u in "abc")
+    assert line(text, "Causes: ").count("`retry_burst`") == 1 and line(text, "Causes: ").count("`slow_step`") == 1
+    versions = line(text, "Workflow versions: ")
+    assert versions.count("`1`") == 1 and versions.count("`2`") == 1
+    assert "2026-11-25T12:00:00+00:00" in line(text, "Since: ")
     sections = [ln for ln in text.splitlines() if ln.startswith("## ")]
     assert sections == ["## Environment", "## Run", "## Steps to reproduce", "## Run log", "## Evidence"]
+    # one report of two findings adds one to the count
+    both = [decide(sighting(i, u), [], REPO) for i, u in ((6, "d"), (7, "e"))]
+    filing.file(both, host, Outbox.at(tmp_path), now=NOW)
+    assert count_of(only(host)) == 6
 
 
-def test_a_refused_edit_waits_and_adds_no_comment(tmp_path: Path) -> None:  # SAC-AC3; AC 4
+def test_a_refused_edit_waits_and_adds_no_comment(tmp_path: Path) -> None:  # SAC-AC3
     host = opened(MemoryCodeHost(), tmp_path)
     file_one(host, tmp_path, 1)
     host.fail_edit = 1
     (res,) = file_one(host, tmp_path, 2)
-    assert res["op"] == "queued"
-    assert len(seen_again(host)) == 1 and count_of(seen_again(host)[0]["text"]) == 1
-    waiting = [e for e in Outbox.at(tmp_path).entries() if e.get("op") == "edit_comment"]
-    assert len(waiting) == 1
+    assert res["op"] == "queued" and count_of(only(host)) == 1
+    assert [e["op"] for e in Outbox.at(tmp_path).entries()] == ["edit_comment"]
     filing.file([], host, Outbox.at(tmp_path), now=NOW)  # the next filing delivers it
-    (mine,) = seen_again(host)
-    assert count_of(mine["text"]) == 2 and "demo/T-2" in mine["text"]
+    assert count_of(only(host)) == 2 and "demo/T-2" in only(host)
     assert len(host.issue_comments(REPO, 1)) == 5 and not Outbox.at(tmp_path).entries()
-
-
-def test_edits_are_not_counted_toward_the_days_bound(tmp_path: Path) -> None:  # SAC-AC4; AC 4
-    host = MemoryCodeHost()
-    file_one(host, tmp_path, 0)
-    today: dict[tuple[str, int], int] = {}
-    results: list[dict[str, Any]] = []
-    for i in range(1, 6):
-        (res,) = file_one(host, tmp_path, i, comments_today=dict(today))
-        results.append(res)
-        if res["op"] == "commented":  # the loop's log counts a comment that was added, never an edit
-            today[(REPO, 1)] = today.get((REPO, 1), 0) + 1
-    assert [r["op"] for r in results] == ["commented"] + ["comment_edited"] * 4
-    assert not any(r["op"] == "comment_capped" for r in results)
-    assert count_of(seen_again(host)[0]["text"]) == 5
-    # an issue with no such comment where the loop already commented that day: no comment, one capped record
-    fresh = MemoryCodeHost()
-    file_one(fresh, tmp_path / "fresh", 0)
-    key = filing.cause_key(sighting(1).finding)  # a comment that carries the line but that no record names is no bar
-    fresh.add_comment(REPO, 1, f"{filing.seen_again_line(key)}\nSightings: 4", "person", "2026-11-02T00:00:00+00:00")
-    res = file_one(fresh, tmp_path / "fresh", 1, comments_today={(REPO, 1): 1})
-    assert [r["op"] for r in res] == ["comment_capped"] and res[0]["number"] == 1
-    assert len(fresh.issue_comments(REPO, 1)) == 1
-
-
-def test_a_comment_to_an_issue_the_loop_did_not_open_stays_one_per_sighting(tmp_path: Path) -> None:  # AC 4
-    host = MemoryCodeHost()
-    host.create(REPO, "bug: retry_burst", "it retries\ntempergraph:bind=demo/retry_burst", ["bug"])
-    host.issues[-1]["author_kind"] = "bot"
-    ops = [r["op"] for i in (1, 2) for r in file_one(host, tmp_path, i)]
-    assert [o for o in ops if o.startswith("comment")] == ["commented", "commented"]
-    assert len(host.issues) == 1
-    texts = [c["text"] for c in host.issue_comments(REPO, 1)]
-    assert len(texts) == 2
-    for t in texts:
-        first = t.splitlines()[1]  # the visible line first, then the opening sentence
-        assert "`demo`" in first and "`retry_burst`" in first
-
-
-def test_a_dry_run_says_would_edit_and_keeps_a_draft(tmp_path: Path) -> None:  # SAC-AC3; AC 4
-    host = opened(MemoryCodeHost(), tmp_path)
-    file_one(host, tmp_path, 1)
-    drafts = filing.Drafts(tmp_path / "run", "exit")
-    (res,) = file_one(host, tmp_path, 2, dry_run=True, drafts=drafts)
-    assert res["op"] == "would_edit" and res.get("draft")
-    assert count_of(seen_again(host)[0]["text"]) == 1  # nothing was written
-    assert not Outbox.at(tmp_path).entries()
 
 
 @dataclass(kw_only=True)
@@ -153,100 +140,101 @@ class RefusingAddHost(MemoryCodeHost):
         return super().comment(repo, number, body)
 
 
-def recorded(tmp: Path) -> dict[str, Any]:
-    """The loop's record of its comment for the one cause of these tests."""
-    assert not (tmp / "seen-again-comments.json").exists()  # LOS-B19: not a top-level file of the state root
-    data = json.loads((tmp / "improve" / "seen-again-comments.json").read_text(encoding="utf-8"))
-    key = filing.cause_key(sighting(1).finding)
-    return data[REPO][key]
-
-
-def foreign_text(canary: str) -> str:
-    key = filing.cause_key(sighting(1).finding)
-    return "\n".join([filing.seen_again_line(key), "Sightings: 9", "**Seen again**: `x` at `foreignunit`.", canary])
-
-
-def test_every_comment_the_loop_adds_edits_or_delivers_is_recorded(tmp_path: Path) -> None:  # SAC-AC5; f14 AC 5
+def test_every_comment_the_loop_adds_edits_or_delivers_is_recorded(tmp_path: Path) -> None:  # SAC-AC5
     host = RefusingAddHost()
     file_one(host, tmp_path, 0)
-    (res,) = file_one(host, tmp_path, 1, "a")
-    assert res["op"] == "commented"
+    file_one(host, tmp_path, 1, "a")
     (mine,) = seen_again(host)
-    assert recorded(tmp_path) == {"number": 1, "comment_id": mine["id"], "count": 1, "units": ["a"]}
-    file_one(host, tmp_path, 2, "b")
-    assert recorded(tmp_path) == {"number": 1, "comment_id": mine["id"], "count": 2, "units": ["a", "b"]}
-    before = recorded(tmp_path)
+    got = recorded(tmp_path)
+    assert (got["comment_id"], got["number"], got["count"], got["units"]) == (mine["id"], 1, 1, ["a"])
+    assert got["since"] == "2026-11-24T12:00:00+00:00" and got["causes"] == ["retry_burst"]
+    assert got["workflow_versions"] == ["1"]
+    file_one(host, tmp_path, 2, "b", version="2")
+    got = recorded(tmp_path)
+    assert (got["count"], got["units"], got["workflow_versions"]) == (2, ["a", "b"], ["1", "2"])
     file_one(host, tmp_path, 3, "c", dry_run=True)
-    assert recorded(tmp_path) == before  # a dry run writes no record
+    assert recorded(tmp_path) == got  # a dry run writes no record
     # a first comment the host refused waits, is delivered by a later filing and is then the one that is edited
     other = RefusingAddHost()
     root = tmp_path / "other"
     file_one(other, root, 0)
     other.refuse = 1
-    assert file_one(other, root, 1, "a")[0]["op"] == "queued"
-    assert not seen_again(other)
+    assert file_one(other, root, 1, "a")[0]["op"] == "queued" and not seen_again(other)
     filing.file([], other, Outbox.at(root), now=NOW)
     (delivered,) = seen_again(other)
-    assert recorded(root) == {"number": 1, "comment_id": delivered["id"], "count": 1, "units": ["a"]}
-    (res,) = file_one(other, root, 2, "b")
-    assert res["op"] == "comment_edited"
-    assert len(other.issue_comments(REPO, 1)) == 1 and count_of(seen_again(other)[0]["text"]) == 2
+    assert recorded(root)["comment_id"] == delivered["id"] and recorded(root)["count"] == 1
+    assert file_one(other, root, 2, "b")[0]["op"] == "comment_edited"
+    assert len(other.issue_comments(REPO, 1)) == 1 and count_of(only(other)) == 2
+    # a cause a bind line sent holds its workflow, units and which of the two sent it
+    bound = MemoryCodeHost()
+    bound.create(REPO, "bug", "tempergraph:bind=demo/retry_burst", ["bug"])
+    file_one(bound, tmp_path / "bound", 1, "a")
+    (sent,) = recorded(tmp_path / "bound")["sent"]
+    assert (sent["workflow"], sent["units"], sent["via"]) == ("demo", ["a"], "bind")
 
 
-def test_only_the_recorded_comment_is_the_loops_own(tmp_path: Path) -> None:  # SAC-AC6; AC 4, AC 6, AC 9
-    canary = "CANARYWORD"
+def foreign_text() -> str:
+    key = filing.cause_key(sighting(1).finding)
+    return "\n".join([filing.seen_again_line(key), "Sightings: 9", "**Seen again**: `x` at `foreignunit`.", CANARY])
+
+
+def test_only_the_recorded_comment_is_the_loops_own(tmp_path: Path) -> None:  # SAC-AC6
     host = MemoryCodeHost()
     file_one(host, tmp_path, 0)
-    host.add_comment(REPO, 1, foreign_text(canary), "person", "2026-11-02T00:00:00+00:00")
-    host.add_comment(REPO, 1, foreign_text(canary), "bot", "2026-11-03T00:00:00+00:00")
+    host.add_comment(REPO, 1, foreign_text(), "person", "2026-11-02T00:00:00+00:00")
+    host.add_comment(REPO, 1, foreign_text(), "bot", "2026-11-03T00:00:00+00:00")
     foreign = [c["text"] for c in host.issue_comments(REPO, 1)]
     (res,) = file_one(host, tmp_path, 1, "a")
     assert res["op"] == "commented"
     mine = host.issue_comments(REPO, 1)[2]
     assert count_of(mine["text"]) == 1
-    assert not any(w in mine["text"] for w in ("foreignunit", canary, "Sightings: 9"))
+    assert not any(w in mine["text"] for w in ("foreignunit", CANARY, "Sightings: 9"))
     (res,) = file_one(host, tmp_path, 2, "b")
     assert res["op"] == "comment_edited" and count_of(host.issue_comments(REPO, 1)[2]["text"]) == 2
     assert [c["text"] for c in host.issue_comments(REPO, 1)[:2]] == foreign
-    # a recorded comment that is no longer among the issue's comments is replaced by one added comment
+    # a recorded comment that is gone is replaced by one added comment
     host.thread[:] = [c for c in host.thread if c["id"] != mine["id"]]
-    (res,) = file_one(host, tmp_path, 3, "c")
-    assert res["op"] == "commented"
+    assert file_one(host, tmp_path, 3, "c")[0]["op"] == "commented"
     assert count_of(host.issue_comments(REPO, 1)[2]["text"]) == 1 and len(host.issue_comments(REPO, 1)) == 3
-    assert canary not in (tmp_path / "improve" / "seen-again-comments.json").read_text(encoding="utf-8")
-    assert not Outbox.at(tmp_path).entries()
-    # a comment with the line that no record names: the day's bound applies, and a dry run is a would_comment
-    fresh = MemoryCodeHost()
-    root = tmp_path / "fresh"
-    file_one(fresh, root, 0)
-    fresh.add_comment(REPO, 1, foreign_text(canary), "other", "2026-11-02T00:00:00+00:00")
-    res = file_one(fresh, root, 1, comments_today={(REPO, 1): 1})
-    assert [r["op"] for r in res] == ["comment_capped"] and res[0]["number"] == 1
-    assert [r["op"] for r in file_one(fresh, root, 1, dry_run=True)] == ["would_comment"]
-    assert len(fresh.issue_comments(REPO, 1)) == 1
+    files = (tmp_path / "improve" / "seen-again-comments.json").read_text(encoding="utf-8")
+    assert CANARY not in files and not Outbox.at(tmp_path).entries()
+    assert CANARY not in (tmp_path / "filing-outbox.jsonl").read_text() if (tmp_path / "filing-outbox.jsonl").exists() \
+        else True
 
 
-def test_count_and_units_come_from_the_record_not_the_host_text(tmp_path: Path) -> None:  # SAC-AC7; AC 5, AC 9
+def test_a_record_of_the_old_shape_under_another_cause_key_has_its_comment_edited(tmp_path: Path) -> None:  # SAC-AC6
     host = MemoryCodeHost()
     file_one(host, tmp_path, 0)
-    for i, unit in ((1, "a"), (2, "b")):
-        file_one(host, tmp_path, i, unit)
+    host.add_comment(REPO, 1, "an older comment", "other", "2026-11-01T00:00:00+00:00")
+    cid = host.thread[-1]["id"]
+    path = tmp_path / "improve" / "seen-again-comments.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({REPO: {"0123456789abcdef": {"number": 1, "comment_id": cid, "count": 4,
+                                                           "units": ["old"]}}}), encoding="utf-8")
+    assert file_one(host, tmp_path, 1, "a")[0]["op"] == "comment_edited"
+    text = str(host.issue_comments(REPO, 1)[0]["text"])
+    assert count_of(text) == 5 and "`old`" in text and "`a`" in text
+    assert "2026-11-24T12:00:00+00:00" in line(text, "Since: ")
+
+
+def test_the_figures_come_from_the_record_not_the_host_text(tmp_path: Path) -> None:  # SAC-AC7
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, 0)
+    file_one(host, tmp_path, 1, "a")
+    file_one(host, tmp_path, 2, "b")
     (mine,) = seen_again(host)
     for c in host.thread:
         if c["id"] == mine["id"]:
-            c["text"] = foreign_text("CANARYWORD")
-    (res,) = file_one(host, tmp_path, 3, "c")
-    assert res["op"] == "comment_edited"
-    (mine,) = seen_again(host)
-    text = mine["text"]
-    assert count_of(text) == 3 and "demo/T-3" in text
-    assert all(f"`{u}`" in text for u in "abc")
-    assert not any(w in text for w in ("foreignunit", "CANARYWORD", "Sightings: 9"))
+            c["text"] = foreign_text()
+    assert file_one(host, tmp_path, 3, "c")[0]["op"] == "comment_edited"
+    text = only(host)
+    assert count_of(text) == 3 and "demo/T-3" in text and all(f"`{u}`" in text for u in "abc")
+    assert not any(w in text for w in ("foreignunit", CANARY, "Sightings: 9"))
     for c in host.thread:
         if c["id"] == mine["id"]:
-            c["text"] = "CANARYWORD, no count here"
+            c["text"] = f"{CANARY}, no count here"
     file_one(host, tmp_path, 4, "a")
-    assert count_of(seen_again(host)[0]["text"]) == 4 and "CANARYWORD" not in seen_again(host)[0]["text"]
+    assert count_of(only(host)) == 4 and CANARY not in only(host)
 
 
 def queued_edit(tmp: Path) -> tuple[MemoryCodeHost, dict[str, Any]]:
@@ -266,29 +254,65 @@ def show(host: MemoryCodeHost, comment_id: int, text: str) -> None:
             c["text"] = text
 
 
-def test_a_late_edit_never_lowers_the_shown_count(tmp_path: Path) -> None:  # SAC-AC8; AC 8
-    # a later sighting raised the shown count: the waiting edit sends nothing and leaves the outbox
+def test_a_late_edit_never_lowers_the_shown_count(tmp_path: Path) -> None:  # SAC-AC8
     host, mine = queued_edit(tmp_path)
     later = mine["text"].replace("Sightings: 1", "Sightings: 3")
     show(host, mine["id"], later)
     res = filing.file([], host, Outbox.at(tmp_path), now=NOW)
     assert not Outbox.at(tmp_path).entries() and not any(r["op"] == "outbox_dropped" for r in res)
-    assert seen_again(host)[0]["text"] == later and count_of(later) == 3
-    assert len(host.issue_comments(REPO, 1)) == 1
-    # an edit of the same count as the comment shows is delivered
-    host, mine = queued_edit(tmp_path / "equal")
+    assert only(host) == later and len(host.issue_comments(REPO, 1)) == 1
+    host, mine = queued_edit(tmp_path / "equal")  # the same count as the comment shows: delivered
     show(host, mine["id"], mine["text"].replace("Sightings: 1", "Sightings: 2"))
     filing.file([], host, Outbox.at(tmp_path / "equal"), now=NOW)
-    assert not Outbox.at(tmp_path / "equal").entries()
-    assert "demo/T-2" in seen_again(host)[0]["text"] and count_of(seen_again(host)[0]["text"]) == 2
-    # a comment that shows no count: the entry is delivered as queued
-    host, mine = queued_edit(tmp_path / "nocount")
-    show(host, mine["id"], "no count here")
-    filing.file([], host, Outbox.at(tmp_path / "nocount"), now=NOW)
-    assert not Outbox.at(tmp_path / "nocount").entries() and count_of(seen_again(host)[0]["text"]) == 2
-    # the host is down when the comments are read: the entry stays
-    host, mine = queued_edit(tmp_path / "down")
+    assert not Outbox.at(tmp_path / "equal").entries() and "demo/T-2" in only(host)
+    host, mine = queued_edit(tmp_path / "down")  # the comment cannot be read: the entry stays
     host.down = True
     filing.file([], host, Outbox.at(tmp_path / "down"), now=NOW)
     assert [e["op"] for e in Outbox.at(tmp_path / "down").entries()] == ["edit_comment"]
 
+
+def test_waiting_sightings_are_counted_by_the_next(tmp_path: Path) -> None:  # SAC-AC9
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, 0)
+    file_one(host, tmp_path, 1, "a")
+    file_one(host, tmp_path, 2, "b")
+    host.fail_edit = 2  # the edit at `c` and its next delivery are refused
+    assert file_one(host, tmp_path, 3, "c")[0]["op"] == "queued"
+    assert file_one(host, tmp_path, 4, "d")[0]["op"] == "comment_edited"
+    text = only(host)
+    assert count_of(text) == 4 and "`c`" in text and "`d`" in text
+    filing.file([], host, Outbox.at(tmp_path), now=NOW)
+    assert count_of(only(host)) == 4 and len(host.issue_comments(REPO, 1)) == 1 and not Outbox.at(tmp_path).entries()
+    # a refused first comment waits while a second sighting files: one running comment with the count 2
+    first = RefusingAddHost()
+    root = tmp_path / "first"
+    file_one(first, root, 0)
+    first.refuse = 2
+    assert file_one(first, root, 1, "a")[0]["op"] == "queued"
+    file_one(first, root, 2, "b")
+    filing.file([], first, Outbox.at(root), now=NOW)
+    assert len(first.issue_comments(REPO, 1)) == 1 and count_of(only(first)) == 2
+    assert not Outbox.at(root).entries()
+
+
+def test_a_recorded_comment_that_cannot_be_read_waits_as_an_edit(tmp_path: Path) -> None:  # SAC-AC3, SAC-AC8
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, 0)
+    file_one(host, tmp_path, 1, "a")
+    host.fail_comments = 1
+    assert file_one(host, tmp_path, 2, "b")[0]["op"] == "queued" and len(host.issue_comments(REPO, 1)) == 1
+    (mine,) = seen_again(host)
+    host.thread[:] = [c for c in host.thread if c["id"] != mine["id"]]  # gone: the entry becomes an added comment
+    filing.file([], host, Outbox.at(tmp_path), now=NOW)
+    assert count_of(only(host)) == 2 and len(host.issue_comments(REPO, 1)) == 1 and not Outbox.at(tmp_path).entries()
+
+
+def test_a_dry_run_shows_an_edit_as_would_comment_with_its_draft(tmp_path: Path) -> None:  # SAC-AC3, LFS-AC8
+    host = opened(MemoryCodeHost(), tmp_path)
+    file_one(host, tmp_path, 1)
+    drafts = filing.Drafts(tmp_path / "run", "exit")
+    (res,) = file_one(host, tmp_path, 2, dry_run=True, drafts=drafts)
+    assert res["op"] == "would_comment" and res["number"] == 1
+    draft = json.loads((tmp_path / "run" / res["draft"]).read_text(encoding="utf-8"))
+    assert draft["op"] == "comment" and count_of(draft["body"]) == 2
+    assert count_of(only(host)) == 1 and not Outbox.at(tmp_path).entries()  # nothing was written

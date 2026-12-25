@@ -432,84 +432,14 @@ def test_a_close_as_duplicate_mutes_as_not_planned_does(tmp_path: Path) -> None:
     assert again(old, tmp_path / "old")["op"] == "filed" and len(old.issues) == 2
 
 
-def _day(n: int) -> datetime:
-    return NOW + timedelta(days=n)
-
-
-def _count(day: datetime, results: list[dict[str, Any]]) -> dict[tuple[str, int], int]:
-    """The comments among `results` (each tagged `_day`) that were sent on `day`'s UTC date."""
-    out: dict[tuple[str, int], int] = {}
-    for r in results:
-        if r.get("op") == "commented" and r["_day"] == day.date():
-            key = (str(r["repo"]), int(r["number"]))
-            out[key] = out.get(key, 0) + 1
-    return out
-
-
-def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; LFS-AC8; AC 3
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_five_sightings_of_one_day_are_all_on_the_one_comment(tmp_path: Path) -> None:  # ISS-AC12; AC 5
     host = MemoryCodeHost()
     filed(host, tmp_path, now=NOW)
-    sent: list[dict[str, Any]] = []
-
-    def step(now: datetime, dry_run: bool = False) -> dict[str, Any]:
-        (res,) = filed(host, tmp_path, now=now, dry_run=dry_run, comments_today=_count(now, sent))
-        sent.append({**res, "_day": now.date()})
-        return res
-
-    first = step(NOW)
-    assert first["op"] == "commented"
-    for _ in range(2):  # SAC-B6: an edit of the comment is no comment added, so the bound does not cap it
-        edited = step(NOW)
-        assert edited["op"] == "comment_edited" and edited["number"] == 1 and edited["repo"] == REPO
-        assert "body" not in edited and "text" not in edited
-    assert len(host.comments) == 1 and len(host.issues) == 1  # no issue opens in place of a comment
-    assert step(_day(1))["op"] == "comment_edited" and len(host.comments) == 1  # the next UTC day edits the same one
-    # a comment that is added is still bounded: an issue with no comment of its cause, commented on today
-    bare = MemoryCodeHost()
-    filed(bare, tmp_path / "bare", now=NOW)
-    (capped,) = filed(bare, tmp_path / "bare", now=NOW, comments_today={(REPO, 1): 1})
-    assert capped["op"] == "comment_capped" and capped["number"] == 1 and capped["repo"] == REPO
-    assert "body" not in capped and "text" not in capped and "url" not in capped
-    monkeypatch.setitem(params.PARAMS, "seen_again.max_per_issue_per_day",
-                        params.Param(name="seen_again.max_per_issue_per_day", value=2, source="ISS-B13"))
-    sent.clear()
-    twice = MemoryCodeHost()
-    filed(twice, tmp_path / "twice", now=NOW)
-    counted: dict[tuple[str, int], int] = {}
-    (a,) = filed(twice, tmp_path / "twice", now=NOW, comments_today=counted)
-    assert a["op"] == "commented"
-    (b,) = filed(twice, tmp_path / "twice", now=NOW, comments_today={(REPO, 1): 2})
-    assert b["op"] == "comment_edited"
-    (dry,) = filed(bare, tmp_path / "bare", now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
-    assert dry == {"op": "comment_capped", "number": 1, "repo": REPO, "fingerprint": dry["fingerprint"]}  # as a filing
-    (under,) = filed(bare, tmp_path / "bare", now=NOW, dry_run=True, comments_today={(REPO, 1): 0})
-    assert under["op"] == "would_comment" and under["number"] == 1  # a dry run decides by the same bound
-    (edit,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
-    assert edit["op"] == "would_edit" and edit["number"] == 1  # an edit is under no bound
-    fresh = MemoryCodeHost()
-    (new,) = filed(fresh, tmp_path / "fresh", now=NOW, comments_today={(REPO, 1): 9})
-    assert new["op"] == "filed"  # a new issue is never capped
-
-
-def test_the_bound_of_added_comments_follows_its_parameter(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ISS-AC12, SAC-B6; AC 3
-    """The bound reads `seen_again.max_per_issue_per_day`: at 2, a comment still goes with one sent today and is
-    capped with two (an edit of the loop's own comment is under no bound)."""
-    monkeypatch.setitem(params.PARAMS, "seen_again.max_per_issue_per_day",
-                        params.Param(name="seen_again.max_per_issue_per_day", value=2, source="ISS-B13"))
-    host = MemoryCodeHost()
-    filed(host, tmp_path, now=NOW)
-    (under,) = filed(host, tmp_path / "again", now=NOW, comments_today={(REPO, 1): 1}, dry_run=True)
-    assert under["op"] == "would_comment"
-    (at,) = filed(host, tmp_path / "again", now=NOW, comments_today={(REPO, 1): 2}, dry_run=True)
-    assert at["op"] == "comment_capped" and at["number"] == 1
-    (sent,) = filed(host, tmp_path, now=NOW, comments_today={(REPO, 1): 1})
-    assert sent["op"] == "commented" and len(host.comments) == 1
-    other = MemoryCodeHost()
-    filed(other, tmp_path / "other", now=NOW)
-    (capped,) = filed(other, tmp_path / "other", now=NOW, comments_today={(REPO, 1): 2})
-    assert capped["op"] == "comment_capped" and not other.comments
+    results = [filed(host, tmp_path, now=NOW)[0] for _ in range(5)]
+    assert [r["op"] for r in results] == ["commented"] + ["comment_edited"] * 4
+    assert all("body" not in r and "text" not in r for r in results)
+    assert len(host.comments) == 1 and len(host.issues) == 1
+    assert "Sightings: 5" in host.comments[0]["body"].splitlines()
 
 
 @pytest.mark.parametrize("reason", ["reopened", ""])

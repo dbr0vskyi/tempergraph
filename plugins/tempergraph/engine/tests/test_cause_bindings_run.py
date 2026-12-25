@@ -26,6 +26,12 @@ def key_of(cause: str = "slow_step") -> str:
     return filing.cause_key({"side": "workflow", "workflow": "demo", "cause": cause})
 
 
+def filed_key() -> str:
+    """The key of the exits' finding, which holds the id its check failed on (CID-B2); `key_of` is the key of an
+    issue made without key ids, which that finding meets (CID-B3)."""
+    return filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step", "failed": ["c-fixture"]})
+
+
 def set_day(monkeypatch: pytest.MonkeyPatch, day: datetime) -> None:
     """The loop child's UTC day: its filing time and the time of its records move together."""
     monkeypatch.setattr(child, "filing_clock", lambda: day)
@@ -46,14 +52,12 @@ def test_the_filing_clock_makes_two_utc_days(tmp_path: Path, monkeypatch: pytest
     assert ops == [["commented"], ["comment_edited"]]  # SAC-B2: the fifth edits the comment, no second one is added
     commented = [r for n in (4, 5) for r in loop_rows(root, f"F-{n}") if r["kind"] == "issue_commented"]
     assert [r["ts"][:10] for r in commented] == [day1.date().isoformat()]
-    assert filing.comments_by_day(root, "demo", day1) == {("team/notes", 1): 1}  # SAC-B6: an edit is not counted
-    set_day(monkeypatch, day2)  # the next UTC day starts at none
+    set_day(monkeypatch, day2)  # the next UTC day edits the same one
     out = child.process(friction_ticket(root, 6), reg, host)
     assert [r["op"] for r in out["results"]] == ["comment_edited"]
     assert len(host.comments) == 1  # still the one comment of the issue
     edited = [r for r in loop_rows(root, "F-6") if r["kind"] == "comment_edited"]
     assert edited[0]["ts"][:10] == day2.date().isoformat()
-    assert filing.comments_by_day(root, "demo", day2) == {}
 
 
 def test_the_clock_of_the_retry_wait_keeps_its_meaning() -> None:
@@ -107,7 +111,7 @@ def test_a_duplicate_close_with_a_target_comments_there_and_opens_nothing(  # BN
     (commented,) = rows_of(root, 1, kind="issue_commented")
     assert commented["number"] == 1 and commented["repo"] == REPO
     (bound,) = rows_of(root, 1, "bound")
-    assert bound["cause_key"] == key_of() and bound["source"] == src and bound["target"] == 1
+    assert bound["cause_key"] == filed_key() and bound["source"] == src and bound["target"] == 1
     assert not {"body", "text", "comment"} & set(bound)
 
 
@@ -164,7 +168,7 @@ def test_a_read_that_fails_twice_opens_nothing_and_leaves_binding_unreadable(  #
         assert [r["op"] for r in results] == ["binding_unreadable"], name
         assert len(host.issues) == before and not host.comments, name
         (row,) = rows_of(root, 1, "binding_unreadable")
-        assert row["cause_key"] == key_of() and CANARY not in json.dumps(row)
+        assert row["cause_key"] == filed_key() and CANARY not in json.dumps(row)
         assert not rows_of(root, 1, "bound")
 
 
@@ -245,12 +249,13 @@ def test_two_causes_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
     seed(host, [("person", "duplicate of #1")], closed_days_ago=31, cause="other_step")
     first, root = run_one(tmp_path, monkeypatch, host, 1)
     second, _ = run_one(tmp_path, monkeypatch, host, 2, causes=("other_step",))
-    assert [r["op"] for r in first] == ["commented"] and [r["op"] for r in second] == ["comment_capped"]
-    assert len(host.comments) == 1
-    (capped,) = rows_of(root, 2, "comment_capped")
-    assert capped["number"] == 1 and not {"body", "text"} & set(capped)
+    assert [r["op"] for r in first] == ["commented"] and [r["op"] for r in second] == ["comment_edited"]
+    assert [c["number"] for c in host.comments] == [1]  # one running comment that counts both
+    text = host.comments[0]["body"]
+    assert "Sightings: 2" in text.splitlines() and not rows_of(root, 2, "comment_capped")
+    assert sum("improvement loop: it saw the cause" in ln for ln in text.splitlines()) == 2
     third, _ = run_one(tmp_path, monkeypatch, host, 3, causes=("other_step",), day=DAY + timedelta(days=1))
-    assert [r["op"] for r in third] == ["commented"] and [c["number"] for c in host.comments] == [1, 1]
+    assert [r["op"] for r in third] == ["comment_edited"] and [c["number"] for c in host.comments] == [1]
 
 
 def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6, FFD-AC17
@@ -278,8 +283,9 @@ def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_th
     reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))
     second = child.process(t, reg, host)["results"]
     assert [r["op"] for r in first] == ["commented"]
-    assert [r["op"] for r in second if r["op"] != "bound"] == ["comment_capped"]
-    assert [c["number"] for c in host.comments] == [1]  # one comment on the target in the UTC day, over both workflows
+    assert [r["op"] for r in second if r["op"] != "bound"] == ["comment_edited"]
+    assert [c["number"] for c in host.comments] == [1]  # one running comment on the target, over both workflows
+    assert "`other`" in host.comments[0]["body"] and "`demo`" in host.comments[0]["body"]
 
 
 def test_a_target_closed_as_completed_opens_a_regression_issue(  # BND-AC7
@@ -339,8 +345,8 @@ def test_the_first_filing_writes_one_bound_record_and_the_record_file(  # BND-AC
     src = seed(host, [("person", f"duplicate of #1 {CANARY}")], closed_days_ago=31)
     _, root = run_one(tmp_path, monkeypatch, host)
     data = json.loads((root / "filing-bindings.json").read_text())
-    assert list(data) == [REPO] and list(data[REPO]) == [key_of()]
-    rec = data[REPO][key_of()]
+    assert list(data) == [REPO] and list(data[REPO]) == [filed_key()]
+    rec = data[REPO][filed_key()]
     assert rec["source"] == src and rec["target"] == 1 and CANARY not in json.dumps(data)
     if os.name == "posix":
         assert (root / "filing-bindings.json").stat().st_mode & 0o777 == 0o600
@@ -362,7 +368,7 @@ def test_a_matching_record_saves_the_read_and_writes_no_second_bound_record(  # 
     run_one(tmp_path, monkeypatch, host, 1)
     assert host.reads == 1
     results, root = run_one(tmp_path, monkeypatch, host, 2, day=DAY + timedelta(days=1))
-    assert [r["op"] for r in results] == ["commented"] and host.reads == 1
+    assert [r["op"] for r in results] == ["comment_edited"] and host.reads == 2  # the second read is of the running comment
     assert not rows_of(root, 2, "bound")
 
 
@@ -387,11 +393,11 @@ def test_a_reclosed_source_or_a_newer_comment_replaces_the_target(  # BND-AC9
     host.close(REPO, src, "duplicate", iso(2))
     results, _ = run_one(tmp_path, monkeypatch, host, 2, day=day + timedelta(days=1))
     assert results[0]["number"] == 2 and rows_of(root, 2, "bound")[0]["target"] == 2
-    assert json.loads((root / "filing-bindings.json").read_text())[REPO][key_of()]["target"] == 2
+    assert json.loads((root / "filing-bindings.json").read_text())[REPO][filed_key()]["target"] == 2
     host.add_comment(REPO, src, "no, duplicate of #1", "person", iso(1))  # a new comment, same close
     results, _ = run_one(tmp_path, monkeypatch, host, 3, day=day + timedelta(days=2))
     assert results[0]["number"] == 1
-    assert json.loads((root / "filing-bindings.json").read_text())[REPO][key_of()]["target"] == 1
+    assert json.loads((root / "filing-bindings.json").read_text())[REPO][filed_key()]["target"] == 1
 
 
 def test_an_unreadable_record_file_never_stops_the_filing(  # BND-AC9
@@ -403,7 +409,7 @@ def test_an_unreadable_record_file_never_stops_the_filing(  # BND-AC9
     (root / "filing-bindings.json").write_text("{not json")
     results, _ = run_one(tmp_path, monkeypatch, host, 1)
     assert [r["op"] for r in results] == ["commented"]
-    assert json.loads((root / "filing-bindings.json").read_text())[REPO][key_of()]["target"] == 1
+    assert json.loads((root / "filing-bindings.json").read_text())[REPO][filed_key()]["target"] == 1
 
 
 def test_the_replay_of_five_causes_over_five_exits_on_two_utc_days(  # BND-AC12, BND-AC1, BND-AC6
@@ -431,9 +437,8 @@ def test_the_replay_of_five_causes_over_five_exits_on_two_utc_days(  # BND-AC12,
     assert outcomes[2].count("muted") == 1 and outcomes[2].count("commented") == 2
     assert len(host.issues) == before + 1  # one issue opens over the five exits
     assert "c_five" in host.issues[-1]["title"]
-    for exits in ((1, 2, 3), (4, 5)):  # one UTC day each: at most one comment a day for each target
-        sent = [r["number"] for n in exits for r in rows_of(root, n, kind="issue_commented")]
-        assert len(sent) == len(set(sent)), exits
+    sent = [r["number"] for n in range(1, 6) for r in rows_of(root, n, kind="issue_commented")]
+    assert len(sent) == len(set(sent))  # one running comment for each target, then edits
     assert {c["number"] for c in host.comments} <= {1, 2, before + 1}
     assert "muted" in outcomes[3] and "muted" in outcomes[4]
 
@@ -518,7 +523,7 @@ def test_three_failed_utc_days_give_a_binding_up_and_an_answered_read_resets(  #
         assert [r["op"] for r in out3] == [op] and out3[0]["note"] == "binding_given_up"
         stored = json.loads((root / "filing-bindings.json").read_text(encoding="utf-8"))
         assert CANARY not in json.dumps(stored)
-        days = stored[REPO][key_of()]["failed_days"]
+        days = stored[REPO][filed_key()]["failed_days"]
         assert days == [(day + timedelta(days=k)).date().isoformat() for k in (0, 1, 4)]
         if op == "filed":  # the new open loop issue now takes every later comment
             continue
@@ -528,7 +533,7 @@ def test_three_failed_utc_days_give_a_binding_up_and_an_answered_read_resets(  #
         out4, _ = run_one(sub, monkeypatch, host, 4, root=root, day=day + timedelta(days=5))
         assert [r["op"] for r in out4] == ["commented"] and out4[0]["number"] == 1
         stored = json.loads((root / "filing-bindings.json").read_text(encoding="utf-8"))
-        assert "failed_days" not in stored[REPO][key_of()]
+        assert "failed_days" not in stored[REPO][filed_key()]
 
 
 def test_an_answered_read_restarts_the_count_at_day_one(  # BND-AC4

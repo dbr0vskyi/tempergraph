@@ -133,6 +133,7 @@ def test_icap_ac17_two_filings_of_one_cause_leave_one_issue_and_one_comment_unde
     host = SlowCreate()
     both(host, tmp_path, REPO_A, REPO_A, cap=None, decisions=same_cause)
     assert len(host.issues) == 1 and len(host.comments) == 1
+    assert "Sightings: 1" in host.comments[0]["body"].splitlines()  # the second filing is counted, under no bound
     assert list((tmp_path / "home" / "locks" / "loop-issue-cause").glob("*.lock"))
 
 

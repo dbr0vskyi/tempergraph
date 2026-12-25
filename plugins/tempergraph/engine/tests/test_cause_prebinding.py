@@ -332,7 +332,8 @@ def test_pbd_ac6_a_prebind_leaves_one_record_with_ids_and_no_text(
     n = _person(host, f"slow_step {CANARY}", f"{CANARY}\ntempergraph:bind=demo/slow_step")
     _, root = run_one(tmp_path, monkeypatch, host)
     (row,) = rows_of(root, 1, "prebound")
-    assert row["cause_key"] == filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step"})
+    assert row["cause_key"] == filing.cause_key(  # CID-B2: the exit's finding holds the id its check failed on
+        {"side": "workflow", "workflow": "demo", "cause": "slow_step", "failed": ["c-fixture"]})
     assert row["number"] == n and row["rule"] == "line" and row["repo"] == TEAM
     assert set(row) <= {"ts", "kind", "op", "cause_key", "repo", "number", "rule"} and CANARY not in json.dumps(row)
 
@@ -368,17 +369,22 @@ def test_pbd_ac6_a_pre_bind_is_not_remembered_a_second_candidate_or_a_close_open
 # ---- the bound and the outbox (PBD-AC5) ----
 
 
-def test_pbd_ac5_two_causes_prebound_to_one_issue_leave_one_comment_and_one_capped_record(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pbd_ac5_two_causes_prebound_to_one_issue_leave_one_comment_that_counts_both(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # PBD-AC4, PBD-AC5
     host = MemoryCodeHost()
     n = _person(host, "slow_step and other_step", "tempergraph:bind=demo/slow_step\ntempergraph:bind=demo/other_step")
     first, root = run_one(tmp_path, monkeypatch, host, 1)
     second, _ = run_one(tmp_path, monkeypatch, host, 2, causes=("other_step",))
-    assert _ops(first) == ["prebound", "commented"] and _ops(second) == ["prebound", "comment_capped"]
+    assert _ops(first) == ["prebound", "commented"] and _ops(second) == ["prebound", "comment_edited"]
     assert len(host.comments) == 1 and host.comments[0]["number"] == n
-    (capped,) = rows_of(root, 2, "comment_capped")
-    assert capped["number"] == n and not {"body", "text"} & set(capped)
+    assert not rows_of(root, 2, "comment_capped")
     assert len(rows_of(root, 1, "prebound")) == 1 and len(rows_of(root, 2, "prebound")) == 1
+    third, _ = run_one(tmp_path, monkeypatch, host, 3, day=DAY + timedelta(days=1))
+    assert _ops(third) == ["prebound", "comment_edited"]
+    text = host.comments[0]["body"]
+    assert "Sightings: 3" in text.splitlines()
+    (sentence,) = [ln for ln in text.splitlines() if "because this open issue names" in ln]  # each cause, at every edit
+    assert "`slow_step`" in sentence and "`other_step`" in sentence
 
 
 def test_pbd_ac5_a_refused_comment_waits_in_the_outbox_and_is_sent_with_the_next_filing(
@@ -531,7 +537,8 @@ def test_pbd_ac8_a_dry_run_reads_the_lists_and_comments_and_writes_nothing(
     assert len(host.issues) == 1 and not host.comments  # ICAP-AC11: no create to count
     (row,) = results
     assert row["number"] == n and row["rule"] == "line" and row["repo"] == TEAM
-    assert row["cause_key"] == filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step"})
+    assert row["cause_key"] == filing.cause_key(  # CID-B2: the exit's finding holds the id its check failed on
+        {"side": "workflow", "workflow": "demo", "cause": "slow_step", "failed": ["c-fixture"]})
     assert set(row) == {"op", "cause_key", "repo", "number", "rule", "draft"}
     assert not rows_of(root, 1, "prebound")
 

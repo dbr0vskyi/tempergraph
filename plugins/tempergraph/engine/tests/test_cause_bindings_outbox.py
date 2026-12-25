@@ -70,12 +70,15 @@ def test_a_waiting_create_of_a_bound_cause_is_a_comment_on_the_target(tmp_path: 
     assert "**Seen again**" in text
 
 
-def test_a_waiting_create_over_the_target_bound_leaves_a_capped_result(tmp_path: Path) -> None:  # BND-AC10
-    host, box, then, _ = waiting(tmp_path, [("person", "Duplicate of #1")])
-    res = filing.file([], host, box, now=then, comments_today={(REPO, 1): 1})
-    assert ops(res) == ["comment_capped"] and res[-1]["number"] == 1
-    assert not {"body", "text", "comment"} & set(res[-1])
-    assert not host.comments and len(host.issues) == 2 and not box.take()
+def test_a_waiting_create_of_a_bound_cause_is_counted_on_the_running_comment(tmp_path: Path) -> None:  # BND-AC10
+    host, box, then, d = waiting(tmp_path, [("person", "Duplicate of #1")])
+    (entry,) = box.take()
+    assert ops(filing.file([d], host, box, now=then)) == ["commented"]  # the day's running comment of the target
+    box.add(entry)
+    res = filing.file([], host, box, now=then)
+    assert ops(res) == ["comment_edited"] and res[-1]["number"] == 1
+    assert [c["number"] for c in host.comments] == [1] and len(host.issues) == 2 and not box.take()
+    assert "Sightings: 2" in host.comments[0]["body"].splitlines()
 
 
 def test_an_entry_without_the_new_fields_takes_them_from_its_title_and_line(tmp_path: Path) -> None:  # BND-AC10
