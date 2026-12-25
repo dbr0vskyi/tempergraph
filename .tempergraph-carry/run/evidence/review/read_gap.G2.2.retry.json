@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.2.retry",
+  "view_chars": 14909,
+  "observations": [
+    {
+      "category": "wasted_turns",
+      "turns": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        14,
+        16
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "A retry rejected only for two line citations re-read the documents and searched again from the start, so a citation-only rejection could hand the retry the full earlier line and ask it just to repair the named citations.",
+      "reason": "fact_not_held"
+    },
+    {
+      "category": "environment_fault",
+      "turns": [
+        17,
+        22
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The retry appears to have been caused by the citation checker binding a second file's line numbers ('filing.py lines 1785') to the preceding bindings.py span, so the brief should say that every line reference needs its own path-and-lines code span, or the checker should honour the file named beside the numbers.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

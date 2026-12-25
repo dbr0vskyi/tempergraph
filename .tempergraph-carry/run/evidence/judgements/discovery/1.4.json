@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-dis-gaps",
+      "evidence": "PARTIAL: Every row has a named document. G1/G2: adr/a-named-duplicate...:59 'A named duplicate binds. When no open issue of a cause takes the sighting, the cause's closed issue is read for `duplicate of #<n>` whatever its close reason'; BND-B1 (cause-bindings:33), ISS-B13 (loop-issues:126). G3: OEV-B1 to B15 (loop-event-reports:28, :49), JFF-B11 (:109). G4/G5: CID-B1 to B7 (loop-cause-identity:33…",
+      "fix": "In PBD-B11 and PBD-B12, count every criterion, check id or standard that the finding holds or its cause code names as a shared field, whether or not CID adds it to the cause key.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/docs/specs/cause-prebinding.spec.md:105-112 with plugins/tempergraph/docs/specs/loop-cause-identity.spec.md:26",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: The earlier blocker is fixed: JFF-B11 (judge-fault-findings:109) now says only 'take the two as findings of one event'. (a) The new CID-B1 gives 'failing thing' a second meaning. loop-cause-identity:26 says 'and none when no such id is held or the cause code already names each', and :28 says a `judge_blocked:c1` finding that holds `c1` 'has none'. FFD-B17 (friction-filing-decisions:156) sa…",
+      "fix": "Give CID-B1's ids-added-to-the-cause their own term (or keep FFD-B17's meaning and state separately which ids join the key), and say in OEV-B7 that among equals with an open issue the first in text order leads.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/loop-cause-identity.spec.md:24-37; plugins/tempergraph/docs/specs/loop-event-reports.spec.md:81",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-gaps",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Every row has a named document. G1/G2: adr/a-named-duplicate...:59 'A named duplicate binds. When no open issue of a cause takes the sighting, the cause's closed issue is read for `duplicate of #<n>` whatever its close reason'; BND-B1 (cause-bindings:33), ISS-B13 (loop-issues:126). G3: OEV-B1 to B15 (loop-event-reports:28, :49), JFF-B11 (:109). G4/G5: CID-B1 to B7 (loop-cause-identity:33, :41), I…",
+      "place": "plugins/tempergraph/docs/specs/cause-prebinding.spec.md:105-112 with plugins/tempergraph/docs/specs/loop-cause-identity.spec.md:26",
+      "fix": "In PBD-B11 and PBD-B12, count every criterion, check id or standard that the finding holds or its cause code names as a shared field, whether or not CID adds it to the cause key.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/cause-prebinding.spec.md": "3dccd84333dbd04b",
+        "plugins/tempergraph/docs/specs/loop-cause-identity.spec.md": "5b77739f5f483877"
+      }
+    },
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "The earlier blocker is fixed: JFF-B11 (judge-fault-findings:109) now says only 'take the two as findings of one event'. (a) The new CID-B1 gives 'failing thing' a second meaning. loop-cause-identity:26 says 'and none when no such id is held or the cause code already names each', and :28 says a `judge_blocked:c1` finding that holds `c1` 'has none'. FFD-B17 (friction-filing-decisions:156) says a fi…",
+      "place": "plugins/tempergraph/docs/specs/loop-cause-identity.spec.md:24-37; plugins/tempergraph/docs/specs/loop-event-reports.spec.md:81",
+      "fix": "Give CID-B1's ids-added-to-the-cause their own term (or keep FFD-B17's meaning and state separately which ids join the key), and say in OEV-B7 that among equals with an open issue the first in text order leads.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/loop-cause-identity.spec.md": "5b77739f5f483877",
+        "plugins/tempergraph/docs/specs/loop-event-reports.spec.md": "56125c4904ff24c4"
+      }
+    }
+  ]
+}

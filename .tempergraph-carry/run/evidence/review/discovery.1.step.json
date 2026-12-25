@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.step",
+  "view_chars": 118126,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        366
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.95,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session ran `wc -c -l` in the shell although the prompt allowed only the check preview and forbade `wc` by name, and the call was not blocked.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        122,
+        123,
+        124,
+        126,
+        127,
+        128,
+        366,
+        496,
+        540,
+        559
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.75,
+      "check": "kept",
+      "corroborated": false,
+      "note": "With no permitted way to get a spec's size, the session probed it through repeated regex searches and still found an over-size spec only at the check preview, so give the step a size listing."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        20,
+        24,
+        25,
+        140,
+        141,
+        143,
+        147,
+        152,
+        376,
+        384,
+        483,
+        485,
+        528,
+        579,
+        584,
+        596
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.65,
+      "check": "kept",
+      "corroborated": false,
+      "note": "One session closing 13 gaps grew to 365k tokens, reread large specs and rule files and apparently searched for its own instructions again, so consider splitting discovery by gap group."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Discovery (role and task)",
+      "status": "followed",
+      "turns": [
+        2,
+        166,
+        200,
+        478
+      ]
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        166,
+        200,
+        210,
+        478
+      ]
+    },
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        2,
+        13,
+        166,
+        478,
+        496,
+        576,
+        620
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "not_followed",
+      "turns": [
+        366
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        478,
+        622
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "not_followed",
+      "turns": [
+        366
+      ]
+    },
+    {
+      "item": "Check your work before you end",
+      "status": "followed",
+      "turns": [
+        496,
+        576,
+        620
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "not_followed",
+      "turns": [
+        366
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        622
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "followed",
+      "turns": [
+        579,
+        581,
+        587,
+        620
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "followed",
+      "turns": [
+        166,
+        171,
+        172,
+        173,
+        174
+      ]
+    }
+  ],
+  "none_found": false
+}

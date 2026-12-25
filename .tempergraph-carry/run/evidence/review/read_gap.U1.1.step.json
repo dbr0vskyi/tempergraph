@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.1.step",
+  "view_chars": 12124,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        6,
+        7,
+        8
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The reader loaded filing.py in three reads, one of about 44,500 characters, although the brief asked for narrow line ranges and `filing.py` is only one of the files the row concerns."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        27
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        3,
+        4,
+        10,
+        25,
+        27
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        27
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        25,
+        27
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        27
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.2.retry",
+  "view_chars": 95188,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        12,
+        15,
+        16,
+        17,
+        22,
+        33,
+        47,
+        138,
+        255
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.75,
+      "check": "kept",
+      "corroborated": false,
+      "note": "A retry with four named findings reread large specs and code broadly and reached a 366k peak context, so consider handing a retry only the cited passages and their linked behaviours."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        29
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session read a file outside the working directory although the prompt limits reads to inside it, so enforce that limit in the read tool if it matters.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        73,
+        88
+      ],
+      "remedy_class": "lessons",
+      "confidence": 0.8,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The search tool rejected a glob with nested braces twice for the same reason, so a short lesson that nested alternate groups are not supported would prevent it.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        99,
+        193,
+        198,
+        218
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        9,
+        193,
+        218,
+        235
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "not_followed",
+      "turns": [
+        29
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        218,
+        280
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        235,
+        273,
+        283
+      ]
+    },
+    {
+      "item": "Check your work before you end",
+      "status": "followed",
+      "turns": [
+        235,
+        273,
+        283
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        235,
+        273,
+        283
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        285
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "unclear",
+      "turns": [
+        114,
+        173,
+        285
+      ]
+    },
+    {
+      "item": "The previous attempt was not accepted",
+      "status": "followed",
+      "turns": [
+        99,
+        102,
+        109,
+        121,
+        130
+      ]
+    }
+  ],
+  "none_found": false
+}

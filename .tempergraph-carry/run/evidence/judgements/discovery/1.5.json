@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 5,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: BND-B4 (cause-bindings.spec.md:57), edited for G8, requires the running comment on a target to open with a sentence 'naming each bound cause, the workflow, the units and the closed issue (`#<n>`) whose closing comment sent it and saying that reopening that issue ends the sightings'. There is now only one such comment per issue: SAC-B8 (loop-seen-again-comment:72) 'whatever cause it was mad…",
+      "fix": "Reword BND-B4 for the shared comment: name each bound cause with its own closed issue, say reopening that issue ends only that cause's sightings, state whether the opening stays after a sighting of an unbound cause, and add a scenario with two closed issues and one with the target's own cause.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/cause-bindings.spec.md:55-60 (BND-B4), with BND-AC5 at line 166",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "BND-B4 (cause-bindings.spec.md:57), edited for G8, requires the running comment on a target to open with a sentence 'naming each bound cause, the workflow, the units and the closed issue (`#<n>`) whose closing comment sent it and saying that reopening that issue ends the sightings'. There is now only one such comment per issue: SAC-B8 (loop-seen-again-comment:72) 'whatever cause it was made under…",
+      "place": "plugins/tempergraph/docs/specs/cause-bindings.spec.md:55-60 (BND-B4), with BND-AC5 at line 166",
+      "fix": "Reword BND-B4 for the shared comment: name each bound cause with its own closed issue, say reopening that issue ends only that cause's sightings, state whether the opening stays after a sighting of an unbound cause, and add a scenario with two closed issues and one with the target's own cause.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/cause-bindings.spec.md": "a2b5365500852933"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U3.2.judge",
+  "view_chars": 7204,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        8,
+        18,
+        20
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge looked up the cited requirement ids only by search and never opened their document with Read before giving its verdict, so say in the brief that ids the findings cite must be read in place, not just searched."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G7.1.judge",
+  "view_chars": 12832,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        41,
+        67
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge was told the reading covered one gap but graded findings for G1 through G7, so check whether its grading input should be limited to the G7 findings or the intent should say all seven are in scope.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

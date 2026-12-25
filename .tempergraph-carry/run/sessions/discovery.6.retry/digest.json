@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.6.retry",
+  "kind": "retry",
+  "unit": "discovery",
+  "attempt": 6,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 181,
+  "peak_context": 358935,
+  "turns_over_200k": 139,
+  "tokens_before_first_write": 280190,
+  "files_reread": 11,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 40,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.66
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 22,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.494
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.018
+    },
+    "WebFetch": {
+      "capability": "web_fetch",
+      "calls": 2,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 8.348
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 67,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.402
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 3,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 30.991
+    }
+  },
+  "declared_unused": [
+    "web_search",
+    "write"
+  ],
+  "undeclared_used": [
+    "shell"
+  ],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "60dad146ce2d2f14",
+      "error_class": null,
+      "count": 8,
+      "first_turn": 84,
+      "last_turn": 91
+    },
+    {
+      "tool": "Edit",
+      "target": "2734058988f5a547",
+      "error_class": null,
+      "count": 9,
+      "first_turn": 94,
+      "last_turn": 102
+    },
+    {
+      "tool": "Edit",
+      "target": "748fa4a9611d2017",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 106,
+      "last_turn": 108
+    },
+    {
+      "tool": "Edit",
+      "target": "72c9519fd1a1fcd5",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 119,
+      "last_turn": 121
+    },
+    {
+      "tool": "Edit",
+      "target": "60dad146ce2d2f14",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 123,
+      "last_turn": 126
+    },
+    {
+      "tool": "Edit",
+      "target": "e8aca520184f9164",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 130,
+      "last_turn": 134
+    },
+    {
+      "tool": "Edit",
+      "target": "72c9519fd1a1fcd5",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 142,
+      "last_turn": 146
+    },
+    {
+      "tool": "Edit",
+      "target": "748fa4a9611d2017",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 157,
+      "last_turn": 159
+    },
+    {
+      "tool": "Edit",
+      "target": "b043df164c547e96",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 160,
+      "last_turn": 162
+    },
+    {
+      "tool": "Edit",
+      "target": "b043df164c547e96",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 165,
+      "last_turn": 167
+    },
+    {
+      "tool": "Edit",
+      "target": "e8aca520184f9164",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 168,
+      "last_turn": 172
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "_commands": [
+    "224b103c44cf3693"
+  ],
+  "_wrote": [
+    "171fc9d19fd8044b",
+    "28a0778b6cc18932",
+    "36a3a5213011bcbe",
+    "4650d5a8532aba12",
+    "4d7894bd05eab67e",
+    "541417e4ead50323",
+    "67afeb18b0a4b2ec",
+    "6dffa63d19310d7a",
+    "9f6c68ab85ce78ba",
+    "d31156f682afc4b3"
+  ],
+  "prior_overlap": 0.538
+}

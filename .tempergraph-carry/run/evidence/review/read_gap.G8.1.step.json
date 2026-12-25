@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G8.1.step",
+  "view_chars": 12502,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        2,
+        3,
+        4,
+        9,
+        10,
+        12,
+        13,
+        14,
+        17,
+        21,
+        22
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session ran many searches with heavily overlapping patterns for the same spec ids and `comment_capped`, so the brief could ask for one combined search of the row's ids before reading.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        1,
+        5,
+        25
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        5,
+        6,
+        7,
+        8,
+        21,
+        25
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        25
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        23
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        25
+      ]
+    }
+  ],
+  "none_found": false
+}

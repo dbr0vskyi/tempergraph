@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.2.retry",
+  "view_chars": 13906,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        20
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "unclear",
+      "turns": [
+        1,
+        5,
+        6,
+        7,
+        14,
+        15,
+        18
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        20
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        5,
+        9,
+        14,
+        18
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        20
+      ]
+    },
+    {
+      "item": "The previous attempt was not accepted",
+      "status": "unclear",
+      "turns": [
+        1,
+        2,
+        3,
+        20
+      ]
+    }
+  ],
+  "none_found": true
+}

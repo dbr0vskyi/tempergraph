@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.discovery.2.retry.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 2476,
+  "turns_so_far": 1,
+  "pgid": 145953,
+  "last_event_at": "2026-12-25T07:02:22.354Z",
+  "updated_at": "2026-12-25T07:02:22.354Z",
+  "pid": 141920,
+  "ended": false
+}

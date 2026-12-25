@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "thread": "temperspec/dc1",
+  "base_commit": "601c7d4a55966c6dbcd4ef546809427f4ea3c726",
+  "end_commit": "fa741b58891c6e5a402fe0893a2940788702cd20",
+  "view_chars": 233826,
+  "left_out": {
+    "diff": [
+      "docs/tasks/dc1.handoff.md"
+    ],
+    "prompts": [
+      "discovery"
+    ],
+    "prompts_cut": [],
+    "standards": []
+  },
+  "none_found": false,
+  "observations": [
+    {
+      "category": "output_below_standard",
+      "remedy_class": "prompt",
+      "confidence": 0.75,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/cause-bindings.spec.md",
+          "line": 155
+        },
+        {
+          "file": "plugins/tempergraph/docs/adr/a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md",
+          "line": 71
+        },
+        {
+          "file": "plugins/tempergraph/docs/adr/a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md",
+          "line": 80
+        }
+      ],
+      "standard": {
+        "file": "rules/documents.rule.md",
+        "line": 23
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "BND-B17 and the new record let read-only members and collaborators bind a cause, although the task's third criterion asks for write access and acceptance criteria outrank specs and records."
+    },
+    {
+      "category": "output_below_standard",
+      "remedy_class": "lessons",
+      "confidence": 0.45,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "docs/tasks/dc1.triage.md",
+          "line": 66
+        },
+        {
+          "file": "docs/tasks/dc1.triage.md",
+          "line": 67
+        },
+        {
+          "file": "plugins/tempergraph/docs/adr/a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md",
+          "line": 7
+        }
+      ],
+      "standard": {
+        "file": "rules/task-notes.rule.md",
+        "line": 129
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "The triage note raised owner decisions for two contradicted records but not for a-close-as-a-duplicate-mutes-a-loop-issues-cause, which discovery then replaced as well."
+    }
+  ]
+}

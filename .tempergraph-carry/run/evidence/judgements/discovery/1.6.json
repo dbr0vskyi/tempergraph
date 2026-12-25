@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 6,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: The earlier blocker is fixed: cause-bindings.spec.md:57 BND-B4 now writes, 'for each such cause, a sentence' naming its own closed issue; :61 gives the target's own cause none; loop-seen-again-comment.spec.md:66 SAC-B7 records 'the number of a named duplicate's closed issue'. Two defects remain. (a) cause-prebinding.spec.md:161 PBD-AC11 lists sources sharing 'the unit, an event, the thread…",
+      "fix": "Drop 'the thread' from PBD-AC11's list of shared fields, and make SAC-B9 (and the counts of SAC-B1 and SAC-B2) include the waiting sightings of SAC-B11 as a named source.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/cause-prebinding.spec.md:161 (PBD-AC11); plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md:36, :82, :98 (SAC-B2, SAC-B9, SAC-B11)",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "The earlier blocker is fixed: cause-bindings.spec.md:57 BND-B4 now writes, 'for each such cause, a sentence' naming its own closed issue; :61 gives the target's own cause none; loop-seen-again-comment.spec.md:66 SAC-B7 records 'the number of a named duplicate's closed issue'. Two defects remain. (a) cause-prebinding.spec.md:161 PBD-AC11 lists sources sharing 'the unit, an event, the thread or a r…",
+      "place": "plugins/tempergraph/docs/specs/cause-prebinding.spec.md:161 (PBD-AC11); plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md:36, :82, :98 (SAC-B2, SAC-B9, SAC-B11)",
+      "fix": "Drop 'the thread' from PBD-AC11's list of shared fields, and make SAC-B9 (and the counts of SAC-B1 and SAC-B2) include the waiting sightings of SAC-B11 as a named source.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/cause-prebinding.spec.md": "62a86870261f8c42",
+        "plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md": "8bd04c6ec4e2af9a"
+      }
+    }
+  ]
+}
