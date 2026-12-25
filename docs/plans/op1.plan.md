@@ -1,7 +1,7 @@
 ---
 task: op1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/read-verb-loading.spec.md, plugins/tempergraph/docs/specs/status-lines.spec.md, plugins/tempergraph/docs/specs/partial-log-reads.spec.md, plugins/tempergraph/docs/specs/last-gate-decisions.spec.md, plugins/tempergraph/docs/specs/command-turn-reading.spec.md, plugins/tempergraph/docs/specs/outside-result-reading.spec.md, plugins/tempergraph/docs/specs/local-observability-store.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md, plugins/tempergraph/docs/specs/improvement-data.spec.md, plugins/tempergraph/docs/specs/plugin-shell.spec.md]
 ---
 
