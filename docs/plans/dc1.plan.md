@@ -1,7 +1,7 @@
 ---
 task: dc1
 complexity: complex
-status: in-progress
+status: planned
 specs: [plugins/tempergraph/docs/specs/loop-event-reports.spec.md, plugins/tempergraph/docs/specs/loop-cause-identity.spec.md, plugins/tempergraph/docs/specs/loop-issues.spec.md, plugins/tempergraph/docs/specs/cause-bindings.spec.md, plugins/tempergraph/docs/specs/cause-prebinding.spec.md, plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md, plugins/tempergraph/docs/specs/loop-overlapping-filings.spec.md, plugins/tempergraph/docs/specs/loop-mute-listing.spec.md, plugins/tempergraph/docs/specs/loop-filing-preview.spec.md, plugins/tempergraph/docs/specs/loop-own-proposals.spec.md, plugins/tempergraph/docs/specs/loop-filing-state.spec.md, plugins/tempergraph/docs/specs/loop-issue-cap.spec.md, plugins/tempergraph/docs/specs/loop-analysis-result.spec.md, plugins/tempergraph/docs/specs/loop-report-fields.spec.md, plugins/tempergraph/docs/specs/loop-report-conditions.spec.md, plugins/tempergraph/docs/specs/loop-held-findings.spec.md, plugins/tempergraph/docs/specs/artifact-lens.spec.md, plugins/tempergraph/docs/specs/self-improvement.spec.md, plugins/tempergraph/docs/specs/judge-fault-findings.spec.md, plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md, plugins/tempergraph/docs/specs/runs-without-a-final-exit.spec.md, plugins/tempergraph/docs/specs/environment-causes.spec.md]
 ---
 
@@ -157,7 +157,7 @@ Weight: light
 |---|---|---|---|---|---|---|---|
 | 6.1 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_mute_listing.py` | MUT-AC1, MUT-AC2, MUT-AC3, MUT-AC4 | New file: sightings kept without text, a dropped waiting create, a muted group under its leader, `improve mutes` and `report --loop` in text and JSON with no code host call, the newer-version mark, none kept by a dry run | ✓ 2026-12-25 | |
 | 6.2 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | MUT-AC3 | The expected entry of each workflow holds `mutes` | ✓ 2026-12-25 | |
-| 6.3 | test | R8 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | MUT-AC3 | Each workflow holds an empty `mutes` list | ✓ 2026-12-25 | |
+| 6.3 | chore | R8 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | | Each workflow entry of the committed golden holds `"mutes": []`, the expectation that row 6.2's test (`test_loop_report_reads.py`, where the `"mutes": []` line carries MUT-AC3) reads; the golden is data, so it proves nothing itself | | |
 | 6.4 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/mutes.py` | | New module: sightings in `improve/muted-sightings.jsonl`, the running mutes (`mute.days`), their counts, versions and newer-version mark, as text and document | ✓ 2026-12-25 | |
 | 6.5 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Keep one sighting per report and muting cause for `muted` results and dropped creates, not in a dry run | ✓ 2026-12-25 | |
 | 6.6 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | `workflow_figures` gives the workflow's mutes and the text lists them, with no line for a workflow that has none | ✓ 2026-12-25 | |
