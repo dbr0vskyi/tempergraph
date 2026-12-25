@@ -1,5 +1,7 @@
 # A closed loop issue mutes its fingerprint or links a possible regression
 
+Replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md), which restates the mapping of close reasons for a close that names no duplicate. This record stays as it was accepted and holds the reasons.
+
 ## Context
 
 The loop de-duplicates a finding against open issues only. `GhCodeHost.search` in `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` (lines 72 to 77) lists `--state open` issues, and `file` in `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` (lines 169 to 186) comments on a match or opens an issue ([SIL-B2](../specs/self-improvement.spec.md)). Once an issue is closed, the next occurrence of its fingerprint opens a new issue that says nothing of the first, whatever the reason the first was closed. The fingerprint holds side, workflow, leading cause and step, and no version (SIL-B2).

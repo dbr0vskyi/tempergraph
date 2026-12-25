@@ -15,6 +15,7 @@ A maintainer who cannot reach the reporter's machine tells from a loop report wh
 - `cause-rates-by-version.spec.md`: the rows of a cause's rate (CRV-B6, CRV-B7, CRV-B11, CRV-B14)
 - `improvement-proposals.spec.md`: the cluster of a finding (PRP-B12)
 - `loop-filing-state.spec.md`: the reasons a report is withheld (LFS-B17)
+- `loop-event-reports.spec.md`: the findings of one event that make one report (OEV-B4)
 - `security.spec.md`: a string planted in a free-text field stays out of a report (SEC-B2, SEC-B9)
 
 ## Does not own
@@ -130,10 +131,10 @@ WHEN the loop opens an issue or adds a "seen again" comment THE loop SHALL write
 
 ### LRC-B14 The other causes of the same pause are named
 
-WHEN the loop opens an issue or adds a "seen again" comment for a finding of a segment that ended in a pause ([ISS-B14](loop-issues.spec.md)) THE loop SHALL write under `## Run` the cause key ([ISS-B7](loop-issues.spec.md)), as a `digest`, of each other cause that the same filing files for findings of that segment, at most 20, and no other fact of those causes.
+WHEN the loop opens an issue or adds a "seen again" comment for a finding of a segment that ended in a pause ([ISS-B14](loop-issues.spec.md)) THE loop SHALL write under `## Run` the cause key ([ISS-B7](loop-issues.spec.md)), as a `digest`, of each other cause that the same filing files in another report ([OEV-B4](loop-event-reports.spec.md)) for findings of that segment, at most 20, and no other fact of those causes.
 
-- GIVEN a segment that paused with findings of two causes and one filing that files both WHEN each cause's issue opens THEN its `## Run` shows the cause key of the other cause and no other fact of it
-- GIVEN a segment that paused with findings of one cause WHEN its issue opens THEN its `## Run` says `none` for the other causes of the pause
+- GIVEN a segment that paused with findings of two causes that make two reports and one filing that files both WHEN each issue opens THEN its `## Run` shows the cause key of the other cause and no other fact of it
+- GIVEN a segment that paused with findings that all make one report WHEN its issue opens THEN its `## Run` says `none` for the other causes of the pause
 - GIVEN a finding of a segment that ended in an exit and not in a pause WHEN it files THEN its `## Run` shows none of these keys
 
 ## Acceptance criteria
@@ -145,4 +146,4 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding of a s
 - LRC-AC5 (LRC-B8, LRC-B9, LRC-B10): Against a fake code host and a fixture state root, the lines of a fixture cluster's rows under `## Evidence` of an issue and of a "seen again" comment hold for each version its occurrences, its denominator, what it counts, its engine versions and the same counts and the same rate that `improve rates` prints for the cluster, the counts alone for a version of fewer runs than [CRV-B7](cause-rates-by-version.spec.md) asks for, the times its first and last run ended and the thread of neither, and the last 20 of 25 versions
 - LRC-AC6 (LRC-B11, LRC-B12): Against a fake code host, a fixture thread that predates each record a block is built from (the settings, the workspace mode, the seconds waited and the turn of a pause entry, the characters of each value, the cluster of the finding) leaves an issue and a "seen again" comment in which each such block reads `not recorded` and never 0, `false` or an empty list, a fixture thread whose records show no setting that differs and no value over its size reads `none` for each, and every report is filed
 - LRC-AC7 (LRC-B13): Against a fake code host, a string planted in a fixture text setting, in the arguments of a command killed at its limit and in the content of a value that a prompt named is in no title, label, body or comment of the issue and of the "seen again" comment of the finding, whose blocks hold the key of the setting, the prefix of the command and the characters of the value
-- LRC-AC8 (LRC-B14): Against a fake code host, a fixture segment that paused with findings of two causes, filed in one filing, leaves under `## Run` of the issue of each and of a "seen again" comment the cause key of the other as a digest and no other fact of it, a segment that paused with one cause says `none`, and a finding of a segment that ended in an exit shows no such key
+- LRC-AC8 (LRC-B14): Against a fake code host, a fixture segment that paused with findings of two causes in two reports, filed in one filing, leaves under `## Run` of the issue of each and of a "seen again" comment the cause key of the other as a digest and no other fact of it, a segment whose findings make one report says `none`, and a finding of a segment that ended in an exit shows no such key

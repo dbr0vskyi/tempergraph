@@ -12,6 +12,9 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 - `runs-without-a-final-exit.spec.md`: what the friction judge answered and what it is shown (SIL-B36, SIL-B38)
 - `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
+- `loop-event-reports.spec.md`: the issue that a report of several findings goes to (OEV-B11)
+- `loop-cause-identity.spec.md`: the issue that a finding with a failing thing matches (CID-B3)
+- `loop-seen-again-comment.spec.md`: the sighting on an issue's running comment (SAC-B2)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 - `supervision-cost.spec.md`: SCO
 - `supervision-metrics.spec.md`: SUP-B9
@@ -149,9 +152,9 @@ WHEN the friction judge gave no answer for a friction finding of class `fault` e
 
 ### SIL-B2 De-duplication by cause
 
-WHEN a finding's fingerprint (side, workflow, leading cause, step) matches an open issue's hidden line, or its cause matches the issue's cause line ([ISS-B7](loop-issues.spec.md)), THE loop SHALL add a "seen again" comment, not a new issue, and retry a failed read once, then keep the create waiting and record why ([ISS-B6](loop-issues.spec.md)).
+WHEN the loop files a finding, alone or leading a report ([OEV-B11](loop-event-reports.spec.md)), whose fingerprint (side, workflow, leading cause, step) or cause matches an open issue ([ISS-B7](loop-issues.spec.md), [CID-B3](loop-cause-identity.spec.md)) THE loop SHALL put its sighting on that issue's running comment ([SAC-B2](loop-seen-again-comment.spec.md)), open no issue, and retry a failed read once, then keep the create waiting and record why ([ISS-B6](loop-issues.spec.md)).
 
-- GIVEN an open issue with the same fingerprint WHEN the finding files THEN one comment is added and no issue is created
+- GIVEN an open issue with the same fingerprint and no comment of the loop WHEN the finding files THEN one comment is added and no issue is created
 
 ### SIL-B3 Pattern rule
 
@@ -202,7 +205,7 @@ WHEN the cost lens runs THE loop SHALL apply six rules, each a finding per unit 
 
 - SIL-AC1 (SIL-B8): Every exit writes findings, evidence and one ledger row, with no model call
 - SIL-AC2 (SIL-B8, SIL-B1): The canary test shows no request text in any issue, comment, ticket or ledger row
-- SIL-AC3 (SIL-B2, SIL-B18): A repeated cause produces one open issue and comments, never a second open issue
+- SIL-AC3 (SIL-B2, SIL-B18): A repeated cause produces one open issue with one running comment of its later sightings, never a second open issue
 - SIL-AC4 (SIL-B4, SIL-B11): An executor-attributed cause is filed with the executor label and CLI version, never against the workflow
 - SIL-AC5 (SIL-B1, SIL-B17): A loop child that fails leaves the parent's exit code unchanged, and a child that runs writes its loop records and one `loop` ledger row, its friction judge launched with no tools
 - SIL-AC6 (SIL-B9, SIL-B10): Each lens runs on the exits its triggers name and on no others

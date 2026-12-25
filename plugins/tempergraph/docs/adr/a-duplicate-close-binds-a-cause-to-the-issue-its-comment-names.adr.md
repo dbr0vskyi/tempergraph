@@ -1,5 +1,7 @@
 # A close as a duplicate binds a loop issue's cause to the issue its closing comment names
 
+Replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md), which restates what still holds: the target named in a comment, the record of it and its end by reopening. This record stays as it was accepted.
+
 ## Context
 
 [The record on a close as a duplicate](a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md) makes that close mute the loop issue's cause because the loop could not see the issue the closed one duplicates; its `Revisit when` names the owner finding that a duplicate close should follow its target. This record extends it without editing it: a duplicate close that names no target still mutes, and one that names a target sends later sightings there as comments. A replay over one machine's records found that 11 to 13 of the 25 issues the loop would open repeat an issue a person had filed, and the three loop issues a person closed as duplicates name their targets only in the closing comment. The decision is how the loop learns that target and where it keeps it.

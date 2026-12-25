@@ -15,6 +15,7 @@ A judge's repeatable faults become findings of the loop that name the gate and t
 - `judge-unopened-places.spec.md`: the files a grade cites (JUO-B1); the pause for an unread place (JUO-B5)
 - `loop-issue-cap.spec.md`: the daily cap on new issues (ICAP-B3)
 - `loop-issues.spec.md`: the match of a finding to an issue, open or closed (ISS-B3, ISS-B4, ISS-B7)
+- `loop-event-reports.spec.md`: the findings of one event that make one report (OEV-B4)
 - `repeated-block-pause.spec.md`: the pause for a repeated block and what it names (RBP-B1, RBP-B5)
 - `security.spec.md`: what leaves the state root (SEC-B9)
 - `self-improvement.spec.md`: the fingerprint (SIL-B2); the pattern rule (SIL-B3); class and side (SIL-B11)
@@ -106,7 +107,7 @@ WHEN a gate pauses a run with the reason `unresolved_gap`, `unread_place` or `bl
 
 ### JFF-B11 A named finding matches the issue of its pause's catch-all cause
 
-WHEN a finding made under JFF-B1 would file or comment THE loop SHALL match the loop's issues, open and closed (ISS-B3, ISS-B4, ISS-B7), on its own fingerprint and cause key and also on those of the catch-all finding of the same pause at the same unit (JFF-B10), so that the issue of the catch-all cause is the issue of the finding and no second issue opens, and the catch-all finding, which names the criteria of the named ones, matches the issue of a named finding that filed before it.
+WHEN a finding made under JFF-B1 would file or comment THE loop SHALL take it and the catch-all finding of the same pause at the same unit (JFF-B10) as findings of one event (OEV-B4), matching the loop's issues, open and closed (ISS-B3, ISS-B4, ISS-B7), on the fingerprint and cause key of each, also when the other filed before it, so that no second issue opens.
 
 - GIVEN an open loop issue that holds the fingerprint line of `escalation:unread_place` at gate `a` and a finding `judge_unread_place:c1` at `a` that files WHEN filing runs THEN the issue gets the comment that ISS-B7 gives an open issue and no issue opens
 - GIVEN that issue closed as not planned 10 days ago and no open issue WHEN the finding files THEN it is recorded `muted` with that issue's URL

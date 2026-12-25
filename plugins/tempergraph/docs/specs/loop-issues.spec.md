@@ -2,11 +2,13 @@
 
 ## Purpose
 
-A repository manages its work as issues: one triage queue, one set of labels, and a close reason that says whether a thing was done or declined. The loop files its findings there ([SIL-B18](self-improvement.spec.md)); this spec makes a loop issue a member of that queue and lets the owner's triage teach the loop. It states the labels a loop issue carries, the sections of its body and the run context they hold, which issue a finding goes to (one per cause, found from the loop's label list), and what the loop does when a finding returns after its issue was closed: nothing for a while after a close as not planned or as a duplicate that names no other issue, a comment on the named issue after a close as a duplicate that names one ([BND](cause-bindings.spec.md)), and a new issue that links the old one as a possible regression after a close as completed. It sits beside [SIL](self-improvement.spec.md), which keeps filing and de-duplication on open issues and is near its size budget, and beside [PRP](improvement-proposals.spec.md), which ties proposals and trials to the same issues. The mute period is a parameter record like the loop's other thresholds ([IMD-B23](improvement-data.spec.md)); the reasons for its value and for the mapping of close reasons are in [the decision record](../adr/a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md) and [the record on a close as a duplicate](../adr/a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md), and those for one issue per cause, the label list and the run context in [the second](../adr/one-loop-issue-per-cause-read-from-the-label-list.adr.md). Maintainers who triage the loop's issues and workflow owners who receive them depend on it.
+A repository manages its work as issues: one triage queue, one set of labels, and a close reason that says whether a thing was done or declined. The loop files its findings there ([SIL-B18](self-improvement.spec.md)); this spec makes a loop issue a member of that queue and lets the owner's triage teach the loop. It states the labels a loop issue carries, the sections of its body and the run context they hold, which issue a finding goes to (one per cause, found from the loop's label list), and what the loop does when a finding returns after its issue was closed: a comment on the issue a closing comment names as the duplicate ([BND](cause-bindings.spec.md)), else nothing for a while after a close as not planned or as a duplicate, and a new issue that links the old one as a possible regression after a close as completed. It sits beside [SIL](self-improvement.spec.md), which keeps filing and de-duplication on open issues and is near its size budget, and beside [PRP](improvement-proposals.spec.md), which ties proposals and trials to the same issues. The mute period is a parameter record like the loop's other thresholds ([IMD-B23](improvement-data.spec.md)); the reasons for its value and for the mapping of close reasons are in [the decision record](../adr/a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md), and those for one issue per cause, the label list and the run context in [the second](../adr/one-loop-issue-per-cause-read-from-the-label-list.adr.md). Maintainers who triage the loop's issues and workflow owners who receive them depend on it.
 
 ## Depends on
 
-- `cause-bindings.spec.md`: a close as a duplicate that names an issue binds the cause to it (BND-B1, BND-B2, BND-B5)
+- `cause-bindings.spec.md`: a closing comment that names a duplicate binds the cause to it (BND-B1, BND-B2, BND-B5)
+- `loop-cause-identity.spec.md`: the issue of a finding with a failing thing (CID-B3)
+- `loop-event-reports.spec.md`: the findings of one event that make one report (OEV-B4)
 - `cause-prebinding.spec.md`: a cause's findings that go to an open issue (PBD-B4), the candidates a new issue lists (PBD-B7)
 - `friction-causes.spec.md`: the causes whose issues say what was answered (FRC-B7 to FRC-B12)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
@@ -14,7 +16,7 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 - `loop-issue-cap.spec.md`: under a cap, a create is sent only below it (ICAP-B3) and one whose count cannot be read waits (ICAP-B7); under none, one whose issue list cannot be read waits (ICAP-B21)
 - `loop-issue-text.spec.md`: the first line of a body (LIT-B1)
 - `loop-report-fields.spec.md`: the types of the values a run-log line holds (LRF-B2)
-- `loop-seen-again-comment.spec.md`: the comment of a cause (SAC-B1, SAC-B6)
+- `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B1, SAC-B2)
 - `runs-without-a-final-exit.spec.md`: the friction judge is told what answered a pause (SIL-B37)
 - `self-improvement.spec.md`: de-duplication by cause (SIL-B2); pattern rule (SIL-B3); fault sides (SIL-B11); filing by attribution or by count (SIL-B18); code host unreachable (SIL-B19)
 
@@ -43,9 +45,9 @@ WHEN the loop opens an issue THE loop SHALL write its body as the first line of 
 
 ### ISS-B3 A close as not planned or as a duplicate that names no target mutes the fingerprint
 
-WHEN a finding that would file matches no open issue and the matching issue closed most recently was closed as not planned, or as a duplicate that binds its cause to no issue ([BND-B1, BND-B2](cause-bindings.spec.md)), less than `mute.days` (30) days ago THE loop SHALL open no issue and add no comment, and record the finding `muted` with that issue's URL.
+WHEN a finding that would file matches no open issue and the matching issue closed most recently was closed as not planned or as a duplicate and binds its cause to no issue ([BND-B1, BND-B2](cause-bindings.spec.md)), less than `mute.days` (30) days ago THE loop SHALL open no issue and add no comment, and record the finding `muted` with that issue's URL.
 
-- GIVEN an issue of the fingerprint closed as not planned, or as a duplicate whose comments name no target, 10 days ago and none open WHEN the finding files THEN no issue and no comment is made, and the finding is recorded `muted` with the closed issue's URL
+- GIVEN an issue of the fingerprint closed as not planned, or as a duplicate, with no comment that names a target, 10 days ago and none open WHEN the finding files THEN no issue and no comment is made, and the finding is recorded `muted` with the closed issue's URL
 - GIVEN that issue closed 31 days ago WHEN the finding files THEN a new issue opens and the finding is not muted
 - GIVEN that issue closed 10 days ago and a second issue of the fingerprint open WHEN the finding files THEN the open issue gets one "seen again" comment ([SIL-B2](self-improvement.spec.md)) and the finding is not muted
 - GIVEN an issue closed as completed 40 days ago and a later issue of the fingerprint closed as not planned 5 days ago WHEN the finding files THEN the finding is recorded `muted`
@@ -53,7 +55,7 @@ WHEN a finding that would file matches no open issue and the matching issue clos
 
 ### ISS-B4 A close as completed links a possible regression
 
-WHEN a finding that would file matches no open issue and the matching issue closed most recently was closed as completed, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue whose `## Summary` names the closed issue as a possible regression.
+WHEN a finding that would file matches no open issue and the matching issue closed most recently was closed as completed and binds its cause to no issue, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue whose `## Summary` names the closed issue as a possible regression.
 
 - GIVEN an issue of the fingerprint closed as completed and none open WHEN the finding files THEN a new issue opens with the labels of ISS-B1 and its `## Summary` names the closed issue (`#<n>`) as a possible regression, and the closed issue gets no comment
 - GIVEN that issue closed as completed 200 days ago WHEN the finding files THEN a new issue opens with the same link
@@ -61,7 +63,7 @@ WHEN a finding that would file matches no open issue and the matching issue clos
 
 ### ISS-B5 A close reason the loop does not read changes nothing
 
-WHEN a finding that would file matches no open issue and the matching issue closed most recently has no close reason, or one other than not planned, a duplicate or completed, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue that names no regression and mutes nothing.
+WHEN a finding that would file matches no open issue, the matching issue closed most recently has no close reason, or one other than not planned, a duplicate or completed, and binds its cause to no issue, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue that names no regression and mutes nothing.
 
 - GIVEN an issue of the fingerprint closed with a reason the loop does not read and none open WHEN the finding files THEN a new issue opens whose `## Summary` names no regression and the finding is not muted
 - GIVEN an issue of the fingerprint closed with no reason WHEN the finding files THEN a new issue opens whose `## Summary` names no regression and the finding is not muted
@@ -75,7 +77,7 @@ WHEN the read of the loop's closed issues (ISS-B9) fails twice and PBD-B4 does n
 
 ### ISS-B7 One issue per cause
 
-WHEN findings that pass the hold would file THE loop SHALL make one issue, within any cap of [ICAP-B3](loop-issue-cap.spec.md), or write the "seen again" comment for each cause key of the filing, on the oldest open loop issue whose body holds a finding's fingerprint line, else on the oldest that holds its cause line `<!-- tempergraph:cause=<key> -->`, the key being a digest of side, workflow and cause without the unit.
+WHEN findings that pass the hold would file THE loop SHALL make one issue, within any cap of [ICAP-B3](loop-issue-cap.spec.md), or write the "seen again" comment, for each cause key of the filing or for the causes of one event (OEV-B4), on the oldest open loop issue holding a finding's fingerprint line, else the oldest holding its cause line `<!-- tempergraph:cause=<key> -->`, whose key holds no unit; a finding with a failing thing matches as CID-B3 says.
 
 - GIVEN one run whose one cause has findings at three units that pass the hold WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three fingerprints' hidden lines, and the other two findings are recorded `grouped` with its URL
 - GIVEN that issue open and a fourth unit of its cause that a second run recorded WHEN that finding passes the hold THEN the issue's one "seen again" comment names that unit and no issue opens
@@ -118,12 +120,11 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding that f
 - GIVEN that issue open WHEN a fourth run with a fourth request files a finding of the fingerprint THEN the "seen again" comment's `## Evidence` shows 4 runs and 4 requests
 - GIVEN a friction finding attributed at 0.9 whose fingerprint is recorded in two runs WHEN it files THEN the line of its unit under `## Evidence` shows its count and fingerprint and no figure of the pattern rule
 
-### ISS-B13 An issue gets a bounded number of "seen again" comments a day
+### ISS-B13 Every filed sighting is written
 
-WHEN a finding would add a "seen again" comment to an open issue on which the loop has commented at least `seen_again.max_per_issue_per_day` times in the current UTC day (1, a parameter record with provenance `default_no_data`, [IMD-B23](improvement-data.spec.md)), as the `issue_commented` records of every workflow's runs show, THE loop SHALL replace the comment by one `loop_result` record with op `comment_capped` that holds the issue's number and no text.
+WHEN a sighting of a fault is filed on an open issue THE loop SHALL write it on the issue's running comment ([SAC-B2](loop-seen-again-comment.spec.md)), however many sightings it wrote there before.
 
-- GIVEN an open issue of a cause that holds no comment of [SAC-B1](loop-seen-again-comment.spec.md) and a comment of the loop made today WHEN a finding of the cause files THEN no comment is added and one `comment_capped` record holds the issue's number and no text
-- GIVEN that issue on the next UTC day WHEN the cause files THEN the issue gets the comment
+- GIVEN an open issue whose running comment was added today WHEN four more sightings file in the same UTC day THEN the comment counts 5
 
 ### ISS-B14 An issue shows the segment of its finding
 
@@ -142,11 +143,11 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding of a s
 
 ### ISS-B16 A waiting create is delivered as a comment when its cause has an open issue
 
-WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, and an open loop issue of its repository holds one of its fingerprint lines or its cause line (ISS-B7), THE loop SHALL deliver it as the "seen again" comment of that issue and open no issue, within the bound of ISS-B13.
+WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, and an open loop issue of its repository holds one of its fingerprint lines or its cause line (ISS-B7), THE loop SHALL deliver it as a sighting on that issue's running comment ([SAC-B2](loop-seen-again-comment.spec.md)) and open no issue.
 
 - GIVEN an entry that would open an issue and an open loop issue that holds its fingerprint line WHEN the next filing delivers the entry THEN that issue gets one comment, no issue opens and the entry has left the outbox
 - GIVEN an open loop issue that holds only the cause line of the entry WHEN the next filing delivers it THEN that issue gets the comment
-- GIVEN that issue with its comment of the UTC day made WHEN the next filing delivers the entry THEN no comment is added, one `loop_result` record with op `comment_capped` holds the issue's number and no text, and the entry has left the outbox
+- GIVEN that issue with a running comment added today WHEN the next filing delivers the entry THEN the comment counts it and the entry has left the outbox
 
 ### ISS-B17 A waiting create whose cause is muted is dropped
 
@@ -185,10 +186,10 @@ WHEN the loop opens an issue for a finding of one of the causes of [FRC-B7 to FR
 - ISS-AC9 (ISS-B9): Against a fake code host, one filing of three causes reads the open and the closed list once each, and an issue opened by one filing is commented on by the next; the GitHub client reads the list of issues by the loop's label and state, makes no search, and leaves out pull requests
 - ISS-AC10 (ISS-B10): A canary placed in a fixture run log's request, notes, evidence, gap, transcript, changed paths and in free-text values of listed keys reaches no issue or comment, a value of a listed key that holds `@` is left out, the excerpt keeps 40 lines, the last 40 when no record made the cause (LFF-B11), and counts the rest as the earliest (LFF-B13), and another unit's records are not shown
 - ISS-AC11 (ISS-B12): Against a fake code host, the issue of an outcome finding and the issue of a friction finding that each file by the pattern rule from three runs with three distinct requests show 3 runs, 3 requests and the machines counted under `## Evidence`, the "seen again" comment of a fourth run shows 4 runs and 4 requests, and the issue of a friction finding attributed at 0.9 from two runs shows no figure of the pattern rule
-- ISS-AC12 (ISS-B13): Against a fake code host, a finding of a cause on an open issue that holds no comment of SAC-B1 and on which the loop commented the same day adds no comment and leaves one `comment_capped` record that holds the issue's number and no text, and the same finding on the next UTC day adds the comment
+- ISS-AC12 (ISS-B13): Against a fake code host, five fixture sightings on one issue in one UTC day are each written on its one running comment, and no `loop_result` record says a comment was held back
 - ISS-AC13 (ISS-B14): Against a fake code host and a fixture thread that paused, was resumed and finished, the body of the issue for a finding of the paused segment shows under `## Run` that segment's start, exit code 3 and the reason of its pause, which differs from the reason of its exit record, also when no row of facts was made for the finding, and under `## Run log` that segment's records of the finding's unit and none of the last segment's, and the body for a finding of the last segment shows exit code 0 and the last segment's start
 - ISS-AC14 (ISS-B15): The body of the issue for that paused segment's finding holds under `## Run` the facts that the friction judge is told for it and no word of a fixture feedback text, and the body for a finding of the last segment holds none of them
-- ISS-AC15 (ISS-B16): Against a fake code host, an outbox entry that would open an issue is delivered as one comment on the open issue that holds its fingerprint line, and on the open issue that holds only its cause line, and opens no issue; with that issue's comment of the UTC day made it leaves one `loop_result` record with op `comment_capped` that holds the issue's number and no text; the entry has left the outbox in each case
+- ISS-AC15 (ISS-B16): Against a fake code host, an outbox entry that would open an issue is delivered as one comment on the open issue that holds its fingerprint line, and on the open issue that holds only its cause line, and opens no issue, and with a running comment added the same day it is counted there; the entry has left the outbox in each case
 - ISS-AC16 (ISS-B17): Against a fake code host that holds an issue of the entry's fingerprint closed as not planned or as a duplicate whose comments name no target 10 days earlier and none open, an outbox entry that would open an issue is dropped with one `loop_result` record with op `outbox_dropped` and reason `muted` that holds its fingerprint and no text, and nothing is sent; with the close 31 days earlier it opens a new issue, and with a read of closed issues that fails twice it opens none and stays in the outbox
 - ISS-AC17 (ISS-B18): Against a fake code host, an outbox entry of each kind (one that would open an issue, a comment, a reopen) first queued 31 days earlier is dropped with one `loop_result` record with op `outbox_dropped` and reason `expired` and sends nothing, also when an open issue holds its cause; one first queued 29 days earlier is delivered; one that a refused delivery put back keeps its first time; and one that holds no time is not dropped for its age
 - ISS-AC18 (ISS-B19): Against a fake code host, the issue of a fixture `retry_passed_unchanged:blocked` finding of three runs shows under `## What was answered` its decisions by word, its operator reasons with `not given` for a decision that gave none, its number of runs and its median wait; the issue of a fixture `resume_no_progress` finding that files holds the section; an issue of another cause holds none; and a canary in a decision's feedback or ruling text is in no issue body

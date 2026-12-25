@@ -1,5 +1,7 @@
 # A close as a duplicate mutes a loop issue's cause like a close as not planned
 
+Replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md), which restates this record's rule for a close that names no target. This record stays as it was accepted.
+
 ## Context
 
 [The record on how a closed loop issue is read](a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md) maps the close reason of the matching issue to what the loop does: not planned mutes, completed links a possible regression, and "another reason, or none" opens a new issue with no link and no mute (its table and its option A, "read no other reason"). It leaves open whether a close as a duplicate should mute, because the loop cannot see the issue that the closed one duplicates. This record replaces that decision for the reason `duplicate` only; the earlier record is not edited, and what it says of a close with no reason, or with a reason the loop does not read, stands.
