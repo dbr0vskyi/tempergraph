@@ -12,7 +12,7 @@ When the findings of a cause would open a new issue and exactly one open issue t
 - `loop-issues.spec.md`: the loop's label (ISS-B1), the body sections (ISS-B2), the mute (ISS-B3), the "seen again" comment (ISS-B7), the label list (ISS-B9), the run-log excerpt with no free text (ISS-B10)
 - `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B1, SAC-B2)
 - `loop-cause-identity.spec.md`: the failing thing of a finding (CID-B1)
-- `loop-event-reports.spec.md`: the events of a finding (OEV-B1)
+- `loop-event-reports.spec.md`: the events of a finding (OEV-B1); which findings are routed on their own (OEV-B14)
 - `filed-finding-recurrence.spec.md`: the fix recorded for a fingerprint (FFR-B1)
 - `post-pass-defect-records.spec.md`: the fix commit of a defect record (PPD-B1)
 - `security.spec.md`: sanctioned launch sites of the code host client (SEC-B7)
@@ -53,7 +53,7 @@ WHEN a finding would file, THE loop SHALL take as a candidate by line each open 
 
 ### PBD-B4 A cause goes to the one open issue that is its candidate by line
 
-WHEN a finding would file, the loop's open issues (ISS-B9) were read and none matches it (SIL-B2), its cause binds to no target (BND-B1) and is not muted (ISS-B3), and exactly one open issue is a candidate by line, THE loop SHALL open no issue and write the sighting on that issue's running comment ([SAC-B1, SAC-B2](loop-seen-again-comment.spec.md)), which begins with the line of LIT-B1 and a sentence naming the workflow, causes and units and holds no free text of the run (ISS-B10).
+WHEN a finding that would file is routed on its own (OEV-B14), the loop's open issues (ISS-B9) were read and none matches it (SIL-B2), its cause binds to no target (BND-B1) and is not muted (ISS-B3), and exactly one open issue is a candidate by line, THE loop SHALL open no issue and write the sighting on that issue's running comment (SAC-B1, SAC-B2), which begins with the line of LIT-B1 and a sentence naming the workflow, causes and units and holds no free text of the run (ISS-B10).
 
 - GIVEN an open issue with no loop label, filed by a bot account, that holds the line `tempergraph:bind=` of the cause, and no loop issue of the cause WHEN the cause files at two units THEN no issue opens and that issue gets one comment that begins with the line of LIT-B1 and a sentence naming the workflow, the cause and both units
 - GIVEN an open loop issue that holds the cause line and another open issue that holds the cause code WHEN the cause files THEN the loop issue gets the "seen again" comment and the other issue gets none
@@ -89,7 +89,7 @@ WHEN the read of the open issues without the loop's label (PBD-B1), or of the co
 
 ### PBD-B9 A dry run shows the pre-bind
 
-WHEN the loop runs dry (SIL-B6) and a cause's findings that would file match no open loop issue, bind to no target and are not muted, and have exactly one candidate by line THE loop SHALL write one `loop_result` record with op `would_bind` that holds the cause key, the issue's number, the rule `line`, and the path of the draft of its comment (LFS-B9, LFS-B10), in place of the `would_file` records of those findings.
+WHEN the loop runs dry (SIL-B6) and PBD-B4 would send a cause's findings to an open issue THE loop SHALL write one `loop_result` record with op `would_bind` that holds the cause key, the issue's number, the rule `line`, and the path of the draft of its comment (LFS-B9, LFS-B10), in place of the `would_file` records of those findings.
 
 - GIVEN a dry run, a cause with an open issue that holds its bind line and a second cause with no candidate WHEN the loop child ends THEN the first cause has one `would_bind` record that holds the cause key, the issue's number, `line` and the path of its draft, and no `would_file` record, and the second has its `would_file` records
 

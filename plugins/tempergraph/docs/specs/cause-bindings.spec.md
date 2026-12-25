@@ -8,6 +8,7 @@ A person or an agent who closes a loop issue and writes that it duplicates anoth
 
 - `loop-issues.spec.md`: the matching issue, the mute and the regression link (ISS-B3, ISS-B4, ISS-B5), the open issue of a cause and the "seen again" comment (ISS-B7), the run-log excerpt (ISS-B10)
 - `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B1, SAC-B2)
+- `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
 - `local-observability-store.spec.md`: the state root's top level (LOS-B7)
 - `loop-issue-text.spec.md`: the line every text of the loop begins with (LIT-B1)
 - `pull-request-read.spec.md`: the accounts that count as a person's (OUT-B25)
@@ -44,7 +45,7 @@ WHEN the number taken as a cause's target (BND-B1, BND-B9) is the number of the 
 
 ### BND-B3 A bound cause comments on its open target
 
-WHEN a finding that would file matches no open issue and its cause's target (BND-B1) is open THE loop SHALL open no issue and write the sighting on the target's running comment ([SAC-B1, SAC-B2](loop-seen-again-comment.spec.md)), whether the close was less or more than `mute.days` days ago.
+WHEN a finding routed on its own ([OEV-B14](loop-event-reports.spec.md)) matches no open issue and its cause's target (BND-B1) is open THE loop SHALL open no issue and write the sighting on the target's running comment ([SAC-B1, SAC-B2](loop-seen-again-comment.spec.md)), whether the close was less or more than `mute.days` days ago.
 
 - GIVEN a closed issue closed 10 days ago, or 31 days ago, whose comment names an open issue that carries no loop label WHEN the cause files THEN that issue gets one comment, no issue opens and the `issue_commented` record holds that issue's number
 - GIVEN that closed issue reopened WHEN the cause files THEN it gets the "seen again" comment ([SIL-B2](self-improvement.spec.md)) and the target gets none
@@ -59,7 +60,7 @@ WHEN the loop writes the running comment on a target THE loop SHALL write it as 
 
 ### BND-B5 A closed target decides as a closed issue does
 
-WHEN a finding that would file matches no open issue and the target of its cause is closed THE loop SHALL decide from the target's close reason and close time as [ISS-B3, ISS-B4 and ISS-B5](loop-issues.spec.md) do from those of the matching issue closed most recently, whatever the target's comments say.
+WHEN a finding that would file matches no open issue and the target of its cause is closed THE loop SHALL decide for it from the target's close reason and close time what [ISS-B3, ISS-B4 and ISS-B5](loop-issues.spec.md) decide from those of the matching issue closed most recently, whatever the target's comments say.
 
 - GIVEN a target closed as completed, however long ago WHEN the cause files THEN one new issue opens whose `## Summary` names the target as a possible regression, the target gets no comment and the next finding of the cause comments on the new issue
 - GIVEN a target closed as not planned, or as a duplicate of a third issue, 10 days ago WHEN the cause files THEN no issue opens, no comment is added and each finding is recorded `muted` with the target's URL

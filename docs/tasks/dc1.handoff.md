@@ -8,7 +8,7 @@ The engine's loop can file several reports for one event, keys a cause without w
 
 - G1: `plugins/tempergraph/docs/adr/a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md` (new, proposed), with `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1, BND-B17) and `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B13)
 - G2: the same record, with `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1) and `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B3 to ISS-B5)
-- G3: `plugins/tempergraph/docs/specs/loop-event-reports.spec.md` (OEV-B1 to OEV-B13), `plugins/tempergraph/docs/specs/judge-fault-findings.spec.md` (JFF-B11), `plugins/tempergraph/docs/specs/loop-report-conditions.spec.md` (LRC-B14), `plugins/tempergraph/docs/specs/self-improvement.spec.md` (SIL-B2)
+- G3: `plugins/tempergraph/docs/specs/loop-event-reports.spec.md` (OEV-B1 to OEV-B14), `plugins/tempergraph/docs/specs/judge-fault-findings.spec.md` (JFF-B11), `plugins/tempergraph/docs/specs/loop-report-conditions.spec.md` (LRC-B14), `plugins/tempergraph/docs/specs/self-improvement.spec.md` (SIL-B2); the rules that route a finding on its own leave out the followers and the later findings of a reported event: `loop-issues.spec.md` (ISS-B4 to ISS-B7), `cause-bindings.spec.md` (BND-B3, BND-B5), `cause-prebinding.spec.md` (PBD-B4, PBD-B9), `loop-overlapping-filings.spec.md` (OVL-B1), `loop-held-findings.spec.md` (HLF-B7), `loop-filing-preview.spec.md` (PVW-B2), all under `plugins/tempergraph/docs/specs/`
 - G4: `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B1, CID-B2, CID-B4, CID-B6), `plugins/tempergraph/docs/specs/artifact-lens.spec.md` (ALN-B34 to ALN-B36), `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B7)
 - G5: `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B3, CID-B5, CID-B7)
 - G6: `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1, BND-B17), `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B3); whose standing is taken as write access rests on `plugins/tempergraph/docs/research/dc1-commenter-write-access.rsrch.md` and the new record
@@ -16,7 +16,7 @@ The engine's loop can file several reports for one event, keys a cause without w
 - G8: `plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md` (SAC-B1 to SAC-B11), with `loop-issues.spec.md` (ISS-B13, ISS-B16), `cause-bindings.spec.md` (BND-B3, BND-B4, BND-B11), `cause-prebinding.spec.md` (PBD-B4), `loop-filing-state.spec.md` (LFS-B14, LFS-B17), `loop-issue-cap.spec.md` (ICAP-B9), `loop-analysis-result.spec.md` (LAR-B6), all under `plugins/tempergraph/docs/specs/`
 - G9: `plugins/tempergraph/docs/specs/loop-mute-listing.spec.md` (MUT-B1 to MUT-B4)
 - G10: `plugins/tempergraph/docs/specs/cause-prebinding.spec.md` (PBD-B7, PBD-B10 to PBD-B16)
-- G11: `plugins/tempergraph/docs/specs/loop-own-proposals.spec.md` (LOP-B6, LOP-B17, LOP-B19 to LOP-B21)
+- G11: `plugins/tempergraph/docs/specs/loop-own-proposals.spec.md` (PRP-B23, LOP-B6, LOP-B17, LOP-B19 to LOP-B21)
 - G12: `plugins/tempergraph/docs/specs/loop-report-fields.spec.md` (LRF-B13, LRF-B15, LRF-B24)
 - G13: `plugins/tempergraph/docs/specs/loop-filing-preview.spec.md` (PVW-B1 to PVW-B5)
 
@@ -53,6 +53,7 @@ The engine's loop can file several reports for one event, keys a cause without w
 - `plugins/tempergraph/docs/specs/loop-own-proposals.spec.md`: edited
 - `plugins/tempergraph/docs/specs/loop-report-fields.spec.md`: edited
 - `plugins/tempergraph/docs/specs/loop-report-conditions.spec.md`: edited
+- `plugins/tempergraph/docs/specs/loop-held-findings.spec.md`: edited
 - `plugins/tempergraph/docs/specs/artifact-lens.spec.md`: edited
 - `plugins/tempergraph/docs/specs/self-improvement.spec.md`: edited
 - `plugins/tempergraph/docs/specs/judge-fault-findings.spec.md`: edited
@@ -74,11 +75,14 @@ The engine's loop can file several reports for one event, keys a cause without w
 
 ## Inferred behaviours
 
-- OEV-B5: a later finding of a reported event joins its open issue, of the same side, workflow and target repository, unless its cause is muted or bound; from criterion 1 read across filings, OEV-B4, ISS-B3 and BND-B3 (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 2265 on, each filing groups its own findings only)
+- OEV-B5: a later finding of a reported event joins its open issue (the earliest such report's), of the same side, workflow and target repository, unless its cause is muted or bound; from criterion 1 read across filings, OEV-B4, ISS-B3 and BND-B3 (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 2265 on, each filing groups its own findings only)
+- OEV-B14: a follower and a later finding of a reported event get no issue, binding target or pre-bind of their own; from criterion 1 and OEV-B5
+- OEV-B11: the lines of the catch-all and the named finding are matched only where one of the two leads; from JFF-B11 and criterion 1, a report going where the finding nearest to what failed goes
+- CID-B3: the fingerprint line stays ahead of the cause line, as ISS-B7 orders them and as the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` restates (line 70); only an issue of another failing thing is passed over, being another cause's
 - OEV-B7: the tie between equal leaders goes to an open issue's cause, else text order; from ISS-B7 (an open issue takes the sighting)
 - OEV-B9: only the leading cause's hidden lines are written; from ISS-B7's matching on those lines
 - OEV-B10: a follower goes with the report whatever its own cause's issue or target, and is recorded `muted` when its cause is muted; from criterion 1, ISS-B3 and BND-B5
-- OEV-B12, OEV-B13: how a mute of the leading cause treats its group; from ISS-B3 and JFF-B11
+- OEV-B12, OEV-B13: how a mute of the leading cause treats its group, a finding muted by its own cause keeping its own issue; from ISS-B3 and JFF-B11
 - OVL-B1: a cause of a waiting create that cannot be held waits too; read (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 2153-2162)
 - PBD-B11, PBD-B12, PBD-B16: the thread is a shared field of its own, and an event is shared only through the machine's records, since a free text holds no event; from criterion 7 and OEV-B1
 - MUT-B1: a waiting create dropped as `muted` counts among the sightings held back; from ISS-B17
@@ -100,6 +104,9 @@ The engine's loop can file several reports for one event, keys a cause without w
 - Two machines share no hold: ICAP-B17 covers one machine, whatever its state roots and engine home folders
 - The hold of a cause cannot live in the engine home, where it lies today and the cap's lock stays (ICAP-B12; `filing.py` lines 2158-2162), since ICAP-B17 covers engine home folders of their own
 - Which events each report covered has to be kept or rebuilt from the machine's records (OEV-B5, PBD-B16)
+- How the following findings of a report are recorded when the leading finding's create waits or its binding cannot be read: OEV-B10 gives them the report's URL, and there is none yet
+- How a dry run records a following finding: LFS-B8 and LFS-B14 speak of causes, and OEV-B14 routes no follower by its own cause
+- PBD-B2's candidates by token are listed in no new issue (PBD-B7, PBD-B11); they only decide whose comments PBD-B3 reads
 - A waiting create is delivered today to an open issue that holds any of its lines (`filing.py`, lines 1726-1835), which ISS-B16 changes to the matching of CID-B3
 - An issue whose comments cannot be read keeps no sighting today (`comments_unreadable`, `filing.py` line 2012); whether it should wait is not asked
 - Old waiting entries, comment records and `comment_capped` report rows of a state root: ISS-B16 delivers an old waiting entry as a sighting; how old report rows are read is the plan's
@@ -124,7 +131,8 @@ The engine's loop can file several reports for one event, keys a cause without w
 
 ## Reading list
 
-- `plugins/tempergraph/docs/specs/loop-event-reports.spec.md` (OEV-B1 to OEV-B13): one report for one event
+- `plugins/tempergraph/docs/specs/loop-event-reports.spec.md` (OEV-B1 to OEV-B14): one report for one event, and which findings are routed on their own
+- `plugins/tempergraph/docs/specs/loop-held-findings.spec.md` (HLF-B7): a held finding that files later goes the same path
 - `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B1 to CID-B7): the failing thing in the cause and the older issues
 - `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1, BND-B3, BND-B4, BND-B11, BND-B15, BND-B17): the named duplicate
 - `plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md` (SAC-B1 to SAC-B11): the running comment

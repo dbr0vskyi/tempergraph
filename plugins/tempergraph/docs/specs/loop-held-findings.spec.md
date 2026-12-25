@@ -12,6 +12,7 @@ The loop files an issue for what a developer can act on. A finding that the loop
 - `loop-filing-state.spec.md`: an exit that files or runs dry, as against one held at the level `record` (LFS-B5)
 - `loop-issue-cap.spec.md`: a create over the cap waits in the outbox (ICAP-B5)
 - `loop-issues.spec.md`: one issue for each cause, and a comment on the open one (ISS-B7)
+- `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
 - `loop-remedy-rules.spec.md`: the rule that names a remedy (LRR-B1, LRR-B5, LRR-B6)
 - `loop-summary-and-review-retries.spec.md`: the summary a loop child writes (SIL-B22); it counts the findings held back by reason (SIL-B54)
 - `self-improvement.spec.md`: the pattern rule and its count of class `fault` (SIL-B3, SIL-B46); the loop child's failure never changes the parent's exit code (SIL-B1)
@@ -80,7 +81,7 @@ WHEN the loop holds a finding THE loop SHALL record it with one reason word of t
 
 ### HLF-B7 A held finding files at the first exit that meets the rule, once
 
-WHEN a finding with the fingerprint of a held finding would file at a later exit and passes the hold THE loop SHALL file it by the filing path of every finding, so that one issue opens for its cause or the open issue of the cause gets the comment ([ISS-B7](loop-issues.spec.md)), and SHALL not file the held finding itself.
+WHEN a finding with the fingerprint of a held finding would file at a later exit and passes the hold THE loop SHALL file it by the filing path of every finding ([ISS-B7](loop-issues.spec.md), [OEV-B14](loop-event-reports.spec.md)), and SHALL not file the held finding itself.
 
 - GIVEN a finding held `one_run` or `hold_unavailable` at the exit of thread `a` and the fingerprint also recorded by thread `b` inside the window WHEN `b` exits THEN one issue opens for it and the finding of `a` is not filed
 - GIVEN that issue open and a thread `c` that records the fingerprint WHEN `c` exits THEN the issue gets a comment and no second issue opens

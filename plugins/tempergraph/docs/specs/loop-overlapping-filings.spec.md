@@ -8,6 +8,7 @@ Two filings on one machine can send findings of one cause at the same time, and 
 
 - `loop-issues.spec.md`: one issue per cause (ISS-B7); the delivery of a waiting create (ISS-B16, ISS-B17)
 - `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B2)
+- `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
 - Outside: the code host's list of a repository's issues
 
 ## Does not own
@@ -28,7 +29,7 @@ WHEN two filings on one machine send findings of one cause key ([ISS-B7](loop-is
 
 ### OVL-B1 A cause that cannot be held waits
 
-WHEN a filing cannot hold a cause of its findings, or of a waiting create it delivers, within its wait THE loop SHALL send nothing to the code host for that cause, keep its sightings waiting in the outbox with the note `cause_held` and go on with its other causes.
+WHEN a filing cannot hold, within its wait, a cause of its findings routed on their own (OEV-B14) or of a waiting create it delivers THE loop SHALL send nothing to the code host for that cause, keep its sightings waiting in the outbox with the note `cause_held` and go on with its other causes.
 
 - GIVEN a cause held past a filing's wait and a finding of another cause WHEN the filing runs THEN the first waits with `cause_held` and the second is sent
 - GIVEN that entry WHEN a later filing that can hold the cause delivers it THEN it goes as [ISS-B16 and ISS-B17](loop-issues.spec.md) say

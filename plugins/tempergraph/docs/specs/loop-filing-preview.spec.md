@@ -8,7 +8,7 @@ Before the loop's rules run on a machine, a person can ask what they would do wi
 
 - `loop-issues.spec.md`: the issue a finding goes to and the mute (ISS-B3, ISS-B7)
 - `loop-cause-identity.spec.md`: the issue of a finding with a failing thing (CID-B3)
-- `loop-event-reports.spec.md`: the reports of one event (OEV-B4)
+- `loop-event-reports.spec.md`: the reports of one event and the findings that follow in one (OEV-B4, OEV-B10)
 - `cause-bindings.spec.md`: the target of a bound cause (BND-B1)
 - `cause-prebinding.spec.md`: the open issue a cause is sent to (PBD-B4)
 - `self-improvement.spec.md`: whether a finding files (SIL-B18)
@@ -29,10 +29,11 @@ WHEN the preview of stored findings runs THE engine CLI SHALL decide the stored 
 
 ### PVW-B2 The preview names the issue each cause meets
 
-WHEN the preview decides a cause THE engine CLI SHALL print for it the number of the issue it meets and by which rule (cause line, fingerprint line, line of the cause code, binding, pre-bind or mute), or that it would open a new one.
+WHEN the preview decides a cause THE engine CLI SHALL print for it the number of the issue it meets and by which rule (cause line, fingerprint line, line of the cause code, binding, pre-bind or mute), that it would open a new one, or, when all its findings follow in reports (OEV-B10), the causes that lead them.
 
-- GIVEN an open issue that holds only the line of a cause code and stored findings of two failing things of that code WHEN the preview runs THEN both causes are printed with its number and the line of the cause code, and no issue to open
+- GIVEN an open issue that holds only the line of a cause code and stored findings of two failing things of that code, of separate events, WHEN the preview runs THEN both causes are printed with its number and the line of the cause code, and no issue to open
 - GIVEN a muted cause WHEN the preview runs THEN it is printed with the closed issue's number and `mute`
+- GIVEN a failed check and a trip back of one pause WHEN the preview runs THEN the trip back's cause is printed with the check's cause as the one that leads it
 
 ### PVW-B3 The preview writes nothing
 
@@ -56,6 +57,6 @@ WHEN the preview of stored findings runs THE engine CLI SHALL print, beside the 
 
 - PVW-AC1 (PVW-B1): Over a fixture state root with stored findings of several threads against a fake code host, the preview prints a number of issues to open that equals the number a filing of the same findings opens, counts one issue for one cause seen in two threads, and names a thread it could not read
 - PVW-AC5 (PVW-B5): Over the same fixture against a fake code host that holds open and closed loop issues of its causes, the preview also prints the number that a filing of the findings opens against a host that holds none of them
-- PVW-AC2 (PVW-B2): Against a fake code host with open, closed and person-written issues, the preview prints for each cause the issue number and the rule it met, or that it would open one
+- PVW-AC2 (PVW-B2): Against a fake code host with open, closed and person-written issues, the preview prints for each cause the issue number and the rule it met, that it would open one, or the causes that lead the reports its findings follow in
 - PVW-AC3 (PVW-B3): Against a fake code host that records every request, the preview makes no write request and leaves every file of the fixture state root unchanged
 - PVW-AC4 (PVW-B4): Against a fake code host whose read of closed issues fails twice, the preview prints each cause that needs that read as not decided and does not count it

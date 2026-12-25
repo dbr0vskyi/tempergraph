@@ -8,7 +8,7 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 
 - `cause-bindings.spec.md`: a closing comment that names a duplicate binds the cause to it (BND-B1, BND-B2, BND-B5)
 - `loop-cause-identity.spec.md`: the issue of a finding with a failing thing (CID-B3)
-- `loop-event-reports.spec.md`: the findings of one event that make one report, where it goes and what it names (OEV-B4, OEV-B5, OEV-B9, OEV-B11)
+- `loop-event-reports.spec.md`: the findings of one event that make one report, where it goes, what it names and which findings are routed on their own (OEV-B4, OEV-B5, OEV-B9 to OEV-B11, OEV-B14)
 - `cause-prebinding.spec.md`: a cause's findings that go to an open issue (PBD-B4), the candidates a new issue lists (PBD-B7)
 - `friction-causes.spec.md`: the causes whose issues say what was answered (FRC-B7 to FRC-B12)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
@@ -55,7 +55,7 @@ WHEN a finding that would file matches no open issue and the matching issue clos
 
 ### ISS-B4 A close as completed links a possible regression
 
-WHEN a finding that would file matches no open issue and the matching issue closed most recently was closed as completed and binds its cause to no issue, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue whose `## Summary` names the closed issue as a possible regression.
+WHEN a finding routed on its own ([OEV-B14](loop-event-reports.spec.md)) matches no open issue and the matching issue closed most recently was closed as completed and binds its cause to no issue, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue whose `## Summary` names the closed issue as a possible regression.
 
 - GIVEN an issue of the fingerprint closed as completed and none open WHEN the finding files THEN a new issue opens with the labels of ISS-B1 and its `## Summary` names the closed issue (`#<n>`) as a possible regression, and the closed issue gets no comment
 - GIVEN that issue closed as completed 200 days ago WHEN the finding files THEN a new issue opens with the same link
@@ -63,21 +63,21 @@ WHEN a finding that would file matches no open issue and the matching issue clos
 
 ### ISS-B5 A close reason the loop does not read changes nothing
 
-WHEN a finding that would file matches no open issue, the matching issue closed most recently has no close reason, or one other than not planned, a duplicate or completed, and binds its cause to no issue, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue that names no regression and mutes nothing.
+WHEN a finding routed on its own (OEV-B14) matches no open issue, the matching issue closed most recently has no close reason, or one other than not planned, a duplicate or completed, and binds its cause to no issue, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue that names no regression and mutes nothing.
 
 - GIVEN an issue of the fingerprint closed with a reason the loop does not read and none open WHEN the finding files THEN a new issue opens whose `## Summary` names no regression and the finding is not muted
 - GIVEN an issue of the fingerprint closed with no reason WHEN the finding files THEN a new issue opens whose `## Summary` names no regression and the finding is not muted
 
 ### ISS-B6 A failed read of closed issues keeps the create waiting
 
-WHEN the read of the loop's closed issues (ISS-B9) fails twice and PBD-B4 does not send the finding to an open issue THE loop SHALL open no issue for it and keep its create waiting, as [ICAP-B7](loop-issue-cap.spec.md) says under a cap and as [ICAP-B21](loop-issue-cap.spec.md) says under none.
+WHEN the read of the loop's closed issues (ISS-B9) fails twice for a finding that follows no other in a report (OEV-B10) and that PBD-B4 does not send to an open issue THE loop SHALL open no issue for it and keep its create waiting, as [ICAP-B7](loop-issue-cap.spec.md) says under a cap and as [ICAP-B21](loop-issue-cap.spec.md) says under none.
 
 - GIVEN a code host whose read of closed issues fails twice WHEN a finding that would file matches no open issue THEN no issue opens and its create waits in the outbox, with a `capped` result that carries the note `count_unreadable` under a cap and a `list_unreadable` result under none
 - GIVEN a code host whose read of closed issues fails once WHEN the same finding files THEN the read is retried and the close reason of the matching issue applies
 
 ### ISS-B7 One issue per cause
 
-WHEN findings that pass the hold would file THE loop SHALL make one issue, within any cap of [ICAP-B3](loop-issue-cap.spec.md), or write the "seen again" comment, for each cause key (which holds no unit) of the filing, on the oldest open loop issue holding a finding's fingerprint line, else the oldest holding its cause line `<!-- tempergraph:cause=<key> -->`; a finding with a failing thing matches as CID-B3 says, and the findings of an event go as OEV-B5 and OEV-B11 say.
+WHEN findings that pass the hold would file THE loop SHALL make one issue, within any cap of ICAP-B3, or write the "seen again" comment, for each cause key (which holds no unit) of the findings routed on their own (OEV-B14), on the oldest open loop issue holding a finding's fingerprint line, else the oldest holding its cause line `<!-- tempergraph:cause=<key> -->`; a finding with a failing thing matches as CID-B3 says, and one that joins an earlier report goes as OEV-B5 says.
 
 - GIVEN one run whose one cause has findings at three units that pass the hold WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three fingerprints' hidden lines, and the other two findings are recorded `grouped` with its URL
 - GIVEN that issue open and a fourth unit of its cause that a second run recorded WHEN that finding passes the hold THEN the issue's one "seen again" comment names that unit and no issue opens
@@ -181,7 +181,7 @@ WHEN the loop opens an issue for a finding of one of the causes of [FRC-B7 to FR
 - ISS-AC4 (ISS-B4): Against a fake code host that holds an issue closed as completed, a finding of its fingerprint opens one new issue whose `## Summary` names the closed issue as a possible regression, on any close date, and the next occurrence comments on that new issue and opens no third
 - ISS-AC5 (ISS-B5): Against a fake code host that holds an issue closed with no reason, or with a reason the loop does not read, a finding of its fingerprint opens a new issue that names no regression and is not muted
 - ISS-AC6 (ISS-B6): Against a fake code host whose read of closed issues fails twice, a finding that would open an issue opens none and waits in the outbox, with the note `count_unreadable` under a cap and the result `list_unreadable` under none, and with one failure the read is retried and the close reason applies
-- ISS-AC7 (ISS-B7): Against a fake code host, one cause at three units that pass the hold in one filing opens one issue naming the three units with their three hidden lines, a later unit that two runs recorded is named in the issue's one comment, an issue with only a fingerprint line takes that fingerprint's comment, another cause opens its own issue, and a cause closed as not planned 5 days ago is muted at other units
+- ISS-AC7 (ISS-B7): Against a fake code host, one cause at three units that pass the hold in one filing opens one issue naming the three units with their three hidden lines, a later unit that two runs recorded is named in the issue's one comment, an issue with only a fingerprint line takes that fingerprint's comment, another cause of an event of its own opens its own issue, and a cause closed as not planned 5 days ago is muted at other units
 - ISS-AC8 (ISS-B8, ISS-B11): Against a fake code host and a fixture run log, an issue shows the run's and the loop's engine versions, the workflow version, executor, CLI version, model, alias, mode, Python and OS, the thread, exit code, reason and cost, and the status, logs and rerun commands of its thread and unit, and a "seen again" comment holds the same sections; end to end, a loop child's issue shows the engine version, the thread and run-log lines
 - ISS-AC9 (ISS-B9): Against a fake code host, one filing of three causes reads the open and the closed list once each, and an issue opened by one filing is commented on by the next; the GitHub client reads the list of issues by the loop's label and state, makes no search, and leaves out pull requests
 - ISS-AC10 (ISS-B10): A canary placed in a fixture run log's request, notes, evidence, gap, transcript, changed paths and in free-text values of listed keys reaches no issue or comment, a value of a listed key that holds `@` is left out, the excerpt keeps 40 lines, the last 40 when no record made the cause (LFF-B11), and counts the rest as the earliest (LFF-B13), and another unit's records are not shown

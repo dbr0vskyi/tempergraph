@@ -39,7 +39,7 @@ WHEN `daily_cap_usd` is set by a person, in any mode, or the mode is `stable` (d
 
 ### PRP-B23 The loop's own proposals
 
-WHEN the loop handles a final exit ([SIL-B9](self-improvement.spec.md)) at autonomy `propose` or `trial` and a finding of the run is in a workflow-side cluster THE loop SHALL run the proposer, best ranked first and one after the other, on each such cluster that LOP-B2 and LOP-B15 leave open, and record each proposal with `author` `loop`, in `dev` mode as in `stable` mode.
+WHEN the loop handles a final exit ([SIL-B9](self-improvement.spec.md)) at autonomy `propose` or `trial` and a finding of the run is in a workflow-side cluster THE loop SHALL run the proposer, best ranked first and one after the other, on each such cluster that LOP-B2, LOP-B15, LOP-B17, LOP-B19 and LOP-B21 leave open, and record each proposal with `author` `loop`, in `dev` mode as in `stable` mode.
 
 - GIVEN a `dev` workflow at `propose` and a run with a finding of a workflow-side cluster WHEN its final exit is handled THEN the proposer runs on that cluster and the proposal's `author` is `loop`
 - GIVEN a run whose only finding is in an `outcome_unmet` cluster WHEN its final exit is handled THEN the proposer runs on that cluster
@@ -103,7 +103,7 @@ WHEN a cluster's last proposal was refused by a rule or by its judge, or its tri
 
 ### LOP-B17 A proposal or pull request for the cause stops a second draft
 
-WHEN the loop is about to propose for a cluster and a live proposal of the same cause key ([CID-B2](loop-cause-identity.spec.md)) at any unit exists, or an open pull request holds the cause line ([ISS-B7](loop-issues.spec.md)) or the bind line (PBD-B3) of the cause or names the number of an open loop issue of it, THE loop SHALL draft no proposal for it and pass it over as `work_exists`.
+WHEN the loop is about to propose for a cluster and a live proposal of its cause key ([CID-B2](loop-cause-identity.spec.md)) for another cluster, as one at another unit, exists, or an open pull request holds the cause line ([ISS-B7](loop-issues.spec.md)) or the bind line (PBD-B3) of the cause or names the number of an open loop issue of it, THE loop SHALL draft no proposal for it and pass it over as `work_exists`.
 
 - GIVEN a live proposal of the cause at unit `a` WHEN a finding of that cause at unit `b` is handled THEN no proposer starts and one record holds `work_exists` with the cluster
 - GIVEN an open pull request that names the number of the cause's open loop issue WHEN the cause would be proposed for THEN no proposer starts

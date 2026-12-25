@@ -11,6 +11,7 @@ A finding often records which check, criterion or standard failed, and two such 
 - `cause-bindings.spec.md`: the binding a closed issue gives its cause (BND-B1)
 - `improvement-proposals.spec.md`: the clusters of the backlog (PRP-B12)
 - `artifact-lens.spec.md`: the finding of a corroborated observation (ALN-B34)
+- `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
 
 ## Does not own
 
@@ -30,15 +31,15 @@ WHEN a finding holds ids of what failed, as a failed check, a criterion that a d
 
 ### CID-B2 Different failing things are different causes
 
-WHEN a finding has a failing thing THE loop SHALL treat it as a cause of its own, keyed by side, workflow, cause code and failing thing, with its own count, mute, binding and issue, its fingerprint staying as SIL-B2 makes it.
+WHEN a finding has a failing thing THE loop SHALL treat it as a cause of its own, keyed by side, workflow, cause code and failing thing, with its own count, mute and binding and, where it is routed on its own (OEV-B14), its own issue, its fingerprint staying as SIL-B2 makes it.
 
 - GIVEN `check_fail:<unit>` findings of failed `a` in one run and of failed `b` in another, with no issue of either WHEN they file THEN two issues open
 - GIVEN the issue of failed `a` closed as not planned 5 days ago WHEN a finding of failed `b` files THEN it is not muted
-- GIVEN a finding with no failing thing WHEN it files THEN its cause and its issue are those it had by side, workflow and cause code
+- GIVEN a finding with no failing thing WHEN it files THEN its cause and its issue are those of its side, workflow and cause code
 
 ### CID-B3 The issue of a finding with a failing thing
 
-WHEN the loop looks for the open or closed issue of a finding with a failing thing ([ISS-B7](loop-issues.spec.md)) THE loop SHALL take the first of these: one that holds its cause line; one that holds its fingerprint line and no cause line other than that of its cause code alone; one that holds that line of its cause code alone.
+WHEN the loop looks for the open or closed issue of a finding with a failing thing ([ISS-B7](loop-issues.spec.md)) THE loop SHALL take the first of these: one that holds its fingerprint line and no cause line but its own or that of its cause code alone; one that holds its cause line; one that holds that line of its cause code alone.
 
 - GIVEN an open issue that holds only the line of the cause code WHEN a finding of that code with a failing thing files at another unit THEN that issue takes the sighting and no issue opens
 - GIVEN an open issue of failed `a` and a finding of the same unit with failed `b` WHEN it files THEN it does not go to that issue, although the issue holds the finding's fingerprint line
@@ -72,8 +73,8 @@ WHEN the loop looks for the latest proposal of a cluster that has a failing thin
 ## Acceptance criteria
 
 - CID-AC1 (CID-B1, CID-B2): Against a fake code host, findings of one cause code and unit with failed `a` and failed `b`, of separate runs, open two issues and each mutes alone, a finding whose cause code names its criterion keeps the key of its code, observations citing two standard lines open two issues, and a finding with no failing thing keeps the key and issue it had
-- CID-AC2 (CID-B3): Against a fake code host, an open issue of the cause code alone takes the sighting of a finding with a failing thing at any unit, an issue of another failing thing does not although it holds the fingerprint line, and no issue opens
-- CID-AC3 (CID-B3): Against a fake code host, a finding with a failing thing whose issue of the cause code alone was closed as not planned 10 days ago is `muted`, and whose such issue was closed as a duplicate naming an open issue goes to that issue, with a binding learned under the older key replaced by one of the new
+- CID-AC2 (CID-B3): Against a fake code host, an open issue of the cause code alone takes the sighting of a finding with a failing thing at any unit and no issue opens, an issue of another failing thing does not take it although it holds the fingerprint line, and an issue that holds the fingerprint line is taken before one that holds only the finding's cause line
+- CID-AC3 (CID-B3): Against a fake code host, a finding with a failing thing is `muted` when the issue of its cause code alone was closed as not planned 10 days ago, and, when that issue was closed as a duplicate that names an open issue, goes to the named issue although a binding kept under the older key names another, its own binding kept under its own cause key
 - CID-AC4 (CID-B4): Over fixture ledger rows, a rule that counts runs counts those of the same failing thing and those that name none, and not those of another
 - CID-AC5 (CID-B5): Against a fake code host that records its calls, filing findings with failing things makes no close, reopen or body edit of an issue made without one
 - CID-AC6 (CID-B6, CID-B7): `improve backlog` over fixture findings of failed `a` and `b` lists two clusters, and a rejected proposal of the cluster without a failing thing counts as the latest proposal of each
