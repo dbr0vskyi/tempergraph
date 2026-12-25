@@ -264,7 +264,7 @@ def guide_pages(nav: dict, problems: list[str]) -> list[Page]:
                 if not path.exists():
                     problems.append(f"docs: {here.name} shows {file}, which does not exist")
                     return ""
-                svg = re.sub(r"<style>.*?</style>\n|<rect class=\"l-bgr\"[^>]*/>\n", "", path.read_text(encoding="utf-8"), flags=re.S)
+                svg = re.sub(r"<style>.*?</style>\n|<rect class=\"l-bgr\"[^>]*/>\n", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
                 forms.append(svg.replace("<svg ", f'<svg class="l-graph {form}" aria-hidden="true" ', 1).strip())
             return f'<div class="l-draw" role="img" aria-label="{alt}">' + "".join(forms) + "</div>"
 
