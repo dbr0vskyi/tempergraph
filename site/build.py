@@ -6,7 +6,7 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - fills `<!-- include: NAME -->` with `site/_partials/NAME.html` and replaces `{root}` (the relative way back to
   the site root; an absolute path in `404.html`, which Pages serves at any depth) and `{site}` (the site's URL);
 - marks the header link whose `data-key` matches the page's `tg-section` meta with `aria-current="page"`;
-- adds a digest of its content to the URL of `site.css` and `site.js` (`?v=…`), so a browser that cached an
+- adds a digest of its content to the URL of the stylesheets and scripts (`?v=…`), so a browser that cached an
   older copy fetches the new one after a deploy;
 - copies `site/assets/` and the shared images from the repository's `assets/` (logo, social preview, the flow
   diagram the README also shows), so the site and the README never carry two copies;
@@ -77,7 +77,7 @@ RELEASE_AUTHOR = "release-notes"
 DEFAULT_AUTHOR = "yevhenii"
 PYPI_FROM = (0, 7, 1)  # the first engine release published on PyPI
 SECTION = re.compile(r'<meta name="tg-section" content="([a-z0-9-]+)">')
-VERSIONED = ("site.css", "site.js")  # loaded by every page; their URLs carry a digest so a new build is never read stale
+VERSIONED = ("site.css", "site.js", "line.css", "line.js")  # their URLs carry a digest so a new build is never read stale
 
 
 def pages() -> list[Path]:

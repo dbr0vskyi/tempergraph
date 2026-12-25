@@ -4,7 +4,7 @@
 
 ## Start
 
-- [Home]({site}): what it is and is not (`#what`), the problem it solves, what checks, judges, gates, scoring and evals are for (`#problem`), how much freedom each step gets (`#dial`), which jobs it runs (`#features`), how far self-improvement has come (`#improve`), measured results, when to use something else (`#fit`), how to start
+- [Home]({site}): what tempergraph is, a workflow drawn as a graph next to the code that defines it, what each kind of part does, one real run on its clock (`#a-real-run`), how often checks sent work back or stopped to ask over 203 tasks, example workflows, how to start (`#start`)
 - [Build your own workflow]({site}build-a-workflow/): authoring a workflow package, starting from what a good result is
 - [temperspec]({site}temperspec/): a coding workflow on tempergraph, from a task's acceptance criteria through specs and a plan that names the proof to tested code and a branch or draft pull request, with what 203 tasks cost and what is not shown yet
 - [Run statistics]({site}stats/): what the engine measures about a workflow, shown on the project's own temperspec runs: how runs end, friction by step and kind, where an operator steps in and why, what to fix first, and the figures by engine version, with counts, denominators and what is not measured
