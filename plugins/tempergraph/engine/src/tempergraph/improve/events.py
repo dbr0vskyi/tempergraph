@@ -1,8 +1,8 @@
 """The events of a segment and the findings that are of one (spec loop-event-reports, OEV-B1 to OEV-B7).
 
 An event is a send-back (a `gate` record whose verdict is `RETRY` or `BACK`), a pause, or an exit that no pause
-precedes, each known by the record's `seq`. A finding holds the `seq` numbers of its events. Numbers and ids only:
-nothing here reads the text of a record.
+precedes, each known by the record's `seq`. A finding holds the `seq` numbers of its events. Numbers and ids only: nothing
+here reads the text of a record.
 """
 
 from __future__ import annotations
