@@ -95,19 +95,6 @@ WHEN the files of a workflow's package, `evals/` apart, differ from the checkout
 
 - GIVEN an uncommitted edit of the package's prompt WHEN a final exit is handled THEN no session starts and one record holds `package_dirty`
 
-### LOP-B17 What an unfinished proposal leaves is removed
-
-WHEN a proposal ended without a judge's pass and nothing was committed on its branch THE engine SHALL remove its worktree and branch, and keep its record.
-
-- GIVEN a proposer session that raised WHEN the step ends THEN its worktree and branch are gone and its record holds `proposer_not_finished`
-
-### LOP-B18 The cause of a defect record is a cause like another
-
-WHEN a cluster holds a finding made from a defect record ([PPD-B15](post-pass-defect-records.spec.md)) THE loop SHALL propose for it at the next final exit of the workflow, as for a cluster that a finding of that run is in; the pass of the record itself starts no session ([PPD-B20](post-pass-defect-records.spec.md)).
-
-- GIVEN a person's defect record and a later run with other findings WHEN its final exit is handled THEN the proposer runs for the record's cluster
-- GIVEN the pass of the record WHEN the loop decides its finding THEN no proposer starts
-
 ### LOP-B14 Only a proposal that rests on published work is pushed
 
 WHEN a draft pull request of a proposal is asked for, by the loop or by `improve open` ([PRP-B8](improvement-proposals.spec.md)), THE engine SHALL read from the remote's own refs, not from a tracking ref, whether the commit the proposal starts from is on the remote, and push the proposal's branch only when it is and the branch holds that commit and exactly one more, the proposal's own. The pull request's base SHALL be the default branch when that holds the starting commit, else the branch the checkout stood on when the proposal was made when its remote copy holds it. With neither, or with a remote that cannot be read, nothing SHALL be pushed or opened, the record SHALL hold `publish_blocked` with `start_not_at_remote`, `remote_unreachable`, `no_remote` or `not_one_commit`, `attention` SHALL list the proposal with it, and the loop's run SHALL end as it would otherwise; for a person the message says what to push first. A proposal is made from the last commit, so a change of the checkout that is not committed is in no proposal.
@@ -189,7 +176,7 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 - LOP-AC15 (LOP-B2): A run with findings of three clusters gets three proposals, best ranked first, with no limit on their number, and two loop children that start together leave one proposal for each cluster
 - LOP-AC16 (LOP-B15): A cluster whose proposal the judge refused is passed over as `nothing_new` at each later run until a finding joins the cluster, the cluster's unit changes or the brief changes, and one that ended `proposer_not_finished` is tried again
 - LOP-AC17 (LOP-B1): A loop child killed in the proposer session leaves its reserved cap counted for the day, a session that ends replaces its reservation by its cost, and a trial that runs counts its cap
-- LOP-AC18 (LOP-B15, LOP-B17): A proposer that fails the same way at two runs is not started at a third until something new, and leaves no worktree or branch
+- LOP-AC18 (LOP-B15): A proposer that fails the same way at two runs is not started at a third until something new
 - LOP-AC19 (LOP-B16): A package with an uncommitted edit starts no proposer session of the loop's and none of a person's, and proposes once it is committed
 - LOP-AC20 (LOP-B2): A third child hands its findings to the waiting one, which proposes for both causes
 - LOP-AC21 (LOP-B15): A refused record with no unit digest is proposed for once more

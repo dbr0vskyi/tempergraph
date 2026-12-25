@@ -1096,7 +1096,7 @@ def test_lop_ac17_a_trial_in_flight_counts_its_cap_as_spent(repo: Path, pkg: Pat
 
 
 def test_lop_ac18_a_proposer_that_fails_the_same_way_twice_waits_for_something_new(repo: Path, pkg: Path) -> None:
-    # LOP-AC18 (LOP-B15, LOP-B17): no limit in force; the failure of the environment is tried twice
+    # LOP-AC18 (LOP-B15): no limit in force; the failure of the environment is tried twice
     finding(repo, "T-1")
     starts: list[int] = []
 
@@ -1117,9 +1117,7 @@ def test_lop_ac18_a_proposer_that_fails_the_same_way_twice_waits_for_something_n
     other_cluster(repo, "fp2", "retries_spent")  # one more finding in the cause: something new
     run("5.jsonl", fingerprints=["fp", "fp2"])
     assert len(starts) == 3
-    wt = repo.parent / f"{repo.name}.worktrees"
-    assert not [p for p in wt.glob("improve--*") if p.is_dir()]  # nothing was committed, so nothing is left
-    assert git(repo, "branch", "--list", "improve/*").strip() == ""
+    assert all(p["refusal"] == "proposer_not_finished" and p["worktree"] and p["branch"] for p in saved(repo))
 
 
 def test_lop_ac19_a_package_that_differs_from_its_commit_starts_no_proposer(repo: Path, pkg: Path) -> None:

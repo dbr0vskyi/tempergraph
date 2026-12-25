@@ -940,46 +940,19 @@ def release_reservation(root: Path, proposal_id: str) -> None:
         save(root, doc)
 
 
-def discard_unfinished(root: Path, rec: Mapping[str, Any]) -> bool:
-    """LOP-B17: the worktree and branch of a proposal that did not finish are removed when nothing in them was
-    committed; the record stays."""
-    from tempergraph.git import GitError, git, main_checkout
-
-    if rec.get("refusal") not in ("proposer_not_finished", "judge_not_run") or not rec.get("branch"):
-        return False
-    wt = Path(str(rec.get("worktree") or ""))
-    branch, start = str(rec["branch"]), str(rec.get("start") or "")
-    try:
-        repo = main_checkout(wt) if wt.is_dir() else None
-        if repo is None:
-            return False
-        if start and git(["rev-list", "--count", f"{start}..refs/heads/{branch}"], repo, check=False).strip() not in ("0", ""):
-            return False
-        git(["worktree", "remove", "--force", str(wt)], repo)
-        git(["branch", "-D", branch], repo)
-    except GitError:
-        return False
-    return True
-
-
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
             alias: str = "medium", effort: str = "max", author: str = "proposer",
             cap_usd: float | None = None) -> dict[str, Any]:
     """The proposer's step (`_propose`); when it ends, by a return or a raise, what it reserved of the day's limit is
-    dropped and a worktree with nothing committed is removed (LOP-B1, LOP-B17). A killed process keeps both."""
+    dropped (LOP-B1). A killed process keeps it. No code path removes a worktree or deletes a branch (WTR-AC5): what a
+    proposal that did not finish leaves is named on its record, for a person to remove."""
     pid = uuid.uuid4().hex[:12]
     try:
         return _propose(root, spec, cl, executor, pid=pid, judge_executor=judge_executor, worktrees=worktrees,
                         alias=alias, effort=effort, author=author, cap_usd=cap_usd)
     finally:
         release_reservation(root, pid)
-        try:
-            doc = json.loads((proposals_dir(root) / f"{pid}.json").read_text(encoding="utf-8"))
-            if isinstance(doc, dict):
-                discard_unfinished(root, doc)
-        except (OSError, ValueError):
-            pass
 
 
 def _propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *, pid: str,

@@ -271,8 +271,6 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 note("loop_skipped", step="propose", reason="daily_cap")
                 return out
             spec = load(package)
-            for gone in _unfinished(root, wf):  # LOP-B17: a worktree and branch nothing was committed in
-                prp.discard_unfinished(root, gone)
             cl, passed, seen = pick(root, wf, prints, spec, done)
             for why, cid in passed:
                 note("loop_skipped", step="propose", reason=why, cluster=cid)
@@ -327,14 +325,6 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 note("loop_skipped", step="trial_comment", reason="error", error=type(exc).__name__)
             if tr.get("decision") == "shown_better":  # PRP-B8: a draft pull request, never a merge
                 open_draft(spec, prp.load_proposal(root, pid))
-
-
-def _unfinished(root: Path, workflow: str) -> list[dict[str, Any]]:
-    """The proposals of the workflow that did not finish and may hold a worktree (LOP-B17)."""
-    from tempergraph.improve import proposals as prp
-
-    return [d for d in _records(prp.proposals_dir(root)) if d.get("workflow") == workflow and d.get("author") == "loop"
-            and d.get("refusal") in ENVIRONMENT_REFUSALS and d.get("worktree")]
 
 
 def prp_dirty(package: Path) -> list[str]:
