@@ -561,3 +561,205 @@ continue with: tempergraph run temperspec <request> --continues temperspec/fr1 -
 left out: units 3
   next: tempergraph status temperspec/fr1 --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 4,
+  "reason": "stopped_by_request",
+  "thread_id": "temperspec/fr1",
+  "message": "temperspec/fr1 stopped at a boundary (stopped_by_request); resume continues it",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/fr1",
+    "workflow": "temperspec",
+    "state": "unfinished",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 4,
+    "exit_reason": "stopped_by_request",
+    "unit": "code",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": null,
+    "last_pause": {
+      "unit": "code",
+      "item": null,
+      "kind": "budget",
+      "reason": "retry_budget"
+    },
+    "attempt": {
+      "number": 6,
+      "check": {
+        "result": "MAYBE",
+        "environmental": false,
+        "failed": [],
+        "evidence": "`cd plugins/temperspec-tgraph && python -m pytest`: reused `cd plugins/temperspec-tgraph && python -m pytest`: reused `cd plugins/tempergraph/engine && python -m pytest`: run `ruff check plugins/temp\u2026",
+        "output": "tempergraph logs temperspec/fr1 --kind check --session code.6",
+        "commands": {
+          "count": 68,
+          "run": 53,
+          "reused": 15,
+          "killed": 0,
+          "not_started": 0
+        }
+      },
+      "judge": null,
+      "gate": null,
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 73.863523,
+      "estimated": 52.818517,
+      "incomplete": false,
+      "sessions": 146
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "code.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "code.loops.discovery",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      },
+      {
+        "name": "review_verdict.loops.code",
+        "used": 1,
+        "limit": 1,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 18.548304,
+        "completeness": "complete"
+      },
+      {
+        "name": "code",
+        "figure": 17.356162,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 12.501357,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 9.706263,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 2,
+      "last_seq": 795
+    },
+    "events": [
+      "792 2026-12-25T11:50:04.216Z stop requested (drain)",
+      "791 2026-12-25T11:50:04.146Z check code: MAYBE",
+      "784 2026-12-25T08:34:27.845Z entered code (visit 3, from proceed)",
+      "783 2026-12-25T08:34:27.801Z gate phase[p5]: PROCEED -> code",
+      "778 2026-12-25T08:33:54.059Z check phase[p5]#3: PASS",
+      "772 2026-12-25T08:32:28.461Z gate phase[p4]: PROCEED -> phase"
+    ],
+    "events_command": "tempergraph events temperspec/fr1 --since 771",
+    "resume": [
+      "tempergraph resume temperspec fr1"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "left_out": {
+      "units": 4
+    }
+  },
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/fr1: temperspec/fr1 stopped at a boundary (stopped_by_request); resume continues it
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+thread: temperspec/fr1 (temperspec)
+state: unfinished
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 4 reason: stopped_by_request
+stopped at: code
+attempt: 6
+check: MAYBE, environmental False
+commands: 68 (53 run, 15 reused)
+evidence: `cd plugins/temperspec-tgraph && python -m pytest`: reused `cd plugins/temperspec-tgraph && python -m pytest`: reused `cd plugins/tempergraph/engine && python -m pytest`: run `ruff check plugins/temp…
+output: tempergraph logs temperspec/fr1 --kind check --session code.6
+nothing was judged
+no gate verdict recorded
+last answered pause: code, budget, reason retry_budget
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  code.retries: used 2 of 2, cause blockers
+  code.loops.discovery: used 1 of 1, cause upstream_confirmed
+  review_verdict.loops.code: used 1 of 1, cause check_fail
+units by cost:
+  discovery: 18.548304 (complete)
+  code: 17.356162 (complete)
+  phase: 12.501357 (complete)
+  read_gap: 9.706263 (complete)
+cost: reported 73.863523, estimated 52.818517, incomplete False, sessions 146
+run: engine 0.14.0, segment 2, last seq 795
+last records:
+  792 2026-12-25T11:50:04.216Z stop requested (drain)
+  791 2026-12-25T11:50:04.146Z check code: MAYBE
+  784 2026-12-25T08:34:27.845Z entered code (visit 3, from proceed)
+  783 2026-12-25T08:34:27.801Z gate phase[p5]: PROCEED -> code
+  778 2026-12-25T08:33:54.059Z check phase[p5]#3: PASS
+  772 2026-12-25T08:32:28.461Z gate phase[p4]: PROCEED -> phase
+read on with: tempergraph events temperspec/fr1 --since 771
+resume:
+  tempergraph resume temperspec fr1
+continue with: tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 4
