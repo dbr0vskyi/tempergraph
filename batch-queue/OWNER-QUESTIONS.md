@@ -40,13 +40,15 @@ State on 2026-12-23, night (holds over the lines of 2026-12-23 where they differ
 
 State on 2026-12-24, early morning (holds over the lines of 2026-12-23, night, where they differ): eight questions are new, Q102 to Q109, from the audit of owner attributions, the landings of `ev1` and `cl1` and the pauses at `ask_owner` that the operator answered as an agent (D249 to D271). The owner asked for each to be put plainly with the operator's advice: Q102, Q103 and Q104 are one record each that names the owner as a source though an agent chose (confirm or reverse; advice: confirm all three); Q105 (may the loop close a tried proposal itself), Q106 (may a trace without text go beyond the machine), Q107 (the proposed records that wait for a yes), Q108 (two evidence points of `ev1`) and Q109 (what an agent answered for `st2`, `tel2`, `s5`, `cl1`, `ck1`). Q95 and Q97 carry dated updates that replace their recommendations (the effort measurement; the simulation and the changed advice). Q88 and Q101 carry short updates. NO QUESTION OF Q88 TO Q101 IS NEWLY ANSWERED: the notes record only the operator's own decisions about them. Q102 to Q104 hold no run; Q105 holds the build `cl2`; Q106 holds `tel3`; Q109 holds the landings of `st2`, `tel2` and `ck1` only in the sense that the owner may overturn an answer there.
 
+State on 2026-12-25, early morning (holds over the lines of 2026-12-24, early morning, where they differ): nine questions are new, Q110 to Q118, from the owner's sentences of 2026-12-24 evening (no limits, duplicates and equal root causes, the native command line, the landing workflow, two runs at once and standalone mode for the night: D272 to D280) and from the landings of `pa1`, `st2` and `fl1`. Q110 (does stable mode's 50 USD a day stay), Q111 (the new proposed records of `pa1`, `fr1` and `es1`), Q112 (when proposing becomes the default), Q113 (the other numeric limits of the loop), Q114, Q115 and Q116 (the three questions of phase 1 of the authoring session `land-branch-20261224-c900`: the process, repairs, who decides after `land`), Q117 (a crash in the code under test) and Q118 (a weaker point of `fl1`). Q85, Q96, Q107 and Q109 carry dated updates. NO EARLIER QUESTION IS NEWLY ANSWERED: the notes record the owner's sentences only as stated in D272 to D280, and they answer none of Q79 to Q109 (the sentence "I mean we should not have limits" bears on Q81 and on Q110; the notes do not say it answers Q81). The earlier open questions stay open. Only Q112 (default level of `pa1`) and Q114 to Q116 (`lw1`) hold queued work; the others hold no run.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q110.
+- Ids are stable: a removed id is not reused. The next free id is Q119.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -388,6 +390,8 @@ The operator's notes give no recommendation (recommendation: none recorded). Mea
 
 Still open on 2026-12-23 (no change; a dated note, not a new number): the notes of the pass record no approval; the publish run for 0.12.1 still waits and PyPI shows 0.12.0 as last checked on 2026-12-22.
 
+Update of 2026-12-25: engine 0.13.0 and temperspec 0.10.0 were released on 2026-12-24 (you merged #673 at 16:38 UTC, D275). The notes record your plan: ignore the old waiting approvals and approve the PyPI job of 0.13.0 after the merge; they do not say whether the old 0.12.1 approval was dropped, whether the 0.13.0 job was approved, or what PyPI shows. This update marks no answer; the approval stays yours.
+
 ### Q86. Is the new proposed record about short commands kept, when it replaces an accepted record? (`hand/short-turns`, landed `ad8b92279`, D209)
 
 The accepted record `the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls` says a declared prefix makes a command long. The landing of 2026-12-23 added a NEW proposed record `a-short-command-takes-a-slot-and-not-the-machines-turn` that replaces it: a command naming test files that the thread's records show short (or, with no record, at most 40 existing test files) takes one of two slots (`run.command_turn_short_slots`) and not the machine's turn; a command of a prefix plus options only is the whole suite and always long; the reuse key is retaken after a wait. The accepted record gained one pointer line only (its body is untouched, as the owner's rule requires). The new record holds a keep and a change list. Two existing assertions changed (the rule itself). Measured before it: 139 of 178 turns ran under 10 minutes and waited 45.5 hours for 0.8 hours of running. Not shown live at the landing; the first live evidence is `s3c` on 2026-12-23 (D212).
@@ -499,6 +503,8 @@ The owner said "we should have proposal not only in stable mode but always". `pa
 
 The operator's recommendation: none recorded; the operator's reading is a (flagged). What waits: the landing of `pa1` (the owner's correction is asked at the landing). Meanwhile: a, as built.
 
+Update of 2026-12-25: `pa1` landed (`cae8d8916`) with the default level `file`, not `propose` (the operator's decision, D312; the notes do not say you saw it). Proposals run in every mode where a package declares `propose`; the default moves with `dc2` (Q112). The correction the operator owes you: `run.loop_autonomy` can only lower the level. This update marks no answer.
+
 ### Q97. What does "kept" mean when the loop tries its own change on real runs, and what is the default of the switch? (`cl1`, D220, D222)
 
 The owner answered "Loop may try a proposal on real runs" to the operator's question whether the loop may propose and try changes by itself for prompts and lessons only with automatic revert. The operator reads this as yes, within what it proposed: one small change to a workflow's prompt or lessons as a candidate version; a share of the following real runs go through it; the recurrence of the targeted cause is compared with guards on cost, pauses and escapes; kept or reverted by itself; no case sets and no separate spend; only frequent causes decidable at about ten runs a day; a change to what grades the work needs stricter evidence. The notes do not say whether the owner's sentence also covers each limit. `cl1` (documents only; 2.48 USD at 21:45 UTC, rewound to triage after a list stop) puts "kept" and the default of the switch before the owner as options; its options are not in the notes yet.
@@ -601,6 +607,8 @@ Each of these waits for a yes of yours. Their body is the run's text; none repla
 
 The operator's recommendation: none recorded for 1, 2 and 3 (the notes mark them as waiting for you). What waits: nothing blocks a run; every build stands on a proposed record. Meanwhile: each stays proposed.
 
+Update of 2026-12-25: the record of `ck1` is `a-command-that-reads-a-commit-is-keyed-on-that-commit` (on trunk since `bb051a64e`); `pa1`'s is `the-loop-proposes-for-each-cause-it-finds-in-every-mode`; the records of `fr1` and `es1` are asked in Q111. The record of `cl1` (`the-loop-tries-a-prompt-or-lessons-change-on-real-runs`) and `ev1`'s are unchanged and still wait for your yes.
+
 ### Q108. Two points of `ev1`'s evidence rules need your reading. (`ev1` landing, D262)
 
 (1) A seed's note is not a "built answer": the 133 shipped cases count only after `evals answer` is recorded per criterion. The build (`ev3`) should offer recording in bulk. The notes list this as a point for the owner.
@@ -619,6 +627,81 @@ At `ask_owner` the operator answered each question as an agent. Over all stored 
 - `ck1`: `a` for all three accepted records, the commit joins the key by one new proposed record (Q107).
 
 The operator's recommendation: none recorded (the notes say only that you may overturn any at the landing). What waits: the landing of `st2`, `tel2` and `ck1`. Meanwhile: as answered.
+
+Update of 2026-12-25: two more runs paused at `ask_owner` and the operator answered as an agent, not you (D305, D311): `fr1`, G9 `a` (the new record replaces the accepted `a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base`) and U1 `a` (the CI source unchanged there; request `s6`); `es1`, G9 `a` (a new record beside `review-depth-follows-the-improvement-mode-and-named-signals`), U3 `b`, U4 `a` (a package follow-up so that temperspec declares its rule files) and U5 `c` (the notes do not give the texts of U3 to U5). Since 22:45 UTC on 2026-12-24 the operator answers every pause as an agent from the documents (D280). The package still writes such answers down as yours until `wa1` lands.
+
+### Q110. Does the 50 USD a day of stable mode stay, or is it dropped too? (`pa1`, D276, D303)
+
+You said "I mean we should not have limits" and "magic number limit is silly" (D276). `pa1` landed (`cae8d8916`) with no count limit and no default money limit in dev mode. Where a limit is in force (a person's `daily_cap_usd` in any mode, or stable mode's default of 50 USD a day) each proposer and judge session gets what is left as its cost cap, a judge with nothing left does not start, and an executor with no cost cap starts nothing. The operator read your sentences as not touching stable mode's existing default and told you so.
+
+- a. Keep the 50 USD default of stable mode. Trade-off: a number chosen by hand stays in one mode.
+- b. Drop it: no default money limit in any mode; the volume is read in `report --loop`. Trade-off: a first run can start many sessions (D312: 30 to 60, about 50 USD, a draft pull request each) until `dc1` and `dc2` recognise equal causes.
+
+The operator's recommendation: a (the operator's reading: it stays unless you say otherwise); the notes give no further advice. What waits: nothing. Meanwhile: a.
+
+### Q111. Do you accept the new proposed records of `pa1`, `fr1` and `es1`? (D282, D301, D305, D311; Q107)
+
+Each is a NEW PROPOSED record that the operator or an agent added; none edits an accepted record's body. Yours is the yes:
+
+1. `the-loop-proposes-for-each-cause-it-finds-in-every-mode` (from `pa1`, landed; read from trunk): the loop proposes for each cause that a finding of a run belongs to and that has no live proposal, in every mode where the level is `propose` or `trial`; it records what it proposed and why not. The default level is `file` (Q112).
+2. A record from `fr1` (not landed; the notes do not name it): it replaces the accepted `a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base`. The operator answered `fr1`'s question G9 as an agent (D305): the replacement is proposed, you are to accept.
+3. A record from `es1` (not landed; the notes do not name it): beside `review-depth-follows-the-improvement-mode-and-named-signals`; the operator answered G9 as an agent (D311).
+4. `a-command-that-reads-a-commit-is-keyed-on-that-commit` (from `ck1`, landed; Q107 item 3).
+
+For 2 and 3: the question can only be answered once the run lands. The operator's recommendation: none recorded. What waits: nothing blocks a run. Meanwhile: each stays proposed.
+
+### Q112. When does proposing become the default of a package? (`pa1` round 3, D312; `dc2`)
+
+`pa1` landed with the package default `file`: proposals start only where a package declares `improvement.autonomy` as `propose` (or `trial`) in its `tempergraph.json`; the setting `run.loop_autonomy` can only LOWER the level (the operator had written the opposite and corrects it, D319). The operator measured on the real store that a finished run's findings belong to 32 open causes on average, so a default of `propose` would start 30 to 60 proposer sessions after the first run. `dc1` and `dc2` (equal root causes, duplicates) are planned to decide when proposing becomes the default. You said "we should have proposal not only in stable mode but always" (D221); the operator read "always" as the modes, not as the default level; this is Q96's second half.
+
+- a. The default becomes `propose` when `dc2` has measured that equal causes are recognised (a threshold the operator names after the measurement). Trade-off: the loop waits for the measurement.
+- b. The default becomes `propose` now. Trade-off: a first run opens many draft pull requests.
+- c. The default stays `file`; each package switches it on. Trade-off: the loop closes by itself only where someone declared it.
+
+The operator's recommendation: a (the notes: "default level stays `file` until dc1/dc2 recognise equal root causes"). What waits: `dc2`. Meanwhile: `file`.
+
+### Q113. Which of the other numeric limits of the loop stay? (`pa1` and `jm1` landing reviews, D312)
+
+You called a "magic number limit" silly. The reviewers found these others (the notes list them, with no advice):
+1. `seen_again`, one comment a day on an issue: `dc1` removes it.
+2. The outbox, 30 days.
+3. `MAX_OTHER_CAUSES`, 20 (`filing.py`): causes beyond 20 are DROPPED from the list, which is a silent filter by D219's rule.
+4. Review shares and caps; trial and analysis caps.
+5. Display limits of `jm1`: a minimum of 10 cases in the judge counts, the top three in `report --loop`, a limit of 5 s on `report --judges`, a place clip of 200 characters in `status --detail` (and an entry cut).
+
+The operator's recommendation: none recorded (the notes say: put to the owner, then a request). What waits: the request after your answer. Meanwhile: as landed.
+
+### Q114. Phase 1 of the landing-review authoring session: is the process the right one? (`lw1`, authoring session `land-branch-20261224-c900`, D310)
+
+The session read three examples and a study of the landing reviews (992 findings in 124 reviews). Its drafted outcome has 14 final criteria; NOTHING is approved. The landing review as the operator describes it (D279) is: merge, attack, fix, CI, report; phase 1 plays the process back to you. The notes give only the three topics of phase 1 (the process, the repairs, who decides after `land`), not their texts.
+
+The operator's recommendation: none recorded. What waits: `author approve` for phase 1, then phase 2 (the draft), then `lw1`. Meanwhile: nothing is approved.
+
+### Q115. Phase 1: may the landing workflow repair what it finds? (`lw1`, D310)
+
+Today a landing reviewer (a sub-agent outside the engine) repairs what it finds, with tests, and the ledger records the repairs (D316, D319, D320). The notes name the topic only: may the workflow repair, or only report.
+
+The operator's recommendation: none recorded. What waits: as Q114. Meanwhile: nothing is approved.
+
+### Q116. Phase 1: who decides after `land`? (`lw1`, D310)
+
+After the workflow's `land` step: whether a person or the workflow decides what lands on trunk, and who merges. The notes give the topic only.
+
+The operator's recommendation: none recorded. What waits: as Q114. Meanwhile: nothing is approved.
+
+### Q117. Should a crash in the code under test make `evals run` fail? (`st2` landing, D292)
+
+Now a trial that stops at an escalation offer is `paused` (it was graded) and a trial lost to infrastructure is `infra_failed`. For a crash in the code under test `evals run` ends `paused` or incomplete with exit 0. The question is whether it should fail instead (a non-zero exit).
+
+The operator's recommendation: none recorded. What waits: nothing. Meanwhile: exit 0, as landed.
+
+### Q118. Is the weaker point of `fl1` accepted? (`fl1` landing review, D295)
+
+The new forms of the three tests fail 0 of 50 alone and loaded; the old forms failed 1 of 50 once. The change is weaker in one point, which the operator accepted: a detail build that waits a constant time is no longer caught by the test.
+
+- a. Accept. b. Ask for a test that still catches it.
+
+The operator's recommendation: a (accepted by the operator). What waits: nothing; it is on trunk. Meanwhile: a.
 
 ### Q52 (carried). What happens to `q7` and `q7b`? (D48, #391)
 
@@ -646,6 +729,7 @@ Meanwhile: the limit behaves as the landed code says.
 - Operator's decisions of 2026-12-22 to 2026-12-23 open to correction (D187 to D215): the answers at pauses (D187, D189, D192, D194 to D197, D202, D203, D205, D211, D214, D215), the landing decisions (D190, D209, D212), the shelving of the step-trial build and the stop of `tc1` (D200), the plan for the mechanical landing findings (D201), the queue rule of D204, the owner's sentences read by the operator (D206), the grant that the engine refused (D207, D208), and the decisions in the request `s4` (D213).
 - Operator's decisions of 2026-12-23, night, open to correction (D225 to D248): the landing decisions (D225, D226, D228, D238, D239, D242), the answers at pauses (D227, D236, D241, D244, D245), the five evals branches and the integration (D229, D230, D238), the stop of the sub-agent on #655 and the run `rv1` (D219, D231), the expired sign-in (D234, D235), the order of requests and the night's starts (D233, D246, D247). The owner's sentences are D216 to D224. To read: `plugins/tempergraph/docs/adr/` holds the new proposed record `trace-export-may-carry-text-to-the-operators-own-network` (Q99). A new possible flaky test: `tests/test_self_check.py::test_a_preview_writes_no_state_and_spends_no_budget` (seen once in CI). The Pi holds 71 old engines that could be pruned only if the owner asks. `main` moved by pull request #651 (engine 0.12.2, another session); it is merged into trunk. The PyPI publish of 0.12.1 (Q85) still waits.
 - Operator's decisions of 2026-12-23 to 2026-12-24 open to correction (D251 to D271): the answers at `ask_owner` by the operator as an agent (D251, D252, D253, D255, D266; Q109), the answers at pauses (D266, D269), the landing decisions (D262, D263, D268, D271), the plan change for `ef1` and the review effort (D256, D265; Q95), the audit and the false attributions (D259, D260), the paid measurements (D258, D264), `ag4` and the order of requests (D250, D261). Read the new proposed records on trunk: `evidence-about-a-judge-counts-by-kind-and-a-person-is-optional` and `the-loop-tries-a-prompt-or-lessons-change-on-real-runs` (Q107). A read-only audit table of the owner attributions is in the operator's drafts folder. The model command's tested range and the version in use are still apart (Q101).
+- Operator's decisions of 2026-12-24 to 2026-12-25 open to correction (D281 to D321): the answers at pauses (D281, D285, D286, D288, D289, D302, D315), the stops of `st2`, `pa1`, `le1`, `jm1` and `tel2` before their last gates (D285, D298, D304, D309, D317; the cause each time: whole suites of hours on the Pi), the answers at `ask_owner` of `fr1` and `es1` by an agent (D305, D311; Q109), the landing decisions (D282, D287, D292, D294, D295, D296, D316, D319, D320), the measured default level of `pa1` (D312; Q112), the request order and the new requests (D290, D297, D299, D300, D306, D307, D308), the contradiction of `jm1` settled by the operator as an agent (D309), the non-import of the 393 landing findings (D321). The owner's sentences are D272 to D280. Correction owed to the owner: `run.loop_autonomy` can only lower the level; proposals are switched on in the package (D319). Read on trunk: the proposed records `the-loop-proposes-for-each-cause-it-finds-in-every-mode` and `a-command-that-reads-a-commit-is-keyed-on-that-commit` (Q111, Q107).
 - Known limits recorded at the landings of 2026-12-22 and 2026-12-23: the guard of the engine's names cannot tell an outside tool's argument from an engine option (one sighting, D187); two timing tests now flake in CI on loaded runners (`test_detail.py::test_read_only_and_fast` and the known one); the first-attempt measure of reading checks is one run after `rg1`, to be counted to ten (see `HANDOVER.md`, state of 2026-12-23).
 - Known limits recorded at the landings of 2026-12-19 and 2026-12-22 (D186), among them: a deny-rule failed write is accepted as ok unless a check catches it, and quota detection rests on an assumed wording (`ag2c`); a step's reply is stored cut to 8,000 characters from the head (`o4`); a step trial's power with 12 cases is low (D183).
 - Source archive of the engine: it ships 464 test files (5.3 MB; 9.3 MB unpacked), as before `k3`; whether to lean it is the owner's (a `k3` follow-up). Also from `k3`: an installed engine that finds no change notes shows nothing instead of saying so.
@@ -682,3 +766,7 @@ No answer is needed; each is done by the owner when the time comes.
 - Review the operator's decisions D216 to D248 (each of D225 to D248 marked open to correction; D216 to D224 are the owner's sentences as the notes quote them); the proposed decision record `trace-export-may-carry-text-to-the-operators-own-network` waits for the owner's review (Q99); a superseding record for `the-loop-thinks-at-max-effort-on-the-medium-tier` is the owner's call (Q95); the answers to Q95 to Q101 decide the effort sent to the loop's sessions, the default autonomy `propose`, what the loop may keep after a try on real runs and the telemetry design points.
 - Say confirm or reverse for each of the three records that name the owner falsely (Q102 to Q104), one word each: confirmed is one pointer line "confirmed by the owner on <date>" and reversed is a new record; then read the audit's list of the five overstated records (the notes do not name them), for which a one-line pointer each follows.
 - Review the operator's decisions D249 to D271 (D251 to D271 are the operator's, each marked open to correction; D249 and D250 are the owner's sentences); the answers at `ask_owner` of `st2`, `tel2`, `s5`, `cl1` and `ck1` were an agent's (Q109); the proposed records wait for the owner's yes (Q107); a superseding record for `the-loop-thinks-at-max-effort-on-the-medium-tier` is the owner's call (Q95).
+- PyPI approval of engine 0.13.0 and temperspec 0.10.0 (released on 2026-12-24 by your merge of #673): in the `pypi` environment, as in the items above; the notes tell the operator to ignore the old waiting approvals (Q85 update); whether it was approved is not in the notes.
+- Say yes or no to each new proposed record (Q111) and to the earlier ones named in Q107; they are the owner's alone.
+- Phase 1 of the authoring session `land-branch-20261224-c900` waits for you (Q114 to Q116); `author approve` is the owner's act for each phase and is never given by the operator.
+- Review the operator's decisions D272 to D321 (D281 to D321 are the operator's and marked open to correction; D272 to D280 are the owner's sentences or acts as the notes quote them); the stops of five runs before their last gates, and the contradiction of `jm1` settled by the operator as an agent, are in D285, D298, D304, D309, D317.
