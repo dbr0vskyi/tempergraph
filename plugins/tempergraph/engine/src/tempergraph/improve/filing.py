@@ -21,21 +21,25 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.docs import write_json
 from tempergraph.improve import (
     analysis_result,
     bindings,
+    cause_ids,
     causes,
+    events,
+    mutes,
     params,
     prebinding,
     remedy_rules,
     report_fields,
     report_gate,
     report_sets,
+    running_comment,
 )
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 from tempergraph.improve.loop_text import first_line, place_line
 
+seen_again_line = running_comment.seen_again_line  # SAC-B1: the line that marks the running comment
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
 MACHINE_LABEL = "machine-filed"  # ISS-B1: every new issue carries it beside `tempergraph-loop`
 DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue_labels`
@@ -47,6 +51,10 @@ JUDGE_FAULT_CAUSES = frozenset({"judge_unread_place", "judge_unverifiable", "jud
 NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing",
                            *JUDGE_FAULT_CAUSES})  # FFD-B17: the detail names the failing thing
 THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
+CAUSE_HOLD_FOLDER = (Path(os.environ.get("PROGRAMDATA") or r"C:\ProgramData") / "tempergraph" / "loop-issue-cause"
+                     if os.name == "nt" else Path("/tmp/tempergraph-loop-issue-cause"))
+"""ICAP-B17: the machine's folder of cause holds, one for every engine home folder and state root on the machine;
+made world-writable with the sticky bit."""
 
 
 def marker(fp: str) -> str:
@@ -58,8 +66,9 @@ def _marker_line(fp: str) -> str:
 
 
 def cause_key(f: Mapping[str, Any]) -> str:
-    """ISS-B7: the finding's side, workflow and cause, without the unit: one issue holds a cause at every unit."""
-    return hashlib.sha256(f"{f.get('side')}|{f.get('workflow')}|{f.get('cause')}".encode()).hexdigest()[:16]
+    """ISS-B7, CID-B2: the finding's side, workflow, cause and key ids, without the unit: one issue holds a cause at
+    every unit."""
+    return cause_ids.cause_key(f)
 
 
 def _cause_line(key: str) -> str:
@@ -119,7 +128,8 @@ def _pattern(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime |
     f = c.finding
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
-    same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == "fault"
+    same = [h for h in cause_ids.counted(history, f)  # CID-B4
+            if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == "fault"
             and str(h.get("at") or "") >= since
             and h.get("repeat_class") not in ("polish", "undecided")]  # FFD-B15: a line with none counts
     runs = {str(h.get("thread")) for h in same} | {str(f.get("thread"))}
@@ -144,8 +154,25 @@ def _machines(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime 
     f = c.finding
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
-    same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and str(h.get("at") or "") >= since]
+    same = [h for h in cause_ids.counted(history, f)  # CID-B4, ENC-B4
+            if h.get("fingerprint") == f.get("fingerprint") and str(h.get("at") or "") >= since]
     return len({str(m) for m in [*(h.get("machine") for h in same), f.get("machine")] if m})  # a line with none counts none
+
+
+def _when(value: Any) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def ids_at(findings: Sequence[Mapping[str, Any]], fp: str, ts: Any) -> tuple[str, ...]:
+    """CID-B4: the key ids of an answer: those of the thread's latest finding of the fingerprint at or before it."""
+    at = _when(ts)
+    held = [(t, f) for f in findings if str(f.get("fingerprint")) == fp
+            and (t := _when(f.get("at"))) is not None and (at is None or t <= at)]
+    return cause_ids.key_ids(max(held, key=lambda h: h[0])[1]) if held else ()
 
 
 def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
@@ -154,9 +181,17 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
     root, per fingerprint, inside `pattern_rule.window_days` by the record's time, oldest first. `exclude` is a loop
     log left out: the loop child leaves out its own thread's, whose one answer for a fingerprint `decide` adds itself
     (SIL-B49, FFD-B1)."""
+    return {fp: [flag for _, flag in got] for fp, got in answers_by_ids(root, workflow, now, exclude).items()}
+
+
+def answers_by_ids(root: Path, workflow: str, now: datetime | None = None,
+                   exclude: Path | None = None) -> dict[str, list[tuple[tuple[str, ...], bool]]]:
+    """The answers of `recorded_answers`, each with the key ids it counts for (CID-B4)."""
+    from tempergraph.improve.record import read_findings
+
     now = now or datetime.now(UTC)
     since = now - timedelta(days=int(params.value("pattern_rule.window_days")))
-    rows: list[tuple[datetime, str, bool]] = []
+    rows: list[tuple[datetime, str, tuple[str, ...], bool]] = []
     for path in sorted((root / "runs" / workflow).glob("*/loop.jsonl")):
         if exclude is not None and path == exclude:
             continue
@@ -164,6 +199,7 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
             lines = path.read_text(encoding="utf-8").splitlines()
         except OSError:
             continue
+        findings = read_findings(root, workflow, path.parent.name)
         for ln in lines:
             try:
                 rec = json.loads(ln)
@@ -174,12 +210,13 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
                 if at < since:
                     continue
                 for a in rec.get("answers") or []:
-                    rows.append((at, str(a["fingerprint"]), bool(a["attributed"])))
+                    fp = str(a["fingerprint"])
+                    rows.append((at, fp, ids_at(findings, fp, rec.get("ts")), bool(a["attributed"])))
             except (ValueError, TypeError, KeyError, AttributeError):
                 continue
-    out: dict[str, list[bool]] = {}
-    for _, fp, flag in sorted(rows, key=lambda r: r[0]):
-        out.setdefault(fp, []).append(flag)
+    out: dict[str, list[tuple[tuple[str, ...], bool]]] = {}
+    for _, fp, ids, flag in sorted(rows, key=lambda r: r[0]):
+        out.setdefault(fp, []).append((ids, flag))
     return out
 
 
@@ -296,8 +333,8 @@ def _counted(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, 
         return Decision(action="record", reason="below_count", candidate=c, counted=counts)
     if base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
         n = int(f.get("count") or 0) + sum(
-            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
-            and h.get("thread") == f.get("thread"))
+            int(h.get("count") or 0) for h in cause_ids.counted(history, f)  # CID-B4
+            if h.get("fingerprint") == f.get("fingerprint") and h.get("thread") == f.get("thread"))
         if n >= 2:
             return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
         return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
@@ -662,7 +699,9 @@ def _run_rows(ctx: Mapping[str, Any], collector: Gate = None, others: Sequence[s
         elif isinstance(v, Mapping):  # a cost kept by kind (`reported`): its numbers are the field's values
             for word, n in v.items():
                 _emit(collector, "run", k, n)
-                if collector is not None:
+                if k == "run_cost_usd":  # LRF-B15: the word of a figure is `reported` or `estimated`
+                    _emit(collector, "run", "run_cost_word", str(word), allowed=frozenset({"reported", "estimated"}))
+                elif collector is not None:
                     collector.scan("run", k, str(word))
         else:
             _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
@@ -682,6 +721,8 @@ def _rule_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
         _emit(collector, "run", "loop_budget_used", used)
         _emit(collector, "run", "loop_budget_limit", limit)
         rows = [f"- Loop budget: used `{used}` of `{limit}`"]
+    if facts.get("no_failed_id"):  # LRF-B24
+        return rows
     failed = list(dict.fromkeys(i for part in facts.get("check_failed") or [] for i in part))
     judged = facts.get("judge_blocked")
     blocked = list(dict.fromkeys(i for part in judged or [] for i in part))
@@ -788,8 +829,27 @@ def _six_lines(ctx: Mapping[str, Any], collector: Gate = None, section: str = "s
     return [f"**{label}**: {got.get(key) or 'not recorded'}" for key, label in QUESTIONS]
 
 
+def _follower_rows(followers: Sequence[Decision], section: str, collector: Gate = None) -> list[str]:
+    """OEV-B8: one line for each finding that followed from the report's leading finding: its cause, unit and count, in
+    ids, enums and numbers only."""
+    rows = []
+    for x in followers:
+        f = x.candidate.finding
+        names = _cand_names(x.candidate)
+        shown = _cause_shown(f.get("cause"), names)
+        unit = _unit(f, names)
+        unit = "" if unit == "-" else unit
+        count = int(f.get("count") or 0)
+        _emit_cause(collector, section, shown)
+        if unit:
+            _emit(collector, section, "unit", unit)
+        _emit(collector, section, "follower_count", count)
+        rows.append(f"Followed from this: `{shown}`" + (f" at unit `{unit}`" if unit else "") + f", count {count}.")
+    return rows
+
+
 def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str, Any] | None = None,
-             collector: Gate = None) -> list[str]:
+             collector: Gate = None, followers: Sequence[Decision] = ()) -> list[str]:
     d = ds[0]
     f = d.candidate.finding
     names = _ds_names(ds)
@@ -832,7 +892,8 @@ def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str
         _emit(collector, "summary", "regression_of", int(regression_of))
         summary.append(f"Possible regression of #{int(regression_of)}: that issue was closed as completed and this "
                        "cause came back. A person decides.")
-    return [*summary, *_six_lines(ctx if ctx is not None else _context(ds), collector, "summary")]
+    return [*summary, *_six_lines(ctx if ctx is not None else _context(ds), collector, "summary"),
+            *_follower_rows(followers, "summary", collector)]
 
 
 _FACT_LABEL = {"failed": "failed", "errors": "error classes", "sessions": "sessions"}
@@ -1215,8 +1276,9 @@ def _answered(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
 CLOSING = "An issue is evidence, not an order: a person decides (SIL-B8)."
 
 
-def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = (),
-         collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
+def body(d: Decision | Sequence[Decision], regression_of: int | None = None,
+         related: Sequence[Mapping[str, Any]] = (), collector: Gate = None, *, others: Sequence[str] | None = None,
+         followers: Sequence[Decision] = (), unread: Sequence[str] = ()) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
     one body for every unit of the cause in this filing. With a `collector` each field written is handed to the gate
@@ -1231,9 +1293,18 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
         _emit(collector, "summary", "hidden_fingerprint", fp)
     _emit(collector, "summary", "hidden_cause_key", key)
     hidden = [_marker_line(fps[0]), _cause_line(key), *(_marker_line(fp) for fp in fps[1:])]
-    summary = _summary(ds, regression_of, ctx, collector)
-    for n in related:
-        _emit(collector, "summary", "related_issue", int(n))
+    summary = _summary(ds, regression_of, ctx, collector, followers)
+    for r in related[:prebinding.RELATED_MAX]:  # PBD-B7: a reference, a source kind and field names, no word of a source
+        ref = str(r["ref"])
+        if ref.startswith("#"):
+            _emit(collector, "summary", "related_issue", int(ref[1:]))
+        else:
+            _emit(collector, "summary", "related_proposal", ref)
+        _emit(collector, "summary", "related_source", str(r["source"]))
+        for name in r["fields"]:
+            _emit(collector, "summary", "related_field", str(name))
+    for name in unread:  # PBD-B14
+        _emit(collector, "summary", "related_unread", name)
     env = _env_rows(ctx, f, collector)
     run = _run_rows(ctx, collector, others)
     steps = _steps(ds, collector)
@@ -1254,7 +1325,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
             _emit(collector, "remedy", "rule_field", name)
     _emit(collector, "remedy", "closing", CLOSING)
     rows = [first_line(), *hidden, "", "## Summary", *summary, "",
-            *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
+            *([*lines, ""] if (lines := prebinding.related_lines(related, unread)) else []),  # PBD-B7, PBD-B14
             "## Environment", *env, "",
             "## Run", *(run or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *steps, "", "## Run log", *log, "", "## Evidence",
@@ -1276,41 +1347,14 @@ def unavailable(d: Decision) -> Decision:
                     counts=d.counts, counted={k: v for k, v in d.counted.items() if k != "runs"})
 
 
-def seen_again_line(key: str) -> str:
-    """SAC-B1: the hidden line that marks the one "seen again" comment of a cause."""
-    return f"<!-- tempergraph:seen_again={key} -->"
-
-
-COMMENTS_FILE = "improve/seen-again-comments.json"  # LOS-B19: a file in the state root's `improve/` folder
-
-
-def _comment_records(root: Path) -> dict[str, Any]:
+def _recorded_comment(host: Any, repo: str, number: int, comment_id: int) -> tuple[dict[str, Any] | None, bool]:
+    """SAC-B8: the comment of this id among the issue's comments, None when it is not there; the flag says they could
+    not be read."""
     try:
-        data = json.loads((root / COMMENTS_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _comment_record(root: Path, repo: str, key: str) -> dict[str, Any] | None:
-    """SAC-B7, SAC-B8: the loop's record of its comment for this repository and cause, none when unreadable or absent."""
-    by_repo = _comment_records(root).get(repo)
-    rec = by_repo.get(key) if isinstance(by_repo, dict) else None
-    ok = (isinstance(rec, dict) and isinstance(rec.get("number"), int) and isinstance(rec.get("comment_id"), int)
-          and isinstance(rec.get("count"), int) and isinstance(rec.get("units"), list))
-    return rec if ok and rec else None
-
-
-def _record_comment(root: Path, repo: str, key: str, number: int, comment_id: int, count: int,
-                    units: Sequence[str]) -> None:
-    """SAC-B7: ids, numbers and unit names only; a failed write never stops a filing (the comment is then foreign)."""
-    data = _comment_records(root)
-    by_repo = data.get(repo)
-    data[repo] = {**(by_repo if isinstance(by_repo, dict) else {}),
-                  key: {"number": int(number), "comment_id": int(comment_id), "count": int(count),
-                        "units": [str(u) for u in units]}}
-    with contextlib.suppress(Exception):
-        write_json(root / COMMENTS_FILE, data)
+        comments = host.issue_comments(repo, number)
+    except CodeHostError:
+        return None, True
+    return next((c for c in comments if int(c.get("id") or 0) == comment_id), None), False
 
 
 def _note_delivered(p: Mapping[str, Any], host: Any, url: str, outbox: Outbox) -> None:
@@ -1328,20 +1372,19 @@ def _note_delivered(p: Mapping[str, Any], host: Any, url: str, outbox: Outbox) -
         except (CodeHostError, ValueError, TypeError):
             cid = 0
     if cid:
-        _record_comment(outbox.path.parent, str(p["repo"]), str(s.get("cause_key")), int(p["number"]), cid,
-                        int(s.get("count") or 0), [str(u) for u in s.get("units") or []])
+        running_comment.write(outbox.path.parent, str(p["repo"]), int(p["number"]), cid, s)
 
 
-def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None,
-                 sightings: int = 1, prior_units: Sequence[str] = ()) -> str:
-    """SIL-B2, ISS-B7, SAC-B1 to SAC-B3: the "seen again" comment of a cause: its hidden line, the count of
-    sightings, the units seen at any sighting, and the context of this sighting (ISS-B8 to ISS-B10)."""
+def _sighting(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None,
+              now: datetime | None = None, via: str | None = None, source: int | None = None,
+              followers: Sequence[Decision] = ()) -> dict[str, Any]:
+    """SIL-B2, ISS-B7, SAC-B1 to SAC-B3: one report as its running comment counts it: what was seen (cause, units,
+    versions, time), which of a named duplicate (`via` `duplicate`) or a bind line (`bind`) sent it, and the context of
+    this sighting (ISS-B8 to ISS-B10)."""
     f = ds[0].candidate.finding
     ctx = _context(ds)
     names = _ds_names(ds)
     unit_names = _units(ds, names)
-    shown_units = list(dict.fromkeys([*(u for u in (_noat(x) for x in prior_units) if u), *unit_names]))
-    units = ", ".join(f"`{u}`" for u in shown_units)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     _emit(collector, "comment", "first_line", first_line())
     for fp in fps:
@@ -1351,14 +1394,24 @@ def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequ
     for u in unit_names:
         _emit(collector, "comment", "unit", u)
     six = _six_lines(ctx, collector, "comment")
-    rows = [first_line(), *(_marker_line(fp) for fp in fps), seen_again_line(cause_key(f)), "",
-            f"**Seen again**: `{shown}`" + (f" at {units}" if units else "") + ".",
-            f"Sightings: {int(sightings)}",
-            *six, "", "## Environment", *_env_rows(ctx, f, collector), "",
+    following = _follower_rows(followers, "comment", collector)
+    rows = [*six, *following, "", "## Environment", *_env_rows(ctx, f, collector), "",
             "## Run", *(_run_rows(ctx, collector, others) or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *_steps(ds, collector), "", "## Run log", *_log_rows(ctx, collector), "",
             "## Evidence", *_figures(ds, collector, ctx)]
-    return "\n".join(rows)
+    seen = [_env_values(ctx, x.candidate.finding) for x in ds]
+    return {"cause_key": cause_key(f), "cause": shown, "workflow": _id(f.get("workflow"), names), "units": unit_names,
+            "engine_versions": [v for e in seen if (v := _kind(e.get("engine_version"), "version"))],
+            "workflow_versions": [v for e in seen if (v := _kind(e.get("workflow_version"), "version"))],
+            "at": now.astimezone(UTC).isoformat(timespec="seconds") if now else "", "markers": fps, "via": via,
+            "source": source, "context": "\n".join(rows),
+            "followed": [_cause_shown(x.candidate.finding.get("cause"), _cand_names(x.candidate)) for x in followers]}
+
+
+def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
+    """The running comment of a first sighting (SAC-B1) with no time: what a create carries (ISS-B16)."""
+    sighting = _sighting(ds, collector, others=others)
+    return running_comment.render(running_comment.merge([], sighting), sighting)
 
 
 def _names(value: Any) -> list[str] | None:
@@ -1572,62 +1625,52 @@ _CATCH_ALL = causes.CATCH_ALL
 _NAMED = {cause: base for base, cause in _CATCH_ALL.items()}
 
 
-def _companions(f: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """JFF-B11: the (fingerprint, cause key) of each finding of the same pause at the same unit that the issue of this
-    one may already be filed under: the catch-all of a judge fault finding, and the judge fault findings that a
-    catch-all finding names in `named`, whichever of them filed first. Empty for any other finding."""
+def _companions(f: Mapping[str, Any], issues: Sequence[Mapping[str, Any]] = ()) -> list[tuple[str, str, str]]:
+    """JFF-B13: the (fingerprint line, cause key, key without ids) of the cause that shares this one's issue: of a
+    named judge fault finding, the catch-all of its pause reason whose key id is the named criterion or that has none;
+    of a catch-all that names one criterion, the named cause of it; of a catch-all with no key id, each named cause
+    that one of `issues` shows beside its fingerprint line at this unit. Empty for any other finding."""
     cause_ = str(f.get("cause") or "")
-    base = cause_.split(":", 1)[0]
-    if base in _CATCH_ALL:
-        causes_ = [_CATCH_ALL[base]]
-    elif cause_ in _NAMED:
-        causes_ = [f"{_NAMED[cause_]}:{cid}" for cid in f.get("named") or ()]
-    else:
-        return []
+    base, _, detail = cause_.partition(":")
     side, workflow, unit = f.get("side"), f.get("workflow"), f.get("unit")
-    return [(hashlib.sha256(f"{side}|{workflow}|{c}|{unit}".encode()).hexdigest()[:16],
-             cause_key({"side": side, "workflow": workflow, "cause": c})) for c in causes_]
 
+    def companion(o: Mapping[str, Any]) -> tuple[str, str, str]:
+        other = {"side": side, "workflow": workflow, **o}
+        fp = hashlib.sha256(f"{side}|{workflow}|{o['cause']}|{unit}".encode()).hexdigest()[:16]
+        return _marker_line(fp), cause_key(other), cause_ids.plain_key(other)
 
-def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str,
-                companions: Sequence[tuple[str, str]] = ()) -> Mapping[str, Any] | None:
-    """SIL-B2, ISS-B7: the oldest open issue holding one of the fingerprints' lines, else one holding the cause
-    key's line; JFF-B11: the companions' fingerprints and cause keys are read besides the finding's own."""
-    order = sorted(issues, key=lambda i: int(i.get("number") or 0))
-    marks = [_marker_line(fp) for fp in fps] + [_marker_line(c[0]) for c in companions]
-    by_fp = [i for i in order if _holds(i, marks)]
-    if by_fp:
-        return by_fp[0]
-    causes_ = [_cause_line(key)] + [_cause_line(c[1]) for c in companions]
-    return next((i for i in order if _holds(i, causes_)), None)
-
-
-def comments_by_day(root: Path, workflow: str | None, now: datetime | None = None) -> dict[tuple[str, int], int]:
-    """ISS-B13, BND-B3: the `issue_commented` records of the workflow's runs in the state root (of every workflow
-    when `workflow` is None) dated on `now`'s UTC day, counted per (repo, issue number). An unreadable file or line
-    is skipped."""
-    day = (now or datetime.now(UTC)).astimezone(UTC).date()
-    out: dict[tuple[str, int], int] = {}
-    pattern = "*/*/loop.jsonl" if workflow is None else f"{workflow}/*/loop.jsonl"
-    for path in sorted((root / "runs").glob(pattern)):
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            continue
-        for ln in lines:
-            try:
-                rec = json.loads(ln)
-                if rec.get("kind") != "issue_commented":
-                    continue
-                at = datetime.fromisoformat(str(rec.get("ts")).replace("Z", "+00:00"))
-                at = at if at.tzinfo else at.replace(tzinfo=UTC)
-                if at.astimezone(UTC).date() != day:
-                    continue
-                key = (str(rec["repo"]), int(rec["number"]))
-                out[key] = out.get(key, 0) + 1
-            except (ValueError, TypeError, KeyError, AttributeError):
-                continue
+    if base in _CATCH_ALL and detail:
+        return [companion({"cause": _CATCH_ALL[base], "named": [detail]})]
+    if cause_ not in _NAMED:
+        return []
+    named = f.get("named") or ()
+    if len(named) == 1:
+        return [companion({"cause": f"{_NAMED[cause_]}:{cid}"}) for cid in named]
+    if cause_ids.key_ids(f):
+        return []
+    shown = re.compile(rf"`({re.escape(_NAMED[cause_])}:[^`\s]+)`")
+    out = []
+    for issue in issues:
+        for other_cause in dict.fromkeys(shown.findall(str(issue.get("body") or ""))):
+            got = companion({"cause": other_cause})
+            if _holds(issue, [got[0]]):
+                out.append(got)
     return out
+
+
+def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str, plain: str,
+                companions: Sequence[tuple[str, str, str]] = ()) -> Mapping[str, Any] | None:
+    """SIL-B2, ISS-B7, CID-B3, JFF-B13: the oldest open issue of the first tier of `cause_ids.match`."""
+    order = sorted(issues, key=lambda i: int(i.get("number") or 0))
+    got = cause_ids.match(order, [_marker_line(fp) for fp in fps], key, plain, companions)
+    return got[0] if got else None
+
+
+def _entry_pair(p: Mapping[str, Any]) -> tuple[str, str]:
+    """OVL-B1: the (repository, cause key) of a waiting create, read from its cause line."""
+    line = next((ln for ln in str(p.get("body") or "").splitlines()
+                 if ln.startswith("<!-- tempergraph:cause=") and ln.endswith(" -->")), "")
+    return str(p.get("repo")), line[len("<!-- tempergraph:cause="):-len(" -->")]
 
 
 def _expired(p: Mapping[str, Any], now: datetime) -> bool:
@@ -1650,39 +1693,59 @@ def _queue_order(p: Mapping[str, Any]) -> tuple[int, datetime]:
     return 0, at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
-def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: CodeHost, outbox: Outbox,
-                   results: list[dict[str, Any]], comments_today: Mapping[tuple[str, int], int] | None,
-                   sent_now: dict[tuple[str, int], int], confirmation: str | None = None,
-                   queued_title: str | None = None) -> None:
-    """BND-B11: a waiting create of a bound cause is one comment on the open target within the day bound (BND-B3);
-    its opening sentence is built from the payload, or from its title (as queued) and `Seen again` line when it lacks
-    the fields; every value of it passes the checks of LIT-B2 and LIT-B3."""
-    repo = str(p.get("repo"))
-    fp = p.get("fingerprint")
-    ident = (repo, int(got.number or 0))
-    if (comments_today or {}).get(ident, 0) + sent_now.get(ident, 0) >= int(
-            params.value("seen_again.max_per_issue_per_day")):
-        results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
-        return
-    comment = _with_line(str(p.get("comment") or "**Seen again**"), confirmation)
-    m = re.match(r"\[loop\] (.*?): (.*)$", str(queued_title if queued_title is not None else p.get("title") or ""))
-    workflow = _noat(p.get("workflow") or (m.group(1) if m else ""))  # LIT-B2, LIT-B3: checked like a new write's
-    cause = _cause_shown(p.get("cause") or (m.group(2) if m else ""))
+def _queued_sighting(p: Mapping[str, Any], queued_title: str) -> dict[str, Any]:
+    """The sighting a waiting create holds. Workflow, cause and units come from its fields, else from its title (as
+    queued) and `Seen again` line; every value of them passes the checks of LIT-B2 and LIT-B3."""
+    comment = str(p.get("comment") or "")
+    m = re.match(r"\[loop\] (.*?): (.*)$", queued_title)
     units = p.get("units")
     if not isinstance(units, list):
         seen = re.search(r"\*\*Seen again\*\*: .*? at (.*)\.$", comment, re.MULTILINE)
         units = re.findall(r"`([^`]+)`", seen.group(1)) if seen else []
-    sentence = bindings.opening_sentence(workflow, cause, [u for u in (_noat(u) for u in units) if u], source)
-    line, rest = comment.split("\n", 1) if "\n" in comment else (comment, "")  # LIT-B1: the line, then the sentence
-    c = {"op": "comment", "repo": repo, "number": ident[1], "fingerprint": fp,
-         "body": line + "\n" + sentence + ("\n" + rest if rest else ""), "queued_at": p.get("queued_at")}
+    got = p.get("sighting")
+    if not isinstance(got, Mapping):  # an entry queued before it held one
+        hidden = [ln for ln in str(p.get("body") or "").splitlines() if ln.endswith(" -->")]
+        got = {"cause_key": next((ln[len(cause_ids.LINE):-len(" -->")] for ln in hidden
+                                  if ln.startswith(cause_ids.LINE)), ""),
+               "markers": [ln[len("<!-- tempergraph:fp="):-len(" -->")] for ln in hidden
+                           if ln.startswith("<!-- tempergraph:fp=")],
+               "at": str(p.get("queued_at") or ""), "context": running_comment.context_of(comment)}
+    return {**got, "workflow": _noat(p.get("workflow") or (m.group(1) if m else "")),
+            "cause": _cause_shown(p.get("cause") or (m.group(2) if m else "")),
+            "units": [u for u in (_noat(u) for u in units) if u]}
+
+
+def _send_sighting(p: Mapping[str, Any], sighting: Mapping[str, Any], number: int, host: CodeHost, outbox: Outbox,
+                   results: list[dict[str, Any]], confirmation: str | None,
+                   pending: Sequence[Mapping[str, Any]]) -> None:
+    """ISS-B16, BND-B11: a waiting create that meets an open issue is counted on its running comment (SAC-B1, SAC-B2);
+    the entry goes back when the comment cannot be read or written."""
+    repo = str(p.get("repo"))
+    root = outbox.path.parent
+    rec = running_comment.record(root, repo, number)
+    carrying = None
+    if rec is not None:
+        carrying, unread = _recorded_comment(host, repo, number, rec["comment_id"])
+        if unread:
+            outbox.add(_unmarked(p))
+            return
+        if carrying is None:
+            rec = None
+    held = running_comment.waiting([*outbox.entries(), *pending], repo, number)
+    state = running_comment.merge([*([rec] if rec else []), *held], sighting)
+    c = {"op": "comment", "repo": repo, "number": number, "fingerprint": p.get("fingerprint"),
+         "body": _with_line(running_comment.render(state, sighting), confirmation), "queued_at": p.get("queued_at"),
+         "seen_again": {**state, "cause_key": sighting.get("cause_key")}}
+    if carrying is not None:
+        c.update(op="edit_comment", comment_id=int(carrying["id"]))
     try:
         url = _deliver(host, c)
     except CodeHostError:
         outbox.add(_unmarked(p))  # ICAP-B10: a refused send is not a cap keep
         return
-    sent_now[ident] = sent_now.get(ident, 0) + 1
-    results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
+    _note_delivered(c, host, url, outbox)
+    results.append({"op": "comment_edited" if carrying is not None else "commented", "url": url,
+                    "fingerprint": p.get("fingerprint"), "repo": repo, "number": number})
 
 
 def _with_line(text: str, confirmation: str | None = None) -> str:
@@ -1724,14 +1787,14 @@ def _unmarked(p: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[dict[str, Any]], now: datetime,
-               comments_today: Mapping[tuple[str, int], int] | None,
                listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]],
-               sent_now: dict[tuple[str, int], int], issue_cap: int | None = None, counts: dict[str, int] | None = None,
-               confirmation: str | None = None) -> None:
+               issue_cap: int | None = None, counts: dict[str, int] | None = None, confirmation: str | None = None,
+               pending: Sequence[Mapping[str, Any]] = ()) -> None:
     """ISS-B16 to ISS-B18: one waiting entry, checked before it is sent: dropped when expired; a create becomes a
-    comment on the open issue holding its fingerprint or cause line (within the day's bound), is dropped when its
+    sighting on the running comment of the open issue holding its fingerprint or cause line, is dropped when its
     cause is muted, else is sent as queued while the day's count is under the cap (ICAP-B3) and kept otherwise. A
-    refused entry goes back with its queue time."""
+    refused entry goes back with its queue time. `pending` are the entries taken from the outbox and not yet decided
+    (SAC-B11)."""
     counts = counts if counts is not None else {}
     repo = str(p.get("repo"))
     if _expired(p, now):
@@ -1749,26 +1812,16 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         if failed and lines and issue_cap is None:  # ICAP-B21: no match and no mute can be decided, so no create
             _keep_unread(p, outbox, results, "open", p.get("fingerprint"))
             return
+        key = next((ln[len(cause_ids.LINE):-len(" -->")] for ln in lines if ln.startswith(cause_ids.LINE)), "")
+        plain = str(p.get("keyless_cause_key") or key)  # CID-B3: a keyed entry keeps its key without ids
+        fp_lines = [ln for ln in lines if not ln.startswith(cause_ids.LINE)]
         if not failed and lines:
-            match = next((i for i in sorted(opened or [], key=lambda i: int(i.get("number") or 0))
-                          if _holds(i, lines)), None)
+            order = sorted(opened or [], key=lambda i: int(i.get("number") or 0))
+            match = next(iter(cause_ids.match(order, fp_lines, key, plain)), None) if key != plain \
+                else next((i for i in order if _holds(i, lines)), None)
             if match is not None:
-                ident = (repo, int(match["number"]))
-                fp = p.get("fingerprint")
-                if (comments_today or {}).get(ident, 0) + sent_now.get(ident, 0) >= int(
-                        params.value("seen_again.max_per_issue_per_day")):
-                    results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
-                    return
-                text = _with_line(str(p.get("comment") or "\n".join([*lines, "", "**Seen again**"])), confirmation)
-                c = {"op": "comment", "repo": repo, "number": ident[1], "fingerprint": fp, "body": text,
-                     "queued_at": p.get("queued_at")}
-                try:
-                    url = _deliver(host, c)
-                except CodeHostError:
-                    outbox.add(_unmarked(p))
-                    return
-                sent_now[ident] = sent_now.get(ident, 0) + 1
-                results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
+                _send_sighting(p, _queued_sighting(p, queued_title), int(match["number"]), host, outbox, results,
+                               confirmation, pending)
                 return
             if (repo, "closed") not in listed:
                 listed[(repo, "closed")] = _read(host, repo, "closed")
@@ -1776,12 +1829,11 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             if cfailed and issue_cap is None:  # ICAP-B21: the mute cannot be decided, so no create
                 _keep_unread(p, outbox, results, "closed", p.get("fingerprint"))
                 return
-            mine = [i for i in closed or [] if _holds(i, lines)]
+            mine = cause_ids.match(closed or [], fp_lines, key, plain) if key != plain \
+                else [i for i in closed or [] if _holds(i, lines)]
             last = max(mine, key=_closed_at) if mine and not cfailed else None
-            key = next((ln[len("<!-- tempergraph:cause="):-len(" -->")] for ln in lines
-                        if ln.startswith("<!-- tempergraph:cause=")), "")
-            if (last is not None and key and str(last.get("state_reason") or "") == "duplicate"
-                    and isinstance(last.get("number"), int)):  # BND-B11: a bound cause's waiting create
+            if (last is not None and key
+                    and isinstance(last.get("number"), int)):  # BND-B11: a bound cause's waiting create, any reason
                 got = bindings.learn(host, repo, key, last, outbox.path.parent, now)
                 if got.state == "unreadable":
                     outbox.add(_unmarked(p))  # back with its queue time; it expires by ISS-B18
@@ -1791,33 +1843,50 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                         results.append({"op": "bound", "cause_key": key, "repo": repo, "source": int(last["number"]),
                                         "target": int(got.number or 0)})
                     if str(got.issue.get("state") or "") == "open":
-                        _comment_bound(p, got, int(last["number"]), host, outbox, results, comments_today, sent_now,
-                                       confirmation, queued_title)
+                        sighting = {**_queued_sighting(p, queued_title), "via": "duplicate",
+                                    "source": int(last["number"])}
+                        _send_sighting(p, sighting, int(got.number or 0), host, outbox, results, confirmation, pending)
                         return
                     last = got.issue  # BND-B5: the closed target decides as a closed loop issue does
             if (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
                     and now - _closed_at(last) < timedelta(days=float(params.value("mute.days")))):
                 results.append({"op": "outbox_dropped", "reason": "muted", "fingerprint": p.get("fingerprint")})
+                versions = (p.get("sighting") or {}).get("workflow_versions") or []
+                mutes.keep(outbox.path.parent, [{
+                    "cause_key": key, "repo": repo, "issue": last.get("number") if isinstance(last.get("number"), int)
+                    else mutes.issue_number(last.get("url")), "url": str(last.get("url") or ""),
+                    "closed_at": str(last.get("closed_at") or ""), "workflow": str(p.get("workflow") or ""),
+                    "workflow_version": versions[0] if versions and isinstance(versions[0], str) else None,
+                    "units": [str(u) for u in p.get("units") or () if isinstance(u, str)],
+                    "at": now.isoformat(timespec="seconds")}])  # MUT-B1: a dropped create is a sighting held back
                 return
         if issue_cap is not None:  # ICAP-B15: with no cap no count is read and every matched create is sent
             today = _today(host, repo, listed, now, counts)  # ICAP-B3, ICAP-B7: a create is sent only under the cap
             if today is None or today >= issue_cap:
                 _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
                 return
-    if p.get("op") == "edit_comment":  # SAC-B5: a late edit never lowers the count the comment shows
-        reader: Any = host
-        try:
-            comments = reader.issue_comments(repo, int(p["number"]))
-        except CodeHostError:
-            outbox.add(_unmarked(p))  # back with its queue time
-            return
-        shown = next((c for c in comments if int(c.get("id") or 0) == int(p.get("comment_id") or 0)), None)
-        m = re.search(r"^Sightings: (\d+)\s*$", str((shown or {}).get("text") or ""), re.MULTILINE)
-        queued = p.get("seen_again")
-        if m and isinstance(queued, Mapping) and int(m.group(1)) > int(queued.get("count") or 0):
-            return  # taken out, not put back, no result row
+    queued = p.get("seen_again")
+    if p.get("op") == "edit_comment" or (p.get("op") == "comment" and isinstance(queued, Mapping)):
+        number = int(p["number"])
+        rec = running_comment.record(outbox.path.parent, repo, number)
+        if rec is not None or p.get("op") == "edit_comment":  # SAC-B11: the issue may have got its comment since
+            own = int(p.get("comment_id") or 0)
+            target = int(rec["comment_id"]) if rec else own
+            shown, unread = _recorded_comment(host, repo, number, target)
+            if shown is None and not unread and own not in (0, target):
+                shown, unread = _recorded_comment(host, repo, number, own)
+            if unread:
+                outbox.add(_unmarked(p))  # back with its queue time
+                return
+            if shown is not None:
+                m = re.search(r"^Sightings: (\d+)\s*$", str(shown.get("text") or ""), re.MULTILINE)
+                if m and isinstance(queued, Mapping) and int(m.group(1)) > int(queued.get("count") or 0):
+                    return  # SAC-B10: taken out, not put back, no result row
+                p = {**p, "op": "edit_comment", "comment_id": int(shown["id"])}
+            elif isinstance(queued, Mapping):  # the comment is gone: the sighting is an added comment
+                p = {**{k: v for k, v in p.items() if k != "comment_id"}, "op": "comment"}
     sent = p
-    if p.get("op") in ("create", "comment"):  # LIT-B1, LIT-B2: a comment queued before the line gets it, with no `@`,
+    if p.get("op") in ("create", "comment", "edit_comment"):  # LIT-B1, LIT-B2: a queued comment gets the line, no `@`,
         sent = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}  # and a write sent by hand says so
     try:
         url = _deliver(host, sent)
@@ -1832,7 +1901,9 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         results.append({"op": "analysis_commented", "repo": repo, "number": p.get("number"),
                         "analysis_id": str(p["analysis_id"]), "url": url, "fingerprint": p.get("fingerprint")})
         return
-    results.append({"op": "redelivered", "url": url, "fingerprint": p.get("fingerprint")})
+    report = p.get("report")  # OEV-B10: the row of a report keeps its events, side, workflow, repository and cause key
+    results.append({"op": "redelivered", "url": url, "fingerprint": p.get("fingerprint"),
+                    **({k: v for k, v in report.items() if k != "followers"} if isinstance(report, Mapping) else {})})
 
 
 def _refresh(listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]], repo: str, p: Mapping[str, Any],
@@ -1852,7 +1923,7 @@ def _refresh(listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bo
         listed.pop((repo, "open"), None)  # read again by the grouping
         return
     listed[(repo, "open")] = ([*opened, {"number": int(m.group(1)), "url": url, "body": str(p.get("body") or ""),
-                                         "state_reason": ""}], False)
+                                         "state_reason": "", "fresh": True}], False)  # PBD-B11: no candidate of a later cause
 
 
 class Drafts:
@@ -1900,19 +1971,47 @@ class Drafts:
 
 @dataclass
 class _Verdict:
-    """What a filing decides for one cause (SIL-B2, ISS-B3 to ISS-B7, ISS-B13, BND-B1 to BND-B7, PBD-B4): `stop`, the
-    records are written and nothing is sent; `muted`, the cause is muted (`url` is the close that mutes it); `send`,
-    the payload `p` (a comment, or a create that the cap still decides)."""
+    """What a filing decides for one cause (SIL-B2, ISS-B3 to ISS-B7, BND-B1 to BND-B7, PBD-B4): `stop`, the records
+    are written and nothing is sent; `muted`, the cause is muted (`url` is the close that mutes it); `send`, the
+    payload `p` (a comment or an edit of one, or a create that the cap still decides), kept in the outbox unsent when
+    `wait` is set."""
 
     kind: str
     p: dict[str, Any] = field(default_factory=dict)
     note: str | None = None
-    related: list[int] = field(default_factory=list)
+    related: list[dict[str, Any]] = field(default_factory=list)  # PBD-B7: reference, source kind and fields
+    searched: list[str] = field(default_factory=list)  # PBD-B14: the sources of candidates that were read
+    unread: list[str] = field(default_factory=list)  # PBD-B14: the sources that could not be read after two tries
     prebound: tuple[int, str] | None = None
     url: Any = None
+    wait: bool = False
+    closed_at: str = ""  # a `muted` verdict: when the issue at `url` was closed (MUT-B1)
 
 
-def _learn(host: CodeHost, repo: str, key: str, source: dict[str, Any], root: Path, now: datetime,
+def _sighting_row(ds: Sequence[Decision], repo: str, key: str, url: Any, closed_at: str, now: datetime,
+                  number: Any = None) -> dict[str, Any]:
+    """MUT-B1: what the machine keeps of a report a mute held back: the cause, the issue and its close time, the
+    workflow version, the units and the time; no text of the run."""
+    f = ds[0].candidate.finding
+    version = f.get("workflow_version")
+    return {"cause_key": key, "repo": repo, "issue": number if isinstance(number, int) else mutes.issue_number(url),
+            "url": str(url or ""), "closed_at": closed_at, "workflow": str(f.get("workflow") or ""),
+            "workflow_version": version if isinstance(version, str) and version else None,
+            "units": sorted({str(x.candidate.finding.get("unit")) for x in ds if x.candidate.finding.get("unit")}),
+            "at": now.isoformat(timespec="seconds")}
+
+
+def _keep_muted(root: Path, plan: _Plan, now: datetime) -> None:
+    """MUT-B1: one sighting for each report and muting cause of a filing, with every unit of the findings it holds."""
+    groups: dict[tuple[str, str, str], list[Decision]] = {}
+    for x, url in plan.muted:
+        key = plan.muted_as.get(id(x)) or cause_key(x.candidate.finding)
+        groups.setdefault((str(x.repo), str(url), key), []).append(x)
+    mutes.keep(root, [_sighting_row(xs, repo, key, url, plan.closes.get(url, ""), now)
+                      for (repo, url, key), xs in groups.items()])
+
+
+def _learn(host: CodeHost, repo: str, key: str, source: Mapping[str, Any], root: Path, now: datetime,
            dry_run: bool) -> bindings.Binding:
     """BND-B1 to BND-B10: the binding of the cause. A dry run reads the host and the record as a filing does, and
     leaves nothing of it: what `learn` writes goes to a copy that is dropped."""
@@ -1924,37 +2023,124 @@ def _learn(host: CodeHost, repo: str, key: str, source: dict[str, Any], root: Pa
         return bindings.learn(host, repo, key, source, Path(scratch), now)
 
 
+def _row_issue(row: Mapping[str, Any]) -> tuple[str, int]:
+    """The repository and number of the issue a loop-log row of a report wrote to."""
+    m = re.search(r"/issues/(\d+)", str(row.get("url") or ""))
+    number = int(row["number"]) if isinstance(row.get("number"), int) else int(m.group(1)) if m else 0
+    return str(row.get("repository") or row.get("repo") or ""), number
+
+
+def _candidates(host: CodeHost, repo: str, ds: Sequence[Decision], listed: Listed,
+                others: list[dict[str, Any]] | None, ofailed: bool, bound: set[int], root: Path,
+                earlier: Sequence[Mapping[str, Any]], regression: int | None = None
+                ) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    """PBD-B11 to PBD-B16: what a new issue lists. The sources are the loop's open and closed issues, other open and
+    closed issues, open pull requests and earlier proposals; a candidate shares a criterion, check id, standard, unit,
+    event or recorded fix commit with the finding. Returns the candidates in order (reference, source kind and field
+    names), the sources read and the sources that could not be read after two tries. An event is tied to a source by
+    the loop's own records of the thread (`earlier`) and nothing in a source's text."""
+    f = ds[0].candidate.finding
+    thread = str(f.get("thread") or "")
+    mine = sorted({e for d in ds for e in _events_of(d)})
+    tied: dict[tuple[str, int], set[int]] = {}
+    by_fp: dict[str, set[int]] = {}
+    for row in earlier:
+        if str(row.get("thread") or "") != thread or not row.get("events"):
+            continue
+        tied.setdefault(_row_issue(row), set()).update(int(e) for e in row["events"])
+        by_fp.setdefault(str(row.get("fingerprint") or ""), set()).update(int(e) for e in row["events"])
+    sources: list[prebinding.Source] = []
+    searched: set[str] = set()
+    unread: set[str] = set()
+
+    def loop(state: str) -> None:
+        if state == "closed" and (repo, "closed") not in listed and "open_loop_issue" in unread:
+            unread.add("closed_loop_issue")  # ISS-B6: a failed open list is not followed by a closed read
+            return
+        if (repo, state) not in listed:
+            listed[(repo, state)] = _read(host, repo, state)
+        rows, failed = listed[(repo, state)]
+        name = f"{state}_loop_issue"
+        if failed:
+            unread.add(name)
+            return
+        searched.add(name)
+        for i in rows or []:
+            if i.get("fresh"):  # opened by this call: a dry run has no such issue, and the draft must equal the send
+                continue
+            n = int(i.get("number") or 0)
+            sources.append(prebinding.Source(f"#{n}", name, str(i.get("body") or ""),
+                                             events=tuple(sorted(tied.get((repo, n), ()))), units=()))
+
+    loop("open")
+    loop("closed")
+    if others is not None or ofailed:
+        if ofailed:
+            unread.add("open_issue")
+        else:
+            searched.add("open_issue")
+            sources += [prebinding.Source(f"#{i['number']}", "open_issue", f"{i.get('title') or ''}\n{i.get('body') or ''}",
+                                          bound=int(i["number"]) in bound) for i in others or []]
+    for name, what, kind in (("closed_issues", "closed_issues", "closed_issue"), ("pulls", "open_pulls", "pull_request")):
+        if (repo, name) not in listed:
+            listed[(repo, name)] = prebinding.read_more(host, repo, what)
+        rows, failed = listed[(repo, name)]
+        if failed:
+            unread.add(kind)
+        elif rows is not None:
+            searched.add(kind)
+            sources += [prebinding.Source(f"#{i['number']}", kind, f"{i.get('title') or ''}\n{i.get('body') or ''}")
+                        for i in rows]
+    props, bad = prebinding.proposal_sources(root, str(f.get("workflow") or ""), by_fp)
+    searched.add("proposal")
+    if bad:
+        unread.add("proposal")
+    sources += props
+    commits = prebinding.commits_for(root, {str(d.candidate.finding.get("fingerprint")) for d in ds})
+    got = [r for r in prebinding.related(f, sources, commits, mine) if r["ref"] != f"#{regression}"]  # ISS-B4: linked already
+    return got, [s for s in prebinding.SOURCES if s in searched], [s for s in prebinding.SOURCES if s in unread]
+
+
 def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Sequence[str], listed: Listed,
-            outbox: Outbox, now: datetime, comments_today: Mapping[tuple[str, int], int] | None,
-            sent_now: dict[tuple[str, int], int], results: list[dict[str, Any]], dry_run: bool, *,
-            other_causes: Sequence[str] | None = None) -> _Verdict:
-    """LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
-    mute, binding, pre-bind and comment bound, and the same payload. The records of a decision that sends nothing
-    (`bound` and `prebound` only in a filing) go to `results`. The cap and the delivery follow in the caller."""
+            outbox: Outbox, now: datetime, drafted: dict[tuple[str, int], dict[str, Any]],
+            results: list[dict[str, Any]], dry_run: bool, *,
+            other_causes: Sequence[str] | None = None, forced: Mapping[str, Any] | None = None,
+            followers: Sequence[Decision] = (), held: bool = True, earlier: Sequence[Mapping[str, Any]] = ()) -> _Verdict:
+    """OVL-B1: with `held` False the cause could not be held: no list is read, no candidate is looked for, and the
+    verdict is its create with the note `cause_held`, to wait.
+    LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
+    mute, binding and pre-bind, and the same payload. The records of a decision that sends nothing (`bound` and
+    `prebound` only in a filing) go to `results`. The cap and the delivery follow in the caller. `drafted` holds the
+    figures a dry run has drafted for each issue, which a filing would by now have in its record."""
     note: str | None = None
-    if (repo, "open") not in listed:
-        listed[(repo, "open")] = _read(host, repo, "open")
-    opened, failed = listed[(repo, "open")]
+    opened: list[dict[str, Any]] | None
+    if not held:
+        opened, failed = [], False
+    else:
+        if (repo, "open") not in listed:
+            listed[(repo, "open")] = _read(host, repo, "open")
+        opened, failed = listed[(repo, "open")]
     if failed:
         note = "search_failed"  # retried once; the create then waits (ICAP-B7 under a cap, ICAP-B21 under none)
-    companions = _companions(ds[0].candidate.finding)  # JFF-B11
-    match = _match_open(opened or [], fps, key, companions)
+    companions = _companions(ds[0].candidate.finding, opened or [])  # JFF-B13
+    plain = cause_ids.plain_key(ds[0].candidate.finding)  # CID-B3
+    match = dict(forced) if forced is not None and held else None if not held else _match_open(opened or [], fps, key, plain, companions)  # OEV-B5
     regression: int | None = None
     source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
     has_target = False  # BND-B1: a binding to a target wins over a pre-bind
-    if match is None and not failed:  # an open issue always wins; only then do closed ones count
+    if match is None and not failed and held:  # an open issue always wins; only then do closed ones count
         if (repo, "closed") not in listed:
             listed[(repo, "closed")] = _read(host, repo, "closed")
         closed, cfailed = listed[(repo, "closed")]
-        extra = [x for c in companions for x in (_marker_line(c[0]), _cause_line(c[1]))]
-        mine = [i for i in closed or [] if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key), *extra])]
+        companions = _companions(ds[0].candidate.finding, closed or [])  # JFF-B13: a closed named issue too
+        mine = cause_ids.match(closed or [], [_marker_line(fp) for fp in fps], key, plain, companions, pooled=True)
         last = max(mine, key=_closed_at) if mine else None
         if cfailed:
             note = "closed_search_failed"  # no link and no mute can be decided: the create waits (ISS-B6)
         elif last is not None:
             reason = str(last.get("state_reason") or "")
             days = float(params.value("mute.days"))
-            if reason == "duplicate" and isinstance(last.get("number"), int):  # BND-B1 to BND-B7
+            if isinstance(last.get("number"), int):  # BND-B1 to BND-B7: a named duplicate binds on any close reason
                 got = _learn(host, repo, key, last, outbox.path.parent, now, dry_run)
                 if got.state == "unreadable":  # BND-B6: no issue, no comment
                     results.append({"op": "binding_unreadable", "cause_key": key, "repo": repo})
@@ -1972,19 +2158,27 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
                         last, reason = got.issue, str(got.issue.get("state_reason") or "")
             if match is None:
                 if reason in ("not_planned", "duplicate") and now - _closed_at(last) < timedelta(days=days):
-                    return _Verdict("muted", note=note, url=last.get("url"))  # ISS-B3
+                    return _Verdict("muted", note=note, url=last.get("url"),
+                                    closed_at=str(last.get("closed_at") or ""))  # ISS-B3
                 if reason == "completed" and last.get("number") is not None:
                     regression = int(last["number"])  # ISS-B4
     f = ds[0].candidate.finding
     prebound: tuple[int, str] | None = None
-    related: list[int] = []
-    if match is None and not failed and not has_target:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
+    related: list[dict[str, Any]] = []
+    searched_srcs: list[str] = []
+    unread_srcs: list[str] = []
+    others: list[dict[str, Any]] | None = None
+    ofailed = False
+    bound_numbers: set[int] = set()
+    if match is None and held:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
         if (repo, "others") not in listed:
             listed[(repo, "others")] = prebinding.read_open(host, repo)
         others, ofailed = listed[(repo, "others")]
+        eligible = not failed and not has_target
         if ofailed:
-            note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
-        elif others:
+            if eligible:
+                note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
+        elif others and eligible:
             reader: Any = host
 
             def read_comments(n: int, r: str = repo, h: Any = reader) -> Any:
@@ -1996,67 +2190,51 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             elif len(found.issues) == 1 and found.rule == "line":  # PBD-B4: only a candidate by line is bound
                 prebound = (int(found.issues[0]["number"]), found.rule)
                 match = found.issues[0]
-            else:  # PBD-B7: candidates by token, or several by line, are listed in the new issue and written on never
-                related = found.numbers
-    if prebound is not None and not dry_run:  # PBD-B5: one record, written also when the comment is capped or queued
+            elif found.rule == "line":  # PBD-B3: several by line share the bind line field
+                bound_numbers = {int(i["number"]) for i in found.issues}
+    if match is None and held:  # PBD-B11 to PBD-B16: the new issue lists what shares a field with its cause
+        related, searched_srcs, unread_srcs = _candidates(host, repo, ds, listed, others, ofailed, bound_numbers,
+                                                outbox.path.parent, earlier, regression)
+    if prebound is not None and not dry_run:  # PBD-B5: one record, written also when the comment is queued
         results.append({"op": "prebound", "cause_key": key, "repo": repo, "number": prebound[0], "rule": prebound[1]})
-    if match is not None:  # ISS-B13: at most the bound of "seen again" comments to one issue in one UTC day
-        ident = (repo, int(match["number"]))
+    wait = False
+    if match is not None:  # SAC-B1, SAC-B2: every sighting is counted on the loop's one comment on the issue
+        number = int(match["number"])
+        root = outbox.path.parent
+        rec = running_comment.record(root, repo, number)  # SAC-B8: only the comment the loop recorded is its own
         carrying: dict[str, Any] | None = None
-        record_found: dict[str, Any] | None = None
-        if source is None and prebound is None:  # SAC-B1, SAC-B2: the loop's own issue holds the one comment of its cause
-            reader_host: Any = host
-            try:
-                thread_comments = reader_host.issue_comments(repo, ident[1])
-            except CodeHostError:
-                results.append({"op": "recorded", "reason": "comments_unreadable", "fingerprint": fps[0]})
-                return _Verdict("stop")
-            rec = _comment_record(outbox.path.parent, repo, key)  # SAC-B8: only the comment the loop recorded is its own
-            if rec is not None and rec["number"] == ident[1]:
-                carrying = next((c for c in thread_comments if c.get("id") and int(c["id"]) == rec["comment_id"]), None)
-                if carrying is not None:
-                    record_found = rec
-        if carrying is None and (comments_today or {}).get(ident, 0) + sent_now.get(ident, 0) >= int(
-                params.value("seen_again.max_per_issue_per_day")):  # SAC-B6: only a comment that is added is bounded
-            results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
-            return _Verdict("stop")
-        names = _ds_names(ds)
-        gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # LRG-B2: the gate reads what the writers emit, before any payload
-        sightings = 1
-        prior: tuple[str, ...] = ()
-        if record_found is not None:  # SAC-B9: the count and the units come from the loop's record, never from host text
-            sightings = int(record_found["count"]) + 1
-            prior = tuple(str(u) for u in record_found["units"])
-        text = comment_body(ds, collector=gate, others=other_causes, sightings=sightings, prior_units=prior)
+        unread = False
+        if rec is not None:
+            carrying, unread = _recorded_comment(host, repo, number, rec["comment_id"])
+            if carrying is None and not unread:
+                rec = None  # it is gone: the sighting starts a comment of its own
+        via = "duplicate" if source is not None else "bind" if prebound is not None else None
+        gate = report_gate.Collector(names=_ds_names([*ds, *followers]), other_repository=_other_repository(ds))  # LRG-B2: the gate reads what the writers emit, before any payload
+        sighting = _sighting(ds, gate, others=other_causes, now=now, via=via, source=source, followers=followers)
+        states =[*([rec] if rec else []), *running_comment.waiting(outbox.entries(), repo, number),  # SAC-B11
+                  *([drafted[(repo, number)]] if (repo, number) in drafted else [])]
+        state = running_comment.merge(states, sighting)
+        text = running_comment.render(state, sighting)
         problem = report_gate.check(gate, {"comment": text})
         if problem is not None:
             results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
             return _Verdict("stop")
-        units = _units(ds, names)
-        sentence: str | None = None
-        if source is not None:  # BND-B4: a comment on a target says where it comes from
-            sentence = bindings.opening_sentence(_id(f.get("workflow"), names), _cause_shown(f.get("cause"), names),
-                                                 units, source)
-        elif prebound is not None:  # PBD-B4: the opening sentence names workflow, cause and units
-            sentence = prebinding.opening_sentence(_id(f.get("workflow"), names),
-                                                   _cause_shown(f.get("cause"), names), units)
-        if sentence is not None:  # LIT-B1: the visible line first, then the sentence, then the hidden lines
-            line, rest = text.split("\n", 1)
-            text = line + "\n" + sentence + "\n" + rest
-        p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
-        if carrying is not None:  # SAC-B2: the comment is edited in place; no comment is added
-            p = {"op": "edit_comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0],
-                 "comment_id": int(carrying["id"]), "body": text}
-        if source is None and prebound is None:  # SAC-B7: what the loop's own comment holds, recorded when delivered
-            shown = list(dict.fromkeys([*(u for u in (_noat(x) for x in prior) if u), *units]))
-            p["seen_again"] = {"cause_key": key, "count": sightings, "units": shown}
+        p = {"op": "comment", "repo": repo, "number": number, "fingerprint": fps[0], "body": text,
+             "seen_again": {**state, "cause_key": key}}
+        if rec is not None and (carrying is not None or unread):  # SAC-B2: edited in place; no comment is added
+            p.update(op="edit_comment", comment_id=rec["comment_id"])
+            wait = unread  # a comment that cannot be read: the sighting waits as an edit of it
+        if dry_run:
+            drafted[(repo, number)] = state
     else:
-        names = _ds_names(ds)
+        names = _ds_names([*ds, *followers])
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # the title, the labels and the body, then the comment the create carries
         issue_title = title(f, names, collector=gate)
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
-        issue_body = body(ds, regression, related, collector=gate, others=other_causes)
-        issue_comment = comment_body(ds, collector=gate, others=other_causes)  # ISS-B16: the comment's fields are read too
+        issue_body = body(ds, regression, related, collector=gate, others=other_causes, followers=followers,
+                          unread=unread_srcs)
+        sighting = _sighting(ds, gate, others=other_causes, now=now, followers=followers)  # ISS-B16: the comment's fields are read too
+        issue_comment = running_comment.render(running_comment.merge([], {**sighting, "at": ""}), sighting)
         problem = report_gate.check(gate, {"title": issue_title, "labels": " ".join(map(str, issue_labels)),
                                            "body": issue_body, "comment": issue_comment})
         if problem is not None:  # LRG-B2: no issue is built, queued or drafted
@@ -2066,12 +2244,20 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
              "labels": issue_labels, "fingerprint": fps[0],
              "comment": issue_comment,  # ISS-B16: a later send as a comment carries the same context
              "workflow": _id(f.get("workflow"), names), "cause": _cause_shown(f.get("cause"), names),  # BND-B11
-             "units": _units(ds, names)}
-    return _Verdict("send", p=p, note=note, related=related, prebound=prebound)
+             "units": _units(ds, names),
+             "sighting": {k: sighting[k] for k in ("cause_key", "engine_versions", "workflow_versions", "at",
+                                                   "markers", "context")}}
+        if plain != key:  # CID-B3: what a waiting create needs to meet an issue made without key ids
+            p["keyless_cause_key"] = plain
+        report = _stamp_fields([*ds, *followers])
+        if report:  # OEV-B5, OEV-B10: a waiting create keeps what a later finding of its event needs
+            p["report"] = {**report, "followers": [str(x.candidate.finding.get("fingerprint")) for x in followers]}
+    return _Verdict("send", p=p, note=note if held else "cause_held", related=related, prebound=prebound, wait=wait,
+                    searched=searched_srcs, unread=unread_srcs)
 
 
 def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[Decision], listed: Listed,
-                 issue_cap: int | None, now: datetime, counts: dict[str, int], sent_now: dict[tuple[str, int], int],
+                 issue_cap: int | None, now: datetime, counts: dict[str, int],
                  drafts: Drafts | None) -> list[dict[str, Any]]:
     """PBD-B9, ICAP-B11, LFS-B8 to LFS-B10: the records of a dry run for a decision that is not a stop. A comment
     is a `would_comment` record for each finding, or one `would_bind` record for a pre-bind; a create is a
@@ -2093,14 +2279,7 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
     if v.kind == "muted":
         return would_file({"muted": True}, v.note)  # LFS-B17: the reason is recorded, not read from a missing draft
     p = v.p
-    if p["op"] == "edit_comment":  # SAC-B2, SAC-B6: an edit is no comment and is not counted in the day's bound
-        where = named({"op": "edit_comment", "repo": repo, "number": int(p["number"]),
-                       "comment_id": int(p["comment_id"]), "body": p["body"]})
-        return [{"op": "would_edit", "repo": repo, "number": int(p["number"]),
-                 "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason, **where} for x in ds]
-    if p["op"] == "comment":  # a comment, not a create: the cap does not bound it, the day's comment bound did
-        ident = (repo, int(p["number"]))
-        sent_now[ident] = sent_now.get(ident, 0) + 1
+    if p["op"] in ("comment", "edit_comment"):  # a comment or an edit of one, not a create: the cap does not bound it
         where = named({"op": "comment", "repo": repo, "number": int(p["number"]), "body": p["body"]})
         if v.prebound is not None:
             return [{"op": "would_bind", "cause_key": key, "repo": repo, "number": v.prebound[0],
@@ -2122,50 +2301,71 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
         elif not capped:
             counts[repo] = today + 1
     where = named({"op": "create", "repo": repo, "title": p["title"], "labels": p["labels"], "body": p["body"]})
-    return would_file({**({"capped": True} if capped else {}), **extra_cap, **where}, note)
+    return would_file({**({"capped": True} if capped else {}), **extra_cap, **where, "related": v.related,
+                       "searched": v.searched, "unread": v.unread}, note)  # PBD-B14
 
 
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
-         now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
-         issue_cap: int | None = None, home: Path | None = None, drafts: Drafts | None = None,
+         now: datetime | None = None, issue_cap: int | None = None, home: Path | None = None,
+         drafts: Drafts | None = None,
          confirmation: str | None = None,
-         analyses_written: Collection[tuple[str, int, str]] | None = None) -> list[dict[str, Any]]:
-    """ICAP-B12: under a cap a filing works under one lock for each repository it may create in, kept in the
+         analyses_written: Collection[tuple[str, int, str]] | None = None,
+         earlier: Sequence[Mapping[str, Any]] = (), hold: bool = True) -> list[dict[str, Any]]:
+    """PVW-B3: with `hold` False no cause hold or repository lock is taken (and no lock file is written), for the
+    preview of stored findings, which sends nothing to a real code host; it is meant for no cap.
+    OEV-B5: `earlier` are the rows of the thread's loop logs that hold the events of a report; a later finding of
+    one of its events follows that report while its issue is open.
+
+    ICAP-B12: under a cap a filing works under one lock for each repository it may create in, kept in the
     engine's home folder (`home`, default the engine's home) and taken in repository order before any read, so the
     count and the creates of a repository are one step and filings on other repositories do not wait. A lock not
     got within its wait leaves that repository's lists unread: its count cannot be read and each create is kept
     (ICAP-B7). ICAP-B15: with `issue_cap` None that lock is not taken and no count is read. ICAP-B17: with a cap
-    and with none, one hold for each repository and cause key of the filing (`locks/loop-issue-cause`), taken in
+    and with none, one hold for each repository and cause key of the filing (in `CAUSE_HOLD_FOLDER`), taken in
     sorted order before any read, keeps two filings of one cause to one issue and one comment, also when only one
-    of the two files under a cap; a hold not got is skipped and the create is decided all the same. A dry run takes no lock; with `drafts` it keeps a draft of each write (LFS-B9). See `_file`
+    of the two files under a cap; OVL-B1: a cause whose hold is not got sends nothing and waits with `cause_held`.
+    A dry run takes no lock; with `drafts` it keeps a draft of each write (LFS-B9). See `_file`
     for the rest."""
     if dry_run:
-        return _file(decisions, host, outbox, {}, dry_run=True, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap, drafts=drafts, analyses_written=analyses_written)
+        return _file(decisions, host, outbox, {}, dry_run=True, now=now, issue_cap=issue_cap, drafts=drafts,
+                     analyses_written=analyses_written, earlier=earlier)
+    if not hold:
+        return _file(decisions, host, outbox, {}, dry_run=False, now=now, issue_cap=issue_cap,
+                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier)
     from tempergraph.durability import lock
     from tempergraph.store.layout import home_path
 
-    def hold_causes(held: contextlib.ExitStack) -> None:
-        """ICAP-B17: the cause holds, taken with a cap and with none, so that two filings of one cause share a
-        hold whatever cap each files under. Under a cap they follow the repository locks; the path with no cap
-        takes no repository lock, so the two orders cannot wait on each other."""
+    def hold_causes(held: contextlib.ExitStack) -> frozenset[tuple[str, str]]:
+        """ICAP-B17, OVL-B1: the cause holds, taken with a cap and with none, in the machine's folder, so that two
+        filings of one cause share a hold whatever cap and home folder each has. They follow the repository locks and
+        come before any read; the path with no cap takes no repository lock, so the two orders cannot wait on each
+        other. The causes not held are returned: nothing is sent for them."""
         pairs = {(d.repo, cause_key(d.candidate.finding)) for d in decisions if d.action == "file" and d.repo}
         for e in outbox.entries():
             if e.get("op") == "create" and e.get("repo"):
                 for ln in str(e.get("body") or "").splitlines():
                     if ln.startswith("<!-- tempergraph:cause=") and ln.endswith(" -->"):
                         pairs.add((str(e["repo"]), ln[len("<!-- tempergraph:cause="):-len(" -->")]))
-        cause_folder = (home or home_path()) / "locks" / "loop-issue-cause"
+        cause_folder = CAUSE_HOLD_FOLDER
+        with contextlib.suppress(OSError):
+            cause_folder.mkdir(parents=True, exist_ok=True, mode=0o1777)
+            if os.name != "nt":
+                cause_folder.chmod(0o1777)
+        unheld: set[tuple[str, str]] = set()
         for repo, key in sorted(pairs):
             name = re.sub(r"[^A-Za-z0-9._-]", "-", repo) + "-" + hashlib.sha256(key.encode()).hexdigest()[:16]
-            with contextlib.suppress(lock.LockHeld, OSError):  # ICAP-B15: a hold not got stops no create
+            try:
                 held.enter_context(lock.exclusive(cause_folder / (name + ".lock")))
+            except (lock.LockHeld, OSError):
+                unheld.add((repo, key))  # OVL-B1: this cause waits
+        return frozenset(unheld)
 
     if issue_cap is None:
         with contextlib.ExitStack() as held:
-            hold_causes(held)
-            return _file(decisions, host, outbox, {}, dry_run=False, now=now, comments_today=comments_today,
-                         issue_cap=None, confirmation=confirmation, analyses_written=analyses_written)
+            unheld = hold_causes(held)
+            return _file(decisions, host, outbox, {}, dry_run=False, now=now, issue_cap=None,
+                         confirmation=confirmation, analyses_written=analyses_written, earlier=earlier,
+                         unheld=unheld)
 
     folder = (home or home_path()) / "locks" / "loop-issue-cap"
     repos = sorted({d.repo for d in decisions if d.action == "file" and d.repo}
@@ -2177,9 +2377,9 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 stack.enter_context(lock.exclusive(folder / (re.sub(r"[^A-Za-z0-9._-]", "-", repo) + ".lock")))
             except (lock.LockHeld, OSError):
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
-        hold_causes(stack)
-        return _file(decisions, host, outbox, listed, dry_run=False, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap, confirmation=confirmation, analyses_written=analyses_written)
+        unheld = hold_causes(stack)
+        return _file(decisions, host, outbox, listed, dry_run=False, now=now, issue_cap=issue_cap,
+                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier, unheld=unheld)
 
 
 def _analysis_cluster(c: Candidate, f: Mapping[str, Any]) -> str | None:
@@ -2200,7 +2400,7 @@ def _write_analyses(opened: Sequence[tuple[str, int, Sequence[Decision]]], host:
                     results: list[dict[str, Any]], written: set[tuple[str, int, str]], dry_run: bool,
                     drafts: Drafts | None) -> None:
     """LAR-B1 to LAR-B6: for each cause with an open loop issue, the newest `recorded` analysis of its cluster as one
-    comment, once for each analysis and issue. It is no "seen again" comment: it adds nothing to the day's count. A
+    comment, once for each analysis and issue. It is no "seen again" comment and stands beside it. A
     refused delivery goes to the outbox; a dry run keeps a draft."""
     for repo, number, ds in opened:
         f = ds[0].candidate.finding
@@ -2262,17 +2462,225 @@ def _other_causes(groups: Mapping[tuple[str, str], Sequence[Decision]], repo: st
     return found[:MAX_OTHER_CAUSES]
 
 
+_ROW_OPS = frozenset({"filed", "commented", "comment_edited", "grouped", "queued", "muted", "redelivered"})
+
+
+def _events_of(d: Decision) -> list[int]:
+    """OEV-B2: the finding's events, rebuilt from the run log when it holds none; none when they cannot be read."""
+    try:
+        return events.of_finding(d.candidate.finding, d.candidate.records)
+    except Exception:  # noqa: BLE001 - a finding whose events cannot be read stands alone
+        return []
+
+
+def _stamp_fields(ds: Sequence[Decision]) -> dict[str, Any]:
+    """OEV-B10: what a report's row or waiting entry keeps for a later finding of its event: the events, side,
+    workflow, repository, thread and cause key; nothing for a report of no event."""
+    ev = sorted({e for x in ds for e in _events_of(x)})
+    if not ev:
+        return {}
+    f = ds[0].candidate.finding
+    return {"events": ev, "side": str(f.get("side") or ""), "workflow": str(f.get("workflow") or ""),
+            "repository": str(ds[0].repo or ""), "thread": str(f.get("thread") or ""), "cause_key": cause_key(f)}
+
+
+def _where(f: Mapping[str, Any], repo: Any) -> tuple[str, str, str, str]:
+    return (str(f.get("thread") or ""), str(f.get("side") or ""), str(f.get("workflow") or ""), str(repo or ""))
+
+
+@dataclass
+class _Plan:
+    """OEV-B4 to OEV-B15: what the grouping of one filing decided: the decisions routed on their own (a report's leading
+    cause and every finding of no shared event), the findings that follow each, those recorded `muted`, the open
+    issue an earlier report holds for a later finding, and the followers of a create that waits."""
+
+    lead: list[Decision] = field(default_factory=list)
+    follow: dict[tuple[str, str], list[Decision]] = field(default_factory=dict)
+    muted: list[tuple[Decision, Any]] = field(default_factory=list)
+    forced: dict[tuple[str, str], Mapping[str, Any]] = field(default_factory=dict)
+    waiting: list[tuple[Decision, dict[str, Any]]] = field(default_factory=list)
+    closes: dict[str, str] = field(default_factory=dict)  # the close time of each muting issue, by its URL (MUT-B1)
+    muted_as: dict[int, str] = field(default_factory=dict)  # a muted follower's sighting goes under the leading cause
+
+
+def _by_cause(ds: Sequence[Decision]) -> list[list[Decision]]:
+    out: dict[tuple[str, str], list[Decision]] = {}
+    for d in ds:
+        out.setdefault((str(d.repo), cause_key(d.candidate.finding)), []).append(d)
+    return list(out.values())
+
+
+def _muted(host: CodeHost, repo: str, ds: Sequence[Decision], listed: Listed, outbox: Outbox,
+           now: datetime, closes: dict[str, str] | None = None) -> tuple[bool, Any]:
+    """OEV-B10, OEV-B12: whether a report of this cause alone would stop at the mute question of OEV-B15, and the close
+    that mutes it."""
+    fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
+    try:
+        v = _decide(host, repo, cause_key(ds[0].candidate.finding), ds, fps, listed, outbox, now, {}, [], True)
+    except Exception:  # noqa: BLE001 - a cause that cannot be decided is not muted here; its own pass says why
+        return False, None
+    if closes is not None and v.kind == "muted" and v.url:
+        closes[str(v.url)] = v.closed_at
+    return v.kind == "muted", v.url
+
+
+def _has_issue(host: CodeHost, repo: str, ds: Sequence[Decision], listed: Listed) -> bool:
+    """OEV-B7: whether the cause has an open issue."""
+    if (repo, "open") not in listed:
+        listed[(repo, "open")] = _read(host, repo, "open")
+    opened, _ = listed[(repo, "open")]
+    f = ds[0].candidate.finding
+    fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
+    return _match_open(opened or [], fps, cause_key(f), cause_ids.plain_key(f), _companions(f, opened or [])) is not None
+
+
+def _open_report(host: CodeHost, row: Mapping[str, Any], cache: dict[tuple[str, int], Mapping[str, Any] | None]) \
+        -> Mapping[str, Any] | None:
+    """OEV-B5: the open issue an earlier report of the loop log wrote to, read by its number; none when it is closed
+    or cannot be read."""
+    repo = str(row.get("repository") or row.get("repo") or "")
+    m = re.search(r"/issues/(\d+)", str(row.get("url") or ""))
+    number = int(row["number"]) if isinstance(row.get("number"), int) else int(m.group(1)) if m else 0
+    if not repo or not number:
+        return None
+    if (repo, number) not in cache:
+        reader = getattr(host, "issue", None)
+        got: Mapping[str, Any] | None = None
+        try:
+            read = reader(repo, number) if callable(reader) else None
+            got = read if isinstance(read, Mapping) and str(read.get("state")) == "open" else None
+        except CodeHostError:
+            got = None
+        cache[(repo, number)] = got
+    return cache[(repo, number)]
+
+
+def _plan(filers: Sequence[Decision], host: CodeHost, queued: Sequence[dict[str, Any]], earlier: Sequence[Mapping[str, Any]],
+          listed: Listed, outbox: Outbox, now: datetime) -> _Plan:
+    """OEV-B4 to OEV-B15: the findings that would file, grouped by event."""
+    plan = _Plan()
+    seen: dict[int, list[int]] = {id(d): _events_of(d) for d in filers}
+    open_cache: dict[tuple[str, int], Mapping[str, Any] | None] = {}
+    rest: list[Decision] = []
+
+    def follows(d: Decision) -> bool:  # OEV-B5: an earlier report of the finding's event, the earliest first
+        f = d.candidate.finding
+        mine, where = set(seen[id(d)]), _where(f, d.repo)
+        if not mine:
+            return False
+        for e in queued:
+            r = e.get("report")
+            if e.get("op") == "create" and isinstance(r, Mapping) and mine & set(r.get("events") or ()) \
+                    and (str(r.get("thread")), str(r.get("side")), str(r.get("workflow")), str(r.get("repository"))) == where:
+                muted, url = _muted(host, str(d.repo), [d], listed, outbox, now, plan.closes)
+                if muted:
+                    plan.muted.append((d, url))
+                else:
+                    plan.waiting.append((d, e))
+                return True
+        for row in earlier:
+            if not mine & set(row.get("events") or ()) or (str(row.get("thread")), str(row.get("side")),
+                                                           str(row.get("workflow")), str(row.get("repository"))) != where:
+                continue
+            issue = _open_report(host, row, open_cache)
+            if issue is None:
+                continue
+            muted, url = _muted(host, str(d.repo), [d], listed, outbox, now, plan.closes)
+            if muted:
+                plan.muted.append((d, url))
+            else:
+                plan.lead.append(d)
+                plan.forced[(str(d.repo), cause_key(f))] = issue
+            return True
+        return False
+
+    for d in filers:
+        if not follows(d):
+            rest.append(d)
+    items = [({**d.candidate.finding, "events": seen[id(d)]}, str(d.repo)) for d in rest]
+    for part in events.groups(items):
+        members = [rest[i] for i in part]
+        causes_ = _by_cause(members)
+        if len(causes_) == 1:
+            plan.lead.extend(members)
+            continue
+        repo = str(members[0].repo)
+        fnds = [cg[0].candidate.finding for cg in causes_]
+        tracked = [_has_issue(host, repo, cg, listed) for cg in causes_]
+        order = events.lead_order(fnds, tracked)
+        state: dict[int, tuple[bool, Any]] = {}
+
+        def muted_at(i: int, causes_: list[list[Decision]] = causes_,
+                     state: dict[int, tuple[bool, Any]] = state, repo: str = repo) -> tuple[bool, Any]:
+            if i not in state:
+                state[i] = _muted(host, repo, causes_[i], listed, outbox, now, plan.closes)
+            return state[i]
+
+        lead = order[0]
+        if muted_at(lead)[0]:  # OEV-B12: a muted leader gives way to another failure that is not muted
+            alt = next((i for i in order[1:] if events.rank(fnds[i].get("cause")) <= 2 and not muted_at(i)[0]), None)
+            if alt is None:  # OEV-B13: a muted cause holds what followed it
+                top = muted_at(lead)[1]
+                for i, cg in enumerate(causes_):
+                    own = muted_at(i)
+                    plan.muted.extend((d, own[1] if own[0] else top) for d in cg)
+                    if not own[0]:  # MUT-B1: what this cause held back is kept under the leading cause
+                        plan.muted_as.update({id(d): cause_key(fnds[lead]) for d in cg})
+                continue
+            lead = alt
+        plan.lead.extend(causes_[lead])
+        followers: list[Decision] = []
+        for i in order:
+            if i == lead:
+                continue
+            own = muted_at(i)
+            if own[0]:
+                plan.muted.extend((d, own[1]) for d in causes_[i])
+            else:
+                followers.extend(causes_[i])
+        if followers:
+            plan.follow[(repo, cause_key(fnds[lead]))] = followers
+    return plan
+
+
+def _add_followers(e: dict[str, Any], fs: Sequence[Decision]) -> None:
+    """OEV-B8: a create that waits names its later followers in its summary and its comment."""
+    gate = report_gate.Collector(names=_ds_names(fs))
+    body_rows = _follower_rows(fs, "summary", gate)
+    comment_rows = _follower_rows(fs, "comment", gate)
+    if report_gate.check(gate, {"body": "\n".join(body_rows), "comment": "\n".join(comment_rows)}) is not None:
+        return
+
+    def put(text: str, rows: Sequence[str]) -> str:
+        """The rows end the summary: they go before the first heading that follows it (a body's `## Summary`, else
+        the start of the text), whichever section comes next."""
+        start = text.find("## Summary\n")
+        at = text.find("\n\n## ", max(start, 0))
+        if at < 0:
+            return text
+        return text[:at] + "\n" + "\n".join(rows) + text[at:]
+
+    e["body"] = put(str(e.get("body") or ""), body_rows)
+    e["comment"] = put(str(e.get("comment") or ""), comment_rows)
+    sight = e.get("sighting")
+    if isinstance(sight, dict):
+        sight["context"] = put(str(sight.get("context") or ""), comment_rows)
+        sight["followed"] = [*(sight.get("followed") or []),
+                             *(_cause_shown(x.candidate.finding.get("cause"), _cand_names(x.candidate)) for x in fs)]
+
+
 def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,
-          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
-          issue_cap: int | None = None, drafts: Drafts | None = None,
+          now: datetime | None = None, issue_cap: int | None = None, drafts: Drafts | None = None,
           confirmation: str | None = None,
-          analyses_written: Collection[tuple[str, int, str]] | None = None) -> list[dict[str, Any]]:
-    """SIL-B2, ISS-B7: the findings of one cause key go to one issue: a comment on the open issue that holds one of
-    their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate mutes, completed links a
-    possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
-    (with `comments_today`, the comments each (repo, number) got on `now`'s UTC day) is not sent and leaves one
-    `comment_capped` result; ISS-B9: issues are read from the label list, once per repository and state. A dry run
-    decides each cause with `_decide`, as a filing does (the same reads, mute, binding, pre-bind and comment bound),
+          analyses_written: Collection[tuple[str, int, str]] | None = None,
+          earlier: Sequence[Mapping[str, Any]] = (),
+          unheld: Collection[tuple[str, str]] = ()) -> list[dict[str, Any]]:
+    """OVL-B1: `unheld` are the (repository, cause key) pairs whose hold the filing did not get.
+    SIL-B2, ISS-B7: the findings of one cause key go to one issue: a sighting on the running comment of the open
+    issue that holds one of their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate
+    mutes, completed links a possible regression) one new issue for all of them; no count holds a sighting back.
+    ISS-B9: issues are read from the label list, once per repository and state. A dry run
+    decides each cause with `_decide`, as a filing does (the same reads, mute, binding and pre-bind),
     and writes to no code host and keeps no binding record (SIL-B6, PBD-B9, ICAP-B11): a comment is a
     `would_comment` record (or `would_bind`), a create a `would_file` record, and with `drafts` each write has a
     draft equal to the payload a filing sends (LFS-B8, LFS-B9). ICAP-B3 to ICAP-B7: a create is sent only while the repository's day count (the
@@ -2283,60 +2691,120 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
     closed list, failed twice is not sent: it is kept in the outbox with one `list_unreadable` result."""
     results: list[dict[str, Any]] = []
     now = now or datetime.now(UTC)
-    sent_now: dict[tuple[str, int], int] = {}  # the comments this call has sent, by (repo, issue number)
+    drafted: dict[tuple[str, int], dict[str, Any]] = {}  # a dry run's figures of each running comment it drafted
     counts: dict[str, int] = {}  # the day's count of each repository, read once and raised by each create sent
+    queued: list[dict[str, Any]] = []
     if not dry_run:
-        for p in sorted(outbox.take(), key=_queue_order):  # ICAP-B8: oldest queue time first, none last, before new creates
-            _redeliver(p, host, outbox, results, now, comments_today, listed, sent_now, issue_cap, counts, confirmation)
+        queued = sorted(outbox.take(), key=_queue_order)  # ICAP-B8: oldest queue time first, none last, before new creates
+    plan = _plan([d for d in decisions if d.action == "file" and d.repo is not None], host, queued, earlier or (),
+                 listed, outbox, now)
+    joined: dict[int, list[Decision]] = {}
+    for x, entry in plan.waiting:  # OEV-B5, OEV-B8: a create that waits is named once and keeps its events
+        joined.setdefault(id(entry), []).append(x)
+        results.append({"op": "grouped", "fingerprint": str(x.candidate.finding.get("fingerprint")),
+                        "with": entry.get("fingerprint"), **_stamp_fields([x])})
+    for entry in queued:
+        got = joined.get(id(entry))
+        if got:
+            _add_followers(entry, got)
+            report = entry["report"]
+            report["events"] = sorted({*report.get("events", ()), *(e for x in got for e in _events_of(x))})
+            report["followers"] = [*report.get("followers", ()), *(str(x.candidate.finding.get("fingerprint")) for x in got)]
+    for x, url in plan.muted:  # OEV-B10, OEV-B13: recorded `muted`, each with the issue that mutes it
+        results.append({"op": "muted", "url": url, "fingerprint": str(x.candidate.finding.get("fingerprint")),
+                        **_stamp_fields([x])})
+    if not dry_run:
+        _keep_muted(outbox.path.parent, plan, now)  # MUT-B1
+        for i, p in enumerate(queued):
+            if unheld and p.get("op") == "create" and _entry_pair(p) in unheld:  # OVL-B1: nothing sent, kept waiting
+                outbox.add(_unmarked(p))
+                results.append({"op": "queued", "fingerprint": p.get("fingerprint"), "repo": p.get("repo"),
+                                "note": "cause_held"})
+                continue
+            _redeliver(p, host, outbox, results, now, listed, issue_cap, counts, confirmation, pending=queued[i + 1:])
     groups: dict[tuple[str, str], list[Decision]] = {}
+    keys_of: dict[str, set[str]] = {}
+    for d in decisions:
+        keys_of.setdefault(str(d.candidate.finding.get("fingerprint")), set()).add(cause_key(d.candidate.finding))
+
+    def tag(rows: Sequence[dict[str, Any]], key: str) -> None:
+        """CID-B2: a row of a fingerprint that holds two causes names which one it is of."""
+        for r in rows:
+            if len(keys_of.get(str(r.get("fingerprint")), ())) > 1:
+                r["cause_key"] = key
+
     for d in decisions:
         f = d.candidate.finding
         fp = str(f.get("fingerprint"))
         if d.action != "file" or d.repo is None:
             results.append({"op": "recorded", "reason": d.reason, "fingerprint": fp})
+            tag(results[-1:], cause_key(f))
             continue
-        groups.setdefault((d.repo, cause_key(f)), []).append(d)
+    for d in plan.lead:  # OEV-B11: one report is routed under its leading cause
+        groups.setdefault((str(d.repo), cause_key(d.candidate.finding)), []).append(d)
     opened: list[tuple[str, int, Sequence[Decision]]] = []  # LAR-B1: the causes with an open loop issue
+    tagged: list[tuple[int, str]] = []  # where each cause's rows start
+    spans: list[tuple[int, dict[str, Any]]] = []  # where the rows of each report start, and what they keep (OEV-B10)
     for (repo, key), ds in groups.items():
+        tagged.append((len(results), key))
+        fl = plan.follow.get((repo, key), [])
+        spans.append((len(results), _stamp_fields([*ds, *fl])))
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
-        v = _decide(host, repo, key, ds, fps, listed, outbox, now, comments_today, sent_now, results, dry_run,
-                    other_causes=_other_causes(groups, repo, key, ds))
+
+        def grouped(url: Any, fps: list[str] = fps, fl: list[Decision] = fl) -> list[dict[str, Any]]:
+            """OEV-B10: a following finding is recorded `grouped` with the report's URL where it has one."""
+            return [{"op": "grouped", **({"url": url} if url else {}),
+                     "fingerprint": str(x.candidate.finding.get("fingerprint")), "with": fps[0]} for x in fl]
+
+        v = _decide(host, repo, key, ds, fps, listed, outbox, now, drafted, results, dry_run,
+                    other_causes=_other_causes(groups, repo, key, ds), forced=plan.forced.get((repo, key)),
+                    followers=fl, held=(repo, key) not in unheld, earlier=earlier or ())
         if v.kind == "stop":
-            last = results[-1] if results else {}
-            if last.get("op") == "comment_capped" and last.get("fingerprint") == fps[0]:  # LAR-B6: the bound is no bar
-                opened.append((repo, int(last["number"]), ds))
+            continue
+        if v.note == "cause_held":  # OVL-B1: no read, no send; the create waits with the note
+            outbox.add(v.p)
+            results += [{"op": "queued", "fingerprint": fp, "repo": repo, "note": "cause_held"} for fp in fps]
+            results += grouped(None)
             continue
         if dry_run:  # PBD-B9, PBD-B10, LFS-B9: what a filing decides, shown and drafted; no write
-            results += _dry_records(v, host, repo, key, ds, listed, issue_cap, now, counts, sent_now, drafts)
+            rows = _dry_records(v, host, repo, key, ds, listed, issue_cap, now, counts, drafts)
+            results += rows
+            if fl and rows and rows[0].get("op") in ("would_file", "would_comment"):  # a follower has the leader's draft
+                results += [{**rows[0], "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason,
+                             **({"title": title(x.candidate.finding, _cand_names(x.candidate))}
+                                if rows[0]["op"] == "would_file" else {})} for x in fl]
             if v.kind == "send" and v.p["op"] in ("comment", "edit_comment") and v.prebound is None:
                 opened.append((repo, int(v.p["number"]), ds))
             continue
         if v.kind == "muted":
+            mutes.keep(outbox.path.parent, [_sighting_row([*ds, *fl], repo, key, v.url, v.closed_at, now)])  # MUT-B1
             results += [{"op": "muted", "url": v.url, "fingerprint": fp, **({"note": v.note} if v.note else {})}
-                        for fp in fps]  # ISS-B3
+                        for fp in [*fps, *(str(x.candidate.finding.get("fingerprint")) for x in fl)]]  # ISS-B3, OEV-B13
             continue
         p, note, related = v.p, v.note, v.related
         if p["op"] == "create" and issue_cap is not None:  # ICAP-B3 to ICAP-B7: a create goes only while the day's count is under the cap
             today = _today(host, repo, listed, now, counts)
             if today is None or today >= issue_cap:
                 _keep_for_cap(p, outbox, results, issue_cap, today, fps[0])
+                results += grouped(None)
                 continue
         if p["op"] == "create" and issue_cap is None and (unread := _unread(listed, repo)) is not None:
             _keep_unread(p, outbox, results, unread, fps[0])  # ICAP-B21: unmatched and unmuted, so not sent
+            results += grouped(None)
             continue
-        try:
-            url = _deliver(host, p)
-        except CodeHostError:
+        url = None
+        if not v.wait:
+            with contextlib.suppress(CodeHostError):
+                url = _deliver(host, p)
+        if url is None:  # refused, or its comment cannot be read: it waits
             outbox.add(p)
             results += [{"op": "queued", "fingerprint": fp} for fp in fps]
+            results += grouped(None)
             continue
         _note_delivered(p, host, url, outbox)  # SAC-B7
         _refresh(listed, repo, p, url)  # ISS-B9, JFF-B11: the next cause of this call finds the issue this one opened
         op = {"comment": "commented", "edit_comment": "comment_edited"}.get(str(p["op"]), "filed")
-        if op == "comment_edited":  # SAC-B6: an edit is not counted toward the day's bound
-            opened.append((repo, int(p["number"]), ds))
-        elif op == "commented":
-            sent_now[(repo, int(p["number"]))] = sent_now.get((repo, int(p["number"])), 0) + 1
+        if op != "filed":
             if v.prebound is None:
                 opened.append((repo, int(p["number"]), ds))
         else:
@@ -2345,9 +2813,17 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             if made is not None:
                 opened.append((repo, int(made.group(1)), ds))
         where = {"repo": repo, **({"number": int(p["number"])} if op != "filed" else {})}  # FFD-B5
-        results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
+        results.append({"op": op, "url": url, "fingerprint": fps[0], **where,
+                        **({"related": related, "searched": v.searched, "unread": v.unread} if op == "filed" else {}),
                         **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
+        results += grouped(url)  # OEV-B10: the report's following findings, recorded with its URL
+    for (start, key), end in zip(tagged, [*(s for s, _ in tagged[1:]), len(results)], strict=False):  # one end more than none
+        tag(results[start:end], key)
+    for (start, report), end in zip(spans, [*(s for s, _ in spans[1:]), len(results)], strict=False):
+        for r in results[start:end]:  # OEV-B10: a report's rows keep its events, side, workflow, repository, cause key
+            if report and r.get("op") in _ROW_OPS and "events" not in r:
+                r.update(report)
     written = set(analyses_written or ())  # LAR-B3: the loop logs' marks, the outbox's sends of this call and its waiting copies
     written |= {(str(r.get("repo")), int(r.get("number") or 0), str(r.get("analysis_id")))
                 for r in results if r.get("op") == "analysis_commented"}

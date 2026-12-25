@@ -133,7 +133,7 @@ def _kind(entry: Mapping[str, Any]) -> str | None:
     op = entry.get("op")
     if op == "comment" and entry.get("report") == RESULT:
         return RESULT
-    return NEW_ISSUE if op == "create" else COMMENT if op == "comment" else None
+    return NEW_ISSUE if op == "create" else COMMENT if op in ("comment", "edit_comment") else None
 
 
 def result_fingerprint(trial_id: Any, repo: Any, number: Any) -> str:
@@ -190,7 +190,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
     entries = [dict(e) for e in outbox_before]
     used: set[int] = set()
 
-    def entry_for(fp: Any, ops: tuple[str, ...] = ("create", "comment")) -> dict[str, Any] | None:
+    def entry_for(fp: Any, ops: tuple[str, ...] = ("create", "comment", "edit_comment")) -> dict[str, Any] | None:
         if fp is None:
             return None
         for i, e in enumerate(entries):
@@ -247,7 +247,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
         if op == "filed":
             rows.append(_row("sent", NEW_ISSUE, r.get("repo"), cause_of(fp), at, f"{r.get('repo')}|{fp}",
                              number=_number(r.get("url")), url=r.get("url"), fingerprint=fp))
-        elif op == "commented":
+        elif op in ("commented", "comment_edited"):  # an edit of the running comment is a sent report too
             entry_for(fp)
             rows.append(_row("sent", COMMENT, r.get("repo"), cause_of(fp), at, f"{r.get('repo')}|{fp}",
                              number=r.get("number"), url=r.get("url"), fingerprint=fp))
@@ -289,10 +289,6 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             d = by_fp.get(str(fp))  # and cause key
             if d is not None and d.repo and once(str(op), d.repo, filing.cause_key(d.candidate.finding)):
                 withheld(str(op), NEW_ISSUE, d.repo, cause_of(fp), f"{d.repo}|{fp}", fingerprint=fp)
-        elif op == "comment_capped":
-            if once("capped", r.get("repo"), r.get("number"), cause_of(fp)):
-                withheld("comment_capped", COMMENT, r.get("repo"), cause_of(fp), f"{r.get('repo')}|{fp}",
-                         number=r.get("number"), fingerprint=fp)
         elif op == "outbox_dropped":
             if r.get("entry_kind") == "reopen":
                 continue

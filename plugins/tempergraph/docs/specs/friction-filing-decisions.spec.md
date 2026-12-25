@@ -10,6 +10,7 @@ How the answers of the loop's friction judge decide whether a friction finding f
 - `environment-causes.spec.md`: a finding that files on its recurrence (ENC-B3)
 - `friction-causes.spec.md`: the causes of what a decision answered (FRC-B7 to FRC-B12); the mark `rate` (FRC-B16)
 - `gate-and-human.spec.md`: what a decision answered (HUM-B19)
+- `loop-cause-identity.spec.md`: key ids (CID-B4)
 - `loop-failure-facts.spec.md`: the error classes of an engine error (LFF-B1)
 - `loop-filing-state.spec.md`: the records and drafts of a dry run (LFS-B8, LFS-B9)
 - `loop-issues.spec.md`: what an id is by its form (ISS-B10)
@@ -32,7 +33,7 @@ How the answers of the loop's friction judge decide whether a friction finding f
 
 ### FFD-B1 A finding files by the count only on a majority of its recorded answers
 
-WHEN a friction finding of a cause that files by its judge's answers, whose confidence is below `friction.file_confidence`, has a fingerprint that meets the pattern rule of [SIL-B3](self-improvement.spec.md) THE loop SHALL file it only if at least two answers of the friction judge are recorded for that fingerprint inside `pattern_rule.window_days` ([SIL-B36](self-improvement.spec.md)), this exit's answer included, and more than half of them are `attributed: true`.
+WHEN a friction finding of a cause that files by its judge's answers, whose confidence is below `friction.file_confidence`, has a fingerprint that meets the pattern rule of [SIL-B3](self-improvement.spec.md) THE loop SHALL file it only if at least two answers of the friction judge (SIL-B36) for that fingerprint and its key ids (CID-B4) are recorded inside `pattern_rule.window_days`, this exit's included, and more than half of them are `attributed: true`.
 
 - GIVEN a fingerprint that meets the pattern rule and three recorded answers inside the window, attributed at 0.5, not attributed at 0.5 and, at this exit, attributed at 0.5 WHEN filing runs THEN one issue is filed
 - GIVEN two recorded answers, an earlier one not attributed and this exit's attributed at 0.5, with the pattern rule met WHEN filing runs THEN the finding is recorded and no issue is filed
@@ -77,18 +78,17 @@ WHEN the loop child asks the friction judge about findings THE loop child SHALL 
 
 ### FFD-B7 A finding of a retry that passed unchanged is decided by the pattern rule alone
 
-WHEN a finding of class `fault` and of cause `retry_passed_unchanged` ([FRC-B10](friction-causes.spec.md)) would file THE loop SHALL decide it by the pattern rule of [SIL-B3](self-improvement.spec.md) on its fingerprint alone, whatever its judge answered and whether it answered, and file it only if it names a failing thing (FFD-B17).
+WHEN a finding of class `fault` and of cause `retry_passed_unchanged` ([FRC-B10](friction-causes.spec.md)) would file THE loop SHALL decide it by the pattern rule of [SIL-B3](self-improvement.spec.md) alone, whatever its judge answered and whether it answered, and file it only if it names a failing thing (FFD-B17).
 
 - GIVEN `retry_passed_unchanged:blocked` findings that name a failing thing, at one unit of three runs with three distinct requests in 30 days WHEN filing runs THEN one issue is filed
 - GIVEN a fixture loop child handed a `retry_passed_unchanged:blocked` finding WHEN the friction judge's session starts THEN its prompt lists the finding with its cause, unit and count
 
 ### FFD-B8 A finding of a resume that went nowhere is decided on its count in the thread
 
-WHEN a thread reaches a final exit THE loop SHALL decide to file its findings of cause `resume_no_progress` ([FRC-B12](friction-causes.spec.md)) as a fault of the engine when they count 2 or more together over the thread and name a failing thing (FFD-B17), and record them `below_count` when they count fewer.
+WHEN a thread reaches a final exit THE loop SHALL decide to file its findings of cause `resume_no_progress` ([FRC-B12](friction-causes.spec.md)) as a fault of the engine when those of the same key ids (CID-B4) count 2 or more together over the thread and name a failing thing (FFD-B17), and record them `below_count` when they count fewer.
 
 - GIVEN a thread whose two segments each made `resume_no_progress` with the id of a failed check finding after another thread made it WHEN its final exit is recorded THEN one issue is filed to the engine's repository
-- GIVEN a thread with one such segment WHEN its final exit is recorded THEN the finding is recorded `below_count` and nothing is filed
-- GIVEN two threads with one such segment each WHEN their final exits are recorded THEN each finding is recorded `below_count`
+- GIVEN two threads with one such segment each, or one thread with two segments of differing ids WHEN their final exits are recorded THEN each finding is recorded `below_count` and nothing is filed
 
 ### FFD-B9 The record of such a decision holds the reason and the counted numbers
 

@@ -108,6 +108,14 @@ def _isolated_home(request: pytest.FixtureRequest, tmp_path_factory: pytest.Temp
         monkeypatch.delenv(var, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _isolated_cause_holds(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ICAP-AC17: no test writes the machine's folder of cause holds; each test gets a folder of its own, shared by
+    the filings of that test. `raising=False` so the suite loads where the constant is missing."""
+    monkeypatch.setattr("tempergraph.improve.filing.CAUSE_HOLD_FOLDER", tmp_path_factory.mktemp("cause-holds"),
+                        raising=False)
+
+
 def _git(cwd: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
 

@@ -342,9 +342,8 @@ def test_every_threshold_is_a_parameter() -> None:  # IMD-AC3 for this track
         assert p.provenance in ("default_no_data", "fitted", "owner_decision") and p.source
 
 
-def test_seen_again_bound_is_a_parameter_record() -> None:  # ISS-AC12, IMD-AC3
-    p = params.PARAMS["seen_again.max_per_issue_per_day"]
-    assert p.value == 1 and p.provenance == "default_no_data" and "ISS-B13" in p.source
+def test_no_parameter_bounds_the_comments_of_an_issue() -> None:  # ISS-AC12
+    assert "seen_again.max_per_issue_per_day" not in params.PARAMS
 
 
 def test_outbox_max_age_is_a_parameter_record() -> None:  # IMD-AC3, AC 9 (ISS-B18)

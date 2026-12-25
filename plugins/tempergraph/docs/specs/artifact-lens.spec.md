@@ -11,6 +11,8 @@ How the self-improvement loop reads what a run delivered, not how the run went. 
 - `session-review.spec.md`: the review setting (SRV-B13) and probation (SRV-B14); the reviewer's launch (SRV-B18); the re-ask (SRV-B20); failure classes and a spent usage allowance (SRV-B29, SRV-B30); the money caps and the estimate of a review (SRV-B21, SRV-B25); review evidence (SRV-B22); the review verbs (SRV-B23); injected text (SRV-B8)
 - `self-improvement.spec.md`: the exits that are final (SIL-B9); the hand-off ticket (SIL-B1)
 - `review-repeats.spec.md`: review repeats and how they file (SRV-B26, SRV-B28, SRV-B32)
+- `loop-cause-identity.spec.md`: the criterion or standard an observation cites (CID-B1)
+- `loop-report-fields.spec.md`: the closed lists of words and the ids a report admits (LRF-B3, LRF-B4)
 - `pull-request-read.spec.md`: the read of a recorded pull request (OUT-B23)
 - `session-contract.spec.md`: the confidence scale (SSN-B8)
 - `improvement-proposals.spec.md`: the change classes that name a remedy (PRP-B14)
@@ -147,10 +149,23 @@ WHEN an artifact review keeps an observation that ALN-B34 does not corroborate T
 
 ### ALN-B34 A corroborated artifact observation is a finding that files
 
-WHEN an artifact review keeps an observation on a unit of `units` and it is corroborated, by the same category kept on that unit by the artifact reviews of at least `review.repeat_runs` runs of the workflow this run included, by a `review_repeat` finding of the run on that unit ([SRV-B26, SRV-B32](review-repeats.spec.md)), or by a model-free fault of the run on that unit (the finding of a defect record, [PPD-B17](post-pass-defect-records.spec.md), is none, since it holds what a review read), THE loop SHALL record one finding `artifact_observation:<category>` on that unit, once per unit and category in the run, carrying the category, the runs that kept it and what corroborated it and no note text, and file it through the loop's filing path as [SRV-B28](review-repeats.spec.md) files a review repeat, its category and what corroborated it written only as words of the closed lists of [LRF-B4](loop-report-fields.spec.md) and its runs only as ids that LRF-B3 admits.
+WHEN an artifact review keeps an observation on a unit of `units` that is corroborated (ALN-B35) THE loop SHALL record one finding `artifact_observation:<category>` on that unit, once per unit, category and cited criterion or standard ([CID-B1](loop-cause-identity.spec.md)) in the run, with the runs that kept it, what corroborated it and no note text, and file it through the loop's filing path as [SRV-B28](review-repeats.spec.md) files a review repeat.
 
 - GIVEN a kept `output_below_standard` whose cited file the unit `a` wrote and a `tool_repeat` fault of the run on `a` WHEN the loop child ends THEN one `artifact_observation:output_below_standard` finding on `a` names `finding:tool_repeat` and one issue is opened for it with no note text
 - GIVEN the same category kept on `a` by the artifact reviews of three runs and no other finding WHEN the third run's loop child ends THEN its finding names the three runs and files
+- GIVEN two observations of one category on `a` that cite two standard lines of different text, both corroborated WHEN the loop child ends THEN two findings stand, one for each
+
+### ALN-B35 What corroborates an observation
+
+WHEN the loop asks whether a kept observation is corroborated THE loop SHALL count as corroboration the same category kept on that unit by the artifact reviews of at least `review.repeat_runs` runs of the workflow, this run included, a `review_repeat` finding of the run on that unit ([SRV-B26, SRV-B32](review-repeats.spec.md)) or a model-free fault of the run on that unit, the finding of a defect record ([PPD-B17](post-pass-defect-records.spec.md)) being none.
+
+- GIVEN a kept observation on `a` and only the finding of a defect record on `a` WHEN the loop child ends THEN no `artifact_observation` finding is made
+
+### ALN-B36 A filed observation holds closed words
+
+WHEN the loop writes a report or a comment for an `artifact_observation` finding THE loop SHALL write its category and what corroborated it only as words of the closed lists of [LRF-B4](loop-report-fields.spec.md) and its runs only as ids that LRF-B3 admits.
+
+- GIVEN a finding whose review note holds a canary word WHEN its issue is read THEN no note, and no canary, is in it
 
 ### ALN-B20 The review verb lists the artifact review
 
@@ -200,7 +215,7 @@ WHEN the loop handles a final exit (SIL-B9) that writes no hand-off ticket (SIL-
 - ALN-AC9 (ALN-B17, ALN-B18): A fixture review leaves one `artifact_review_done` record that holds, for each observation, its category, remedy class, confidence, check result, cited file paths, cited unit and criterion and no note text, and an `evidence/artifact-review.json` that holds the block with its notes, the two commits its diff is taken between and, for a fixture view that left out a diff file, a prompt and a standard file, each part named under the list of its kind
 - ALN-AC10 (ALN-B18): A source test fails if any module other than the artifact review's writer and the review report, the filing module included, names `evidence/artifact-review.json`
 - ALN-AC11 (ALN-B19): Against a code host that records its calls, a fixture review that kept three observations on a run with no other finding leaves no call from the review, no issue, no comment and no finding with a review category or weight
-- ALN-AC24 (ALN-B34, ALN-B17): Against a fake code host, a fixture review whose kept observation is on a unit with a model-free fault of the run records one `artifact_observation:<category>` finding on that unit naming what corroborated it and opens one issue with no note text, the `artifact_review_done` record lists the observation's `units`, and the same category kept on that unit in three runs files from the third run
+- ALN-AC24 (ALN-B34, ALN-B35, ALN-B36, ALN-B17): Against a fake code host, a fixture review whose kept observation is on a unit with a model-free fault of the run records one `artifact_observation:<category>` finding on that unit naming what corroborated it and opens one issue of closed words with no note text, the `artifact_review_done` record lists the observation's `units`, observations citing two standard lines of different text give two findings, a defect record alone corroborates none, and the same category kept on that unit in three runs files from the third run
 - ALN-AC12 (ALN-B20): `improve review show` for a fixture thread lists, beside the session reviews, the kept observations of its artifact review with their citations, a `prompt_gap`'s unit and lines among them, and notes and the number marked `unsupported`, or its skipped record, with the unknown commits of a `no_commit` record, or its failed record, and lists none for a thread with no record
 - ALN-AC13 (ALN-B21): A fixture diff or a fixture prompt that holds an instruction to report nothing still yields the scripted observations, checked as ALN-B9 says, and a `none_found` answer leaves every finding of the run in place
 - ALN-AC14 (ALN-B22): With a scripted reviewer and no model call, a fixture run whose step prompt lacks a requirement of a declared standard keeps one `prompt_gap`, and a `prompt_gap` that cites a line past the end of a prompt, a unit that wrote no file of the diff, a writer whose prompt is the default or cannot be read, a line past the end of a standard file or of the request, a standard file the view left out, or that names the remedy class `lessons`, is `unsupported`

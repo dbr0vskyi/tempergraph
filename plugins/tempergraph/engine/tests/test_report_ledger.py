@@ -147,10 +147,29 @@ def test_a_waiting_row_is_not_collapsed_into_a_report_of_another_kind_of_the_sam
     fp = d.candidate.finding["fingerprint"]
     reports.record_filing(root, [d], [{"op": "capped", "repo": REPO, "fingerprint": fp}], [], NOW,
                           held=False, dry_run=False)
-    reports.record_filing(root, [d], [{"op": "comment_capped", "repo": REPO, "number": 3, "fingerprint": fp}], [], NOW,
+    expired = {"op": "comment", "repo": REPO, "number": 3, "fingerprint": fp, "body": "b"}
+    reports.record_filing(root, [d], [{"op": "outbox_dropped", "entry_kind": "comment", "reason": "expired",
+                                       "repo": REPO, "number": 3, "fingerprint": fp}], [expired], NOW,
                           held=False, dry_run=False)
     assert [(r["state"], r["kind"]) for r in reports.ledger_rows(root)] == [
         ("waiting", "new issue"), ("withheld", "comment")]
+
+
+def test_edited_running_comments_leave_comment_rows_on_bound_and_prebound_issues(tmp_path: Path) -> None:
+    # LFS-AC16
+    host = MemoryCodeHost(clock=lambda: NOW)
+    host.create(REPO, "bug", "tempergraph:bind=demo/retry_burst", ["bug"])
+    d = decision()
+    for n, root in enumerate((tmp_path / "a", tmp_path / "a")):
+        results = filing.file([d], host, Outbox.at(root), now=NOW + timedelta(hours=n), home=tmp_path / "home")
+        reports.record_filing(root, [d], results, [], NOW + timedelta(hours=n), held=False, dry_run=False)
+    rows = reports.ledger_rows(tmp_path / "a")
+    assert [(r["state"], r["kind"], r["number"]) for r in rows] == [("sent", "comment", 1)] * 2
+    host.fail_edit = 1  # a refused edit is a waiting comment
+    results = filing.file([d], host, Outbox.at(tmp_path / "a"), now=NOW, home=tmp_path / "home")
+    reports.record_filing(tmp_path / "a", [d], results, [], NOW, held=False, dry_run=False)
+    assert [(r["kind"], r["number"]) for r in reports.waiting_reports(tmp_path / "a")] == [("comment", 1)]
+    assert reports.ledger_rows(tmp_path / "a")[-1]["state"] == "waiting"
 
 
 def test_a_ledger_line_that_cannot_be_read_is_skipped(tmp_path: Path) -> None:  # LFS-AC16

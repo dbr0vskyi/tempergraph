@@ -90,3 +90,28 @@ def test_at_most_twenty_other_causes_are_shown(tmp_path: Path) -> None:
     run = run_section(host.issues[0]["body"])
     shown = [c for c in cands[1:] if key(c) in run]
     assert len(shown) == 20 and key(cands[0]) not in run
+
+
+def _pause(decision: Any) -> Any:
+    decision.candidate.finding.update(segment_exit=3, segment_started="s1")
+    return decision
+
+
+def test_two_reports_of_one_pause_name_each_other_and_one_report_says_none(tmp_path: Path) -> None:
+    # LRC-AC8: a report counts once, whatever number of findings of one event it holds
+    from .test_loop_event_reports import ENGINE_REPO, d
+
+    host = MemoryCodeHost()
+    mine = [_pause(d("judge_blocked:c1", 1, [9])), _pause(d("trip_back:a", 2, [9]))]
+    theirs = _pause(d("resume_no_progress", 3, [9], side="engine"))
+    filing.file([*mine, theirs], host, Outbox.at(tmp_path))
+    by_repo = {i["repo"]: i for i in host.issues}
+    assert set(by_repo) == {REPO, ENGINE_REPO}
+    own, other = by_repo[REPO], by_repo[ENGINE_REPO]
+    assert filing.cause_key(theirs.candidate.finding) in run_section(own["body"])
+    assert filing.cause_key(mine[0].candidate.finding) in run_section(other["body"])
+    assert filing.cause_key(mine[1].candidate.finding) not in run_section(other["body"])  # one report, one key
+    alone = MemoryCodeHost()
+    filing.file([_pause(d("judge_blocked:c1", 1, [9])), _pause(d("trip_back:a", 2, [9]))], alone,
+                Outbox.at(tmp_path / "x"))
+    assert len(alone.issues) == 1 and f"{ROW}: none" in run_section(alone.issues[0]["body"])

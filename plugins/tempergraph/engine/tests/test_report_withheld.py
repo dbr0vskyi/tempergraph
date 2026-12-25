@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -85,16 +86,21 @@ def test_a_dry_run_exit_whose_only_cause_is_muted_is_withheld_as_muted(
     assert [(r["reason"], r["cause"]) for r in withheld(root)] == [("muted", "slow_step")]
 
 
-def test_a_comment_over_the_days_bound_is_withheld_as_comment_capped(tmp_path: Path) -> None:  # LFS-AC17
+def test_no_filing_writes_comment_capped_and_an_old_row_with_it_is_still_listed(tmp_path: Path) -> None:  # LFS-AC17
     d = decision()
     host = MemoryCodeHost(clock=lambda: NOW)
     n = seed(host, d)
-    results = filing.file([d], host, Outbox.at(tmp_path), now=NOW, home=tmp_path / "home",
-                          comments_today={(REPO, n): 99})
-    assert [r["op"] for r in results] == ["comment_capped"]
-    reports.record_filing(tmp_path, [d], results, [], NOW, held=False, dry_run=False)
-    rows = withheld(tmp_path)
-    assert [(r["reason"], r["kind"], r["number"]) for r in rows] == [("comment_capped", "comment", n)]
+    ops = [filing.file([d], host, Outbox.at(tmp_path), now=NOW, home=tmp_path / "home")[0]["op"] for _ in range(3)]
+    assert ops == ["commented", "comment_edited", "comment_edited"]
+    reports.record_filing(tmp_path, [d], [{"op": "comment_capped", "repo": REPO, "number": n,
+                                           "fingerprint": d.candidate.finding["fingerprint"]}], [], NOW,
+                          held=False, dry_run=False)
+    assert withheld(tmp_path) == []  # no new row gets the reason
+    old = {"state": "withheld", "kind": "comment", "repo": REPO, "cause": "retry_burst", "at": NOW.isoformat(),
+           "key": f"{REPO}|old", "reason": "comment_capped", "number": n}
+    with open(tmp_path / "reports.jsonl", "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(old) + "\n")
+    assert [(r["reason"], r["number"]) for r in withheld(tmp_path)] == [("comment_capped", n)]
 
 
 def test_a_waiting_entry_past_the_age_bound_is_withheld_as_expired(tmp_path: Path) -> None:  # LFS-AC17

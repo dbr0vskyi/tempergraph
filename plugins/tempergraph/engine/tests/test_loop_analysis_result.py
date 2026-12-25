@@ -232,25 +232,16 @@ def test_the_comment_holds_declared_types_only(tmp_path: Path) -> None:  # LAR-A
     assert "`engine`" in body and "a1b2c3d4e5f6" in body
 
 
-def test_the_analysis_comment_is_not_a_seen_again_comment(tmp_path: Path) -> None:  # LAR-AC4; AC 4
+def test_the_analysis_comment_stays_beside_the_running_comment(tmp_path: Path) -> None:  # LAR-AC4; AC 4
     root, host = world(tmp_path), MemoryCodeHost()
     run(host, tmp_path, root)  # the issue
     record(root)
-    ident = (REPO, 1)
-    full = {ident: 99}  # the issue got its "seen again" comments of the UTC day
-    run(host, tmp_path, root, comments_today=full)
+    run(host, tmp_path, root)  # the running comment and the analysis comment
     assert len(analysis_comments(host)) == 1
-    assert [r["op"] for r in run(host, tmp_path, root, {(REPO, 1, "a1b2c3d4e5f6")}, comments_today={ident: 0})] == ["commented"]
-    assert len(analysis_comments(host)) == 1  # the "seen again" comment is still added, the analysis not again
-    seen = [c for c in host.comments if "Seen again" in c["body"]]
-    assert len(seen) == 1
-
-
-def test_an_analysis_comment_does_not_count_among_the_days_comments(tmp_path: Path) -> None:  # LAR-AC4; AC 4
-    root = world(tmp_path)
-    folder = root / "runs" / "demo" / "T-1"
-    stamp = NOW.isoformat()
-    (folder / "loop.jsonl").write_text(
-        json.dumps({"ts": stamp, "kind": "analysis_commented", "repo": REPO, "number": 1, "analysis_id": "aa11"}) + "\n",
-        encoding="utf-8")
-    assert filing.comments_by_day(root, None, NOW) == {}
+    (analysis,) = [c["body"] for c in analysis_comments(host)]
+    ops = [r["op"] for r in run(host, tmp_path, root, {(REPO, 1, "a1b2c3d4e5f6")})]
+    assert ops == ["comment_edited"]  # the running comment takes the sighting, and the analysis comment is as it was
+    (seen,) = [c for c in host.comments if "Seen again" in c["body"]]
+    assert "Sightings: 2" in seen["body"].splitlines()  # the analysis comment is not counted
+    assert any(ln.startswith("Since: ") and NOW.isoformat() in ln for ln in seen["body"].splitlines())  # SAC-B1
+    assert [c["body"] for c in analysis_comments(host)] == [analysis]

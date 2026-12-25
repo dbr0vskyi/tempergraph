@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import dataclasses
 import platform
+import re
 from typing import Any, get_args
 
 import pytest
 
 from tempergraph.constants import EXECUTOR_NAMES
 from tempergraph.contracts import EFFORTS, ErrorKind, InfraCause, Verdict
-from tempergraph.improve import causes, child, filing, issue_context, pause_facts, report_fields, report_sets
+from tempergraph.improve import (
+    causes,
+    child,
+    filing,
+    issue_context,
+    pause_facts,
+    prebinding,
+    report_fields,
+    report_sets,
+)
 from tempergraph.improve.filing import Decision
 
 from .fixtures.workflows import two_step
@@ -150,6 +160,10 @@ def test_lrf_ac9_every_enum_model_name_and_tool_name_field_of_the_table_is_put_t
     own_words |= fixed
     # the word of what a rate's denominator counts is written by `improve/rates.py`; no record reaches it
     own_words |= {"evidence.rate_counted"}
+    # the source kinds and shared field names of a candidate (PBD-B7, PBD-B14) are the engine's `prebinding` tuples, and
+    # the word of a run's cost is `reported` or `estimated` (LRF-B15): no record of a run reaches any of them
+    own_words |= {"summary.related_source", "summary.related_field", "summary.related_unread", "run.run_cost_word"}
+    assert all(re.fullmatch(r"[a-z_]+", w) for w in (*prebinding.SOURCES, *prebinding.TIERS))
     for field in fixed:
         assert report_sets.closed(field.split(".")[1]) is report_sets.FIXED_WORDS, field
     # the statuses and marks of a pair line: the engine's own status words and mark words

@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import filing, hold, params
+from tempergraph.improve import cause_ids, filing, hold, params
 from tempergraph.improve.record import read_findings
 
 REASONS = ("one_run", "never_filed", "hold_unavailable")
@@ -45,8 +45,9 @@ def _lines(path: Path) -> Iterable[dict[str, Any]]:
 def _root_rows(root: Path, now: datetime) -> list[dict[str, Any]]:
     since = now - timedelta(days=int(params.value("pattern_rule.window_days")))
     logs = sorted((root / "runs").glob("*/*/loop.jsonl"))
-    filed: dict[tuple[str, str], list[datetime]] = {}  # (workflow, fingerprint) -> when a filing touched it
-    held: list[tuple[str, str, str, str, datetime, bool]] = []  # workflow, task, fingerprint, reason, when, dry run
+    # (workflow, fingerprint) -> when a filing touched it, its cause key when the row says it, and its thread
+    filed: dict[tuple[str, str], list[tuple[datetime, str, str]]] = {}
+    held: list[tuple[str, str, str, str, datetime, bool, str]] = []  # workflow, task, fp, reason, when, dry run, key
     for log in logs:
         workflow, task = log.parent.parent.name, log.parent.name
         for r in _lines(log):
@@ -55,30 +56,47 @@ def _root_rows(root: Path, now: datetime) -> list[dict[str, Any]]:
             if at is None or not fingerprint:
                 continue
             kind, op = r.get("kind"), r.get("op")
+            key = str(r.get("cause_key") or "")
             if kind in FILED_KINDS or (kind == "loop_result" and op == "grouped"):
-                filed.setdefault((workflow, fingerprint), []).append(at)
+                filed.setdefault((workflow, fingerprint), []).append((at, key, task))
             elif kind == "loop_result" and op == "recorded" and r.get("reason") in REASONS and at >= since:
-                held.append((workflow, task, fingerprint, str(r["reason"]), at, r.get("dry_run") is True))
+                held.append((workflow, task, fingerprint, str(r["reason"]), at, r.get("dry_run") is True, key))
     findings: dict[str, list[dict[str, Any]]] = {}
     reruns: dict[str, dict[str, str]] = {}
     rows: list[tuple[datetime, dict[str, Any]]] = []
-    latest: dict[tuple[str, str, str], tuple[str, datetime, bool]] = {}  # HLF-B12: the latest hold of each thread's finding
-    for workflow, task, fingerprint, reason, at, dry in held:
-        key3 = (workflow, task, fingerprint)
-        if key3 not in latest or at >= latest[key3][1]:
-            latest[key3] = (reason, at, dry)
-    for (workflow, task, fingerprint), (reason, at, dry) in latest.items():
-        if any(t > at for t in filed.get((workflow, fingerprint), ())):
-            continue  # HLF-B9: a later filing took it off the list
+
+    def of(workflow: str) -> list[dict[str, Any]]:
         if workflow not in findings:
             findings[workflow] = [f for d in sorted((root / "runs" / workflow).iterdir()) if d.is_dir()
                                   for f in read_findings(root, workflow, d.name)]
-            reruns[workflow] = hold.rerun_map(root, workflow)
-        thread = f"{workflow}/{task}"
-        own = next((f for f in findings[workflow]
-                    if f.get("thread") == thread and f.get("fingerprint") == fingerprint), None)
+        return findings[workflow]
+
+    def mine(workflow: str, task: str, fingerprint: str, key: str, at: datetime) -> dict[str, Any] | None:
+        """The thread's finding a log row is about: the one of the row's cause key, else its latest by then."""
+        got = [f for f in of(workflow) if f.get("thread") == f"{workflow}/{task}" and f.get("fingerprint") == fingerprint]
+        if key:
+            got = [f for f in got if filing.cause_key(f) == key]
+        by_then = [f for f in got if (t := _when(f.get("at"))) is not None and t <= at]
+        return by_then[-1] if by_then else got[0] if got else None
+
+    # HLF-B12: the latest hold of each thread's finding and key ids
+    latest: dict[tuple[str, str, str, str], tuple[str, datetime, bool, dict[str, Any]]] = {}
+    for workflow, task, fingerprint, reason, at, dry, key in held:
+        own = mine(workflow, task, fingerprint, key, at)
         if own is None:
             continue
+        key4 = (workflow, task, fingerprint, filing.cause_key(own))
+        if key4 not in latest or at >= latest[key4][1]:
+            latest[key4] = (reason, at, dry, own)
+    for (workflow, task, fingerprint, key), (reason, at, dry, own) in latest.items():
+        taking = {key, cause_ids.plain_key(own)}  # HLF-B9: a filing of the same key ids, or of none
+        later = [(k or filing.cause_key(f) if (f := mine(workflow, t, fingerprint, k, when)) else k)
+                 for when, k, t in filed.get((workflow, fingerprint), ()) if when > at]
+        if any(not k or k in taking for k in later):
+            continue  # a later filing took it off the list
+        if workflow not in reruns:
+            reruns[workflow] = hold.rerun_map(root, workflow)
+        thread = f"{workflow}/{task}"
         runs = hold.runs_seen(filing.Candidate(finding=own), findings[workflow], reruns[workflow], now)
         row: dict[str, Any] = {"workflow": workflow, "thread": thread, "cause": str(own.get("cause") or ""),
                                "unit": str(own.get("unit") or ""), "reason": reason, "runs": runs}

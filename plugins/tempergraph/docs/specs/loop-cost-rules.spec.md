@@ -8,7 +8,7 @@ The cost lens of the self-improvement loop ([SIL-B10](self-improvement.spec.md))
 
 - `self-improvement.spec.md`: the cost lens's turn and the hand-off ticket (SIL-B10, SIL-B1)
 - `loop-report-fields.spec.md`: the types a figure's name, arm and value pass (LRF-B1, LRF-B3, LRF-B4)
-- `loop-issues.spec.md`: one issue per cause, the "seen again" comment and the mute (ISS-B7, ISS-B13, ISS-B3)
+- `loop-issues.spec.md`: one issue per cause, the "seen again" comment and the mute (ISS-B7, ISS-B3)
 - `loop-filing-state.spec.md`: a dry run and a hold (LFS-B2, LFS-B4, LFS-B6)
 - `loop-held-findings.spec.md`: a finding that one run saw and no rule names is held (HLF-B1)
 
@@ -58,7 +58,7 @@ WHEN the cost rules make a finding THE loop SHALL record it in the thread's find
 
 ### LCR-B6 A cost finding files through the loop's filing path
 
-WHEN a finding of the cost rules is decided THE loop SHALL file it when its rule says it files and record it with the reason `below_floor` when it does not, with no judge, and send it through the same path as every other finding: one issue per cause and a "seen again" comment on the open issue ([ISS-B7, ISS-B13](loop-issues.spec.md)), the daily issue cap, the dry run and the hold ([LFS-B2](loop-filing-state.spec.md)) and the mute of a closed issue ([ISS-B3](loop-issues.spec.md)).
+WHEN a finding of the cost rules is decided THE loop SHALL file it when its rule says it files and record it with the reason `below_floor` when it does not, with no judge, and send it through the same path as every other finding: one issue per cause and a "seen again" comment on the open issue ([ISS-B7](loop-issues.spec.md)), the daily issue cap, the dry run and the hold ([LFS-B2](loop-filing-state.spec.md)) and the mute of a closed issue ([ISS-B3](loop-issues.spec.md)).
 
 - GIVEN a finding that files and a code host with no issue of its cause WHEN the loop child ends THEN one issue is opened, and at the lens's next turn the open issue gets a comment and no second issue is opened
 - GIVEN a dry run or the autonomy `record` WHEN the loop child ends THEN the code host holds no new issue and no comment

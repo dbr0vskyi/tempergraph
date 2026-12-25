@@ -10,6 +10,11 @@ The proposals the self-improvement loop makes without a person: when it makes on
 - `improvement-proposals.spec.md`: the trial cap (PRP-B7), the draft pull request (PRP-B8), reading a pull request (PRP-B26)
 - `engine-cli.spec.md`: what waits on a person (CLI-B6)
 - `security.spec.md`: what a pull request's text may hold (SEC-B9)
+- `loop-cause-identity.spec.md`: what makes two findings one cause (CID-B2)
+- `loop-issues.spec.md`: the cause line (ISS-B7)
+- `cause-prebinding.spec.md`: the bind line of a person's issue (PBD-B3)
+- `cause-bindings.spec.md`: the target a cause is bound to (BND-B3)
+- `post-pass-defect-records.spec.md`: the finding of a defect record and the pass that decides it (PPD-B15, PPD-B20)
 
 ## Does not own
 
@@ -34,7 +39,7 @@ WHEN `daily_cap_usd` is set by a person, in any mode, or the mode is `stable` (d
 
 ### PRP-B23 The loop's own proposals
 
-WHEN the loop handles a final exit ([SIL-B9](self-improvement.spec.md)) at autonomy `propose` or `trial` and a finding of the run is in a workflow-side cluster THE loop SHALL run the proposer, best ranked first and one after the other, on each such cluster that LOP-B2 and LOP-B15 leave open, and record each proposal with `author` `loop`, in `dev` mode as in `stable` mode.
+WHEN the loop handles a final exit ([SIL-B9](self-improvement.spec.md)) at autonomy `propose` or `trial` and a finding of the run is in a workflow-side cluster THE loop SHALL run the proposer, best ranked first and one after the other, on each such cluster that LOP-B2, LOP-B15, LOP-B17, LOP-B19 and LOP-B21 leave open, and record each proposal with `author` `loop`, in `dev` mode as in `stable` mode.
 
 - GIVEN a `dev` workflow at `propose` and a run with a finding of a workflow-side cluster WHEN its final exit is handled THEN the proposer runs on that cluster and the proposal's `author` is `loop`
 - GIVEN a run whose only finding is in an `outcome_unmet` cluster WHEN its final exit is handled THEN the proposer runs on that cluster
@@ -49,6 +54,13 @@ WHEN a loop child of a workflow has a cluster to propose for THE loop SHALL take
 - GIVEN a child that waits and a third that ends WHEN the first lets go THEN the waiting one proposes for the causes of both runs' findings
 - GIVEN only a proposal that a person started WHEN such a run ends THEN the proposer runs
 - GIVEN a proposal record that cannot be read WHEN such a run ends THEN the proposer runs and one record holds `unreadable_record` with a count
+
+### LOP-B18 A defect record's cluster is open to every run
+
+WHEN the loop handles a final exit and a workflow-side cluster holds the finding of a defect record ([PPD-B15](post-pass-defect-records.spec.md)) THE loop SHALL take that cluster for its proposal step as one with a finding of the run, whether or not the run has a finding in it.
+
+- GIVEN a cluster of a defect record and a final exit of a run with no finding in it WHEN the exit is handled THEN the proposer runs on that cluster
+- GIVEN the pass that decides the record's own finding ([PPD-B20](post-pass-defect-records.spec.md)) WHEN it runs THEN no proposer starts
 
 ### LOP-B3 At propose the pull request opens without a trial
 
@@ -73,7 +85,7 @@ WHEN the loop starts a trial of its own proposal THE loop SHALL cap it at the lo
 
 ### LOP-B6 A run with no proposal says why
 
-WHEN the proposal step of a loop child, other than one that only reads pull requests ([PRP-B26](improvement-proposals.spec.md)), drafts no proposal, has its proposal or trial refused or ends with an error THE loop SHALL write one `loop_skipped` record of the step whose reason is the first that holds of `level`, `dry_run`, `no_package`, `daily_cap`, `no_cluster`, `live_proposal`, `package_dirty`, `waiting_child`, `nothing_new`, `failed_again`, `no_cap`, `refused` and `error`; a cluster passed over or refused leaves its own record with its id.
+WHEN the proposal step of a loop child, unless it only reads pull requests ([PRP-B26](improvement-proposals.spec.md)), drafts no proposal, has one or its trial refused or errs THE loop SHALL write one `loop_skipped` record whose reason is the first that holds of `level`, `dry_run`, `no_package`, `daily_cap`, `no_cluster`, `live_proposal`, `work_exists`, `package_dirty`, `waiting_child`, `nothing_new`, `failed_again`, `no_cap`, `refused` and `error`, each cluster passed over leaving its own.
 
 - GIVEN a workflow at `file` WHEN a run with a finding ends THEN one record holds `level` and no proposer session starts
 - GIVEN every workflow-side cluster of the run's findings holds a live proposal WHEN the run ends THEN one record for each holds `live_proposal`
@@ -88,6 +100,32 @@ WHEN a cluster's last proposal was refused by a rule or by its judge, or its tri
 - GIVEN the same, with only a file changed that no unit reads WHEN it is handled THEN `nothing_new` holds
 - GIVEN a proposal that ended `proposer_not_finished` WHEN the next run sees the cluster THEN the proposer runs
 - GIVEN two such proposals in a row with this evidence WHEN the next run sees the cluster THEN no session starts and one record holds `failed_again`
+
+### LOP-B17 A proposal or pull request for the cause stops a second draft
+
+WHEN the loop is about to propose for a cluster and a live proposal of its cause key ([CID-B2](loop-cause-identity.spec.md)) for another cluster, as one at another unit, exists, or an open pull request holds the cause line ([ISS-B7](loop-issues.spec.md)) or the bind line (PBD-B3) of the cause or names the number of an open loop issue of it, THE loop SHALL draft no proposal for it and pass it over as `work_exists`.
+
+- GIVEN a live proposal of the cause at unit `a` WHEN a finding of that cause at unit `b` is handled THEN no proposer starts and one record holds `work_exists` with the cluster
+- GIVEN an open pull request that names the number of the cause's open loop issue WHEN the cause would be proposed for THEN no proposer starts
+
+### LOP-B19 Another's open issue of the cause stops a draft
+
+WHEN the cause the loop is about to propose for has an open issue that the loop did not write, holding its bind line (PBD-B3) or bound as its target (BND-B3), THE loop SHALL draft no proposal for it and pass it over as `work_exists`.
+
+- GIVEN an open issue a person wrote that holds the cause's bind line, which nobody is assigned to, WHEN the cause would be proposed for THEN no proposer starts and one record holds `work_exists` with the cluster
+- GIVEN only the loop's own open issue of the cause WHEN the cause is proposed for THEN the proposer runs and the proposal links that issue
+
+### LOP-B20 The record says what was found
+
+WHEN the loop has looked for work on a cause THE loop SHALL write on the skip record, or on the proposal it drafts, the ids of the live proposals, open pull requests and open issues it found, the loop's own issue included.
+
+- GIVEN a cause passed over for a live proposal and an open loop issue WHEN its record is read THEN it names the proposal and the issue
+
+### LOP-B21 No draft when the look fails
+
+WHEN a read of the open pull requests or issues that LOP-B17 or LOP-B19 needs fails twice THE loop SHALL draft no proposal for that cluster and write its record with `error` and what it could not read.
+
+- GIVEN a code host whose read of open pull requests fails twice WHEN a cause would be proposed for THEN no proposer starts and one record holds `error` naming pull requests
 
 ### LOP-B16 A package that differs from its commit gets no proposal
 
@@ -165,7 +203,7 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 - LOP-AC4 (LOP-B4, LOP-B5): A `dev` workflow at `trial` caps the trial at the lower of the trial cap and what the day leaves, and one with no reviewed case records `refused` and asks for no pull request
 - LOP-AC5 (LOP-B6): A fixture for each reason of LOP-B6 leaves exactly one record of the proposal step with that reason
 - LOP-AC6 (LOP-B7, LOP-B8): An untried proposal's record holds `untried` `true`, and the body of its draft pull request says that nothing measured the change, claims no improvement and holds none of a canary text planted in the run ([SEC-B9](security.spec.md))
-- LOP-AC7 (LOP-B9): With a code host that refuses or cannot be reached, and with no `gh`, the loop's proposal stays `drafted` with no pull request and the run's exit code is unchanged
+- LOP-AC7 (LOP-B9, LOP-B21): With a code host whose reads for LOP-B17 and LOP-B19 answer and that then refuses the pull request or cannot be reached for it, the loop's proposal stays `drafted` with no pull request and the run's exit code is unchanged, and with no `gh` the run's exit code is unchanged
 - LOP-AC8 (LOP-B10): `attention --json` holds the waiting proposal under `proposals` with `untried` and its `improve open` command, drops it once its pull request has opened, and holds no proposal of a person
 
 - LOP-AC9 (LOP-B2, LOP-B10): A proposal record that cannot be read or that a newer engine wrote blocks no proposal and is counted as `unreadable_record`, and `attention` leaves it out
@@ -173,7 +211,7 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 - LOP-AC11 (LOP-B12): While its judge runs, and after its judge session raised, a proposal of the loop is not in `attention`, is refused by `improve open` and by a trial
 - LOP-AC12 (LOP-B13): A declared level of the wrong spelling or type, a `tempergraph.json` that cannot be read and a `TEMPERGRAPH_AUTONOMY` of `recrod` each give `file`, an empty variable gives the declared level, and the loop records `level` and the source once and starts no proposer session
 
-- LOP-AC15 (LOP-B2): A run with findings of three clusters gets three proposals, best ranked first, with no limit on their number, and two loop children that start together leave one proposal for each cluster
+- LOP-AC15 (LOP-B2): A run with findings of three clusters of three causes gets three proposals, best ranked first, with no limit on their number, and two loop children that start together leave one proposal for each cluster
 - LOP-AC16 (LOP-B15): A cluster whose proposal the judge refused is passed over as `nothing_new` at each later run until a finding joins the cluster, the cluster's unit changes or the brief changes, and one that ended `proposer_not_finished` is tried again
 - LOP-AC17 (LOP-B1): A loop child killed in the proposer session leaves its reserved cap counted for the day, a session that ends replaces its reservation by its cost, and a trial that runs counts its cap
 - LOP-AC18 (LOP-B15): A proposer that fails the same way at two runs is not started at a third until something new
@@ -181,6 +219,10 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 - LOP-AC20 (LOP-B2): A third child hands its findings to the waiting one, which proposes for both causes
 - LOP-AC21 (LOP-B15): A refused record with no unit digest is proposed for once more
 - LOP-AC22 (LOP-B18): The cluster of a defect record gets a proposal at the next ordinary final exit and none at the pass of the record
+- LOP-AC23 (LOP-B17): Against a fake code host and a stand-in proposer, a live proposal of the cause at another unit, and an open pull request naming the cause's open loop issue, each leave no proposer session and one `work_exists` record with the cluster
+- LOP-AC24 (LOP-B19): Against a fake code host, another's open issue that holds the cause's bind line, or that the cause is bound to, stops the proposer whether or not anybody is assigned to it, and the loop's own open issue stops nothing and is named on the proposal
+- LOP-AC25 (LOP-B20): The skip record of a cause passed over, and the proposal record of one drafted, name the live proposals, pull requests and issues found, the loop's own included
+- LOP-AC26 (LOP-B21): Against a fake code host whose read of open pull requests fails twice, no proposer session starts and one record holds `error` and names what could not be read
 - LOP-AC13 (LOP-B14): With a bare local remote, the base is the default branch for a checkout at it and the pushed branch for one ahead of it with a diff of one commit; a branch with a local commit, a detached head, an unreachable remote and a stale tracking ref leave every ref of the remote as it was, record `publish_blocked`, list the proposal in `attention`, and leave the loop's exit code; a dirty checkout publishes no uncommitted text
 - LOP-AC14 (LOP-B1): The proposer session of the loop holds, where a limit is in force, a cost cap equal to what the day leaves and none where it is not, its judge session what remains after the sessions before it, a judge with nothing left does not start, an executor that takes no cap starts no session, and a person's proposal holds none
 

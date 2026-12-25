@@ -59,6 +59,14 @@ class IssueReadHost(Protocol):
         `number`, `title`, `body`, `author_kind` (`person`, `bot` or `other`) and `comments` (a count)."""
         ...
 
+    def closed_issues(self, repo: str) -> list[dict[str, Any]]:
+        """The same for the closed issues (PBD-B15)."""
+        ...
+
+    def open_pulls(self, repo: str) -> list[dict[str, Any]]:
+        """The open pull requests, each with `number`, `title` and `body` (PBD-B15)."""
+        ...
+
 
 class PullRequestHost(Protocol):
     """Draft pull requests for proposals (PRP-B8). There is no merge method, by design (PRP-AC2)."""
@@ -180,7 +188,29 @@ class GhCodeHost:
     def open_issues(self, repo: str) -> list[dict[str, Any]]:
         """PBD-B1: every open issue without the loop's label, read page by page through the REST list endpoint, with
         number, title, body, author kind and comment count. Pull requests are left out."""
-        text = self._run(["api", "--method", "GET", f"repos/{_check(repo)}/issues", "-f", "state=open",
+        return self._plain_issues(repo, "open")
+
+    def closed_issues(self, repo: str) -> list[dict[str, Any]]:
+        """PBD-B15: the same read for the closed issues without the loop's label."""
+        return self._plain_issues(repo, "closed")
+
+    def open_pulls(self, repo: str) -> list[dict[str, Any]]:
+        """PBD-B15: every open pull request, read page by page through the REST list endpoint, with number, title and
+        body."""
+        text = self._run(["api", "--method", "GET", f"repos/{_check(repo)}/pulls", "-f", "state=open",
+                          "-f", "per_page=100", "--paginate", "--jq", ".[]"])
+        out: list[dict[str, Any]] = []
+        for ln in text.splitlines():
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(r, dict) and isinstance(r.get("number"), int):
+                out.append({"number": r["number"], "title": str(r.get("title") or ""), "body": str(r.get("body") or "")})
+        return out
+
+    def _plain_issues(self, repo: str, state: str) -> list[dict[str, Any]]:
+        text = self._run(["api", "--method", "GET", f"repos/{_check(repo)}/issues", "-f", f"state={state}",
                           "-f", "per_page=100", "--paginate", "--jq", ".[]"])
         out: list[dict[str, Any]] = []
         for ln in text.splitlines():
@@ -205,6 +235,7 @@ class GhCodeHost:
                           "-f", "per_page=100", "--paginate", "--jq", ".[]"])
         return [{"id": r.get("id") if isinstance(r.get("id"), int) else 0, "text": str(r.get("body") or ""),
                  "author_kind": _kind(r.get("user"), r.get("author_association")),
+                 "standing": r.get("author_association") in STANDING,  # BND-B14: a bot-classed account included
                  "created_at": str(r.get("created_at") or "")} for r in _records(text)]
 
     def issue(self, repo: str, number: int) -> dict[str, Any]:
@@ -389,14 +420,19 @@ class MemoryCodeHost:
     fail_comments: int = 0
     fail_edit: int = 0
     fail_open_issues: int = 0
+    fail_closed_issues: int = 0
+    fail_pulls: int = 0
     thread: list[dict[str, Any]] = field(default_factory=list)
     down: bool = False
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)  # a test sets it; stamps `created_at` (ICAP-B4)
 
-    def add_comment(self, repo: str, number: int, body: str, author_kind: str, at: str) -> None:
-        """Seeds a comment of a given author kind (`person`, `bot` or `other`) at an ISO time."""
+    def add_comment(self, repo: str, number: int, body: str, author_kind: str, at: str,
+                    standing: bool | None = None) -> None:
+        """Seeds a comment of a given author kind (`person`, `bot` or `other`) at an ISO time; `standing` (owner,
+        member or collaborator) is that of a `person` unless given."""
         self.thread.append({"repo": repo, "number": number, "text": body, "author_kind": author_kind, "created_at": at,
-                            "id": len(self.thread) + 1})
+                            "id": len(self.thread) + 1,
+                            "standing": author_kind == "person" if standing is None else standing})
 
     def _count(self, repo: str, number: int) -> int:
         return sum(1 for c in self.thread if c["repo"] == repo and c["number"] == number)
@@ -414,7 +450,8 @@ class MemoryCodeHost:
             self.fail_comments -= 1
             raise CodeHostError("comments read failed")
         self._find(repo, number)
-        return [{"id": c["id"], "text": c["text"], "author_kind": c["author_kind"], "created_at": c["created_at"]}
+        return [{"id": c["id"], "text": c["text"], "author_kind": c["author_kind"], "created_at": c["created_at"],
+                 "standing": bool(c.get("standing"))}
                 for c in self.thread if c["repo"] == repo and c["number"] == number]
 
     def issue(self, repo: str, number: int) -> dict[str, Any]:
@@ -436,9 +473,32 @@ class MemoryCodeHost:
         if self.fail_open_issues:
             self.fail_open_issues -= 1
             raise CodeHostError("open issues read failed")
+        return self._plain("open", repo)
+
+    def closed_issues(self, repo: str) -> list[dict[str, Any]]:
+        """PBD-B15: closed issues that are no pull request and lack the loop's label; `fail_closed_issues` fails reads
+        on demand."""
+        if self.down:
+            raise CodeHostError("unreachable")
+        if self.fail_closed_issues:
+            self.fail_closed_issues -= 1
+            raise CodeHostError("closed issues read failed")
+        return self._plain("closed", repo)
+
+    def open_pulls(self, repo: str) -> list[dict[str, Any]]:
+        """PBD-B15: the open pull requests of `pulls`; `fail_pulls` fails reads on demand."""
+        if self.down:
+            raise CodeHostError("unreachable")
+        if self.fail_pulls:
+            self.fail_pulls -= 1
+            raise CodeHostError("pull requests read failed")
+        return [{"number": p["number"], "title": str(p.get("title") or ""), "body": str(p.get("body") or "")}
+                for p in self.pulls if p["repo"] == repo and p.get("state") == "open"]
+
+    def _plain(self, state: str, repo: str) -> list[dict[str, Any]]:
         return [{"number": i["number"], "title": str(i.get("title") or ""), "body": str(i.get("body") or ""),
                  "author_kind": str(i.get("author_kind") or "person"), "comments": self._count(repo, i["number"])}
-                for i in self.issues if i["repo"] == repo and i["state"] == "open" and not i.get("pull_request")
+                for i in self.issues if i["repo"] == repo and i["state"] == state and not i.get("pull_request")
                 and LOOP_LABEL not in i.get("labels", [LOOP_LABEL])]
 
     def pull_reviews(self, repo: str, number: int) -> list[dict[str, Any]]:

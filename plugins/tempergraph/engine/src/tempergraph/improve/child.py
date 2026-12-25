@@ -32,7 +32,7 @@ from tempergraph.contracts import SessionOptions, SessionRequest, ViewSet, Workf
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.durability import lock as durability_lock
 from tempergraph.executors.registry import Registry, default_registry
-from tempergraph.improve import autonomy, escape, filing, params, pause_facts, pr_later
+from tempergraph.improve import autonomy, cause_ids, escape, filing, params, pause_facts, pr_later
 from tempergraph.improve.codehost import CodeHost, GhCodeHost
 from tempergraph.improve.record import read_findings
 from tempergraph.package.held import registered_root
@@ -366,10 +366,12 @@ def held_by_tickets(root: Path, thread: str, home: Path | None = None) -> set[st
     return out
 
 
-def recorded_judgements(root: Path, workflow: str, task_id: str) -> dict[str, dict[str, Any]]:
-    """SIL-B49: the judge's answers recorded in the thread's loop log, the latest for each fingerprint; a failed read
-    gives none."""
-    out: dict[str, dict[str, Any]] = {}
+def recorded_judgements(root: Path, workflow: str,
+                        task_id: str) -> dict[str, list[tuple[tuple[str, ...], dict[str, Any]]]]:
+    """SIL-B49: the judge's answers recorded in the thread's loop log for each fingerprint, oldest first, each with the
+    key ids it counts for (CID-B4); a failed read gives none."""
+    out: dict[str, list[tuple[tuple[str, ...], dict[str, Any]]]] = {}
+    findings = read_findings(root, workflow, task_id)
     try:
         lines = loop_log(root, workflow, task_id).read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -379,8 +381,9 @@ def recorded_judgements(root: Path, workflow: str, task_id: str) -> dict[str, di
             r = json.loads(ln)
             if isinstance(r, dict) and r.get("kind") == "loop_judged":
                 for a in r.get("answers") or ():
-                    out[str(a["fingerprint"])] = {"attributed": a["attributed"] is True,
-                                                  "confidence": float(a["confidence"])}
+                    fp = str(a["fingerprint"])
+                    got = {"attributed": a["attributed"] is True, "confidence": float(a["confidence"])}
+                    out.setdefault(fp, []).append((filing.ids_at(findings, fp, r.get("ts")), got))
     return out
 
 
@@ -510,11 +513,16 @@ def parse(text: str) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _ids_key(f: Mapping[str, Any]) -> tuple[str, tuple[str, ...]]:
+    return str(f.get("fingerprint")), cause_ids.key_ids(f)
+
+
 def _latest(findings: Sequence[Mapping[str, Any]], fps: set[str]) -> list[Mapping[str, Any]]:
-    by: dict[str, Mapping[str, Any]] = {}
+    """The latest finding of each fingerprint and set of key ids (CID-B2)."""
+    by: dict[tuple[str, tuple[str, ...]], Mapping[str, Any]] = {}
     for f in findings:
         if str(f.get("fingerprint")) in fps:
-            by[str(f.get("fingerprint"))] = f
+            by[_ids_key(f)] = f
     return list(by.values())
 
 
@@ -625,14 +633,14 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         return {"ticket": t.get("ticket_id"), "thread": thread, "results": [], "cost": {"reported": 0.0,
                                                                                       "estimated_only": 0.0},
                 "acted": {}}
-    judged: dict[str, dict[str, Any]] = {}
+    judged: dict[tuple[str, tuple[str, ...]], dict[str, Any]] = {}  # by fingerprint and key ids (CID-B4)
     cost = {"reported": 0.0, "estimated_only": 0.0}
     left = autonomy.room(t, root)  # SIL-B19, SIL-B20: stable mode's daily cap skips the judges; records are still written
     capped = left is not None and left <= 0
     if capped:
         append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "judges", "reason": "daily_cap"})
     try:  # FFD-B1: the answers recorded before this exit's own; a failed read gives none
-        earlier = filing.recorded_answers(root, wf, exclude=log)  # this thread's one answer is counted once, by decide
+        earlier = filing.answers_by_ids(root, wf, exclude=log)  # this thread's one answer is counted once, by decide
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         earlier = {}
     try:  # FFD-B14: the workflow's threads that reached a final exit, read once; a failed read counts the exit's own
@@ -644,9 +652,13 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     except Exception:  # noqa: BLE001
         answered = {}
     recorded = recorded_judgements(root, wf, task) if (t.get("lenses") or {}).get("friction") else {}
-    unanswered = [f for f in faults if str(f.get("fingerprint")) not in recorded  # SIL-B49: one answer per fingerprint
+    for f in faults:  # SIL-B49, CID-B4: the latest recorded answer that counts for the finding's key ids
+        fp, ids = _ids_key(f)
+        prior = next((a for got, a in reversed(recorded.get(fp, [])) if cause_ids.counts(got, ids)), None)
+        if prior is not None:
+            judged[(fp, ids)] = prior
+    unanswered = [f for f in faults if _ids_key(f) not in judged
                   and str(f.get("cause") or "").split(":", 1)[0] not in filing.JUDGE_FAULT_CAUSES]  # JFF-B4: the program decides
-    judged = {k: v for k, v in recorded.items() if k in {str(f.get("fingerprint")) for f in faults}}
     if (t.get("lenses") or {}).get("friction") and unanswered and not capped:
         ex = registry.get(str(t.get("executor") or "claude"))
         sdir = run_dir(root, wf, task) / "loop" / "sessions" / f"friction-{t.get('ticket_id')}"
@@ -659,11 +671,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         else:
             cost["estimated_only"] += float(res.usage.estimated_cost_usd or estimate(res.usage, res.model) or 0.0)
         got = parse(res.text) if res.ok else {}
-        judged.update({k: v for k, v in got.items() if k in {str(f.get("fingerprint")) for f in unanswered}})
-        answers = [{"fingerprint": str(f.get("fingerprint")),  # SIL-B36: what the judge answered, none of its text
-                    "confidence": got[str(f.get("fingerprint"))]["confidence"],
-                    "attributed": got[str(f.get("fingerprint"))]["attributed"]}
-                   for f in unanswered if str(f.get("fingerprint")) in got]
+        judged.update({_ids_key(f): got[fp] for f in unanswered if (fp := str(f.get("fingerprint"))) in got})
+        answers = [{"fingerprint": fp,  # SIL-B36: what the judge answered, none of its text
+                    "confidence": got[fp]["confidence"], "attributed": got[fp]["attributed"]}
+                   for fp in dict.fromkeys(str(f.get("fingerprint")) for f in unanswered) if fp in got]
         append_jsonl(log, {"ts": now_iso(), "kind": "loop_judged", "lens": "friction", "executor": ex.name,
                            "alias": alias_of(t), **effort_facts(options_of(t).effort, res), "ok": res.ok,
                            "parsed": bool(got), "usage": dataclasses.asdict(res.usage),
@@ -735,14 +746,18 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             continue
         if not (t.get("lenses") or {}).get("friction"):  # a review-only ticket files no friction finding
             continue
-        j = judged.get(str(f.get("fingerprint")))
+        fp, ids_of = _ids_key(f)
+        j = judged.get((fp, ids_of))
         if str(f.get("cause") or "").split(":", 1)[0] == filing.THREAD_COUNT_CAUSE:  # FFD-B8: the thread's count, all segments
-            same = [g for g in thread_findings if g.get("fingerprint") == f.get("fingerprint")]
-            ids = sorted({str(x) for g in same for x in g.get("failed") or ()})  # FFD-B20: the ids of every segment
-            f = {**f, "count": sum(int(g.get("count") or 0) for g in same), **({"failed": ids[:20]} if ids else {})}
+            same = [g for g in cause_ids.counted(thread_findings, f)  # CID-B4: within one set of key ids
+                    if g.get("fingerprint") == f.get("fingerprint")]
+            failed_ids = sorted({str(x) for g in same for x in g.get("failed") or ()})  # FFD-B20: the ids of every segment
+            f = {**f, "count": sum(int(g.get("count") or 0) for g in same),
+                 **({"failed": failed_ids[:20]} if failed_ids else {})}
         cands.append(filing.Candidate(finding=f, lens="friction", confidence=j["confidence"] if j else None,
                                       attributed=bool(j and j["attributed"]), request_digest=f.get("request_digest"),
-                                      earlier_answers=earlier.get(str(f.get("fingerprint")), ()),
+                                      earlier_answers=[flag for got, flag in earlier.get(fp, ())
+                                                       if cause_ids.counts(got, ids_of)],
                                       threads_final=threads_final,
                                       facts=answered.get(str(f.get("fingerprint")), {}),
                                       issue_labels=t.get("issue_labels"), review_categories=categories, **context))
@@ -772,10 +787,6 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                    for d in decisions]
     else:
         filed_at = filing_clock()
-        try:  # ISS-B13, BND-B3: the "seen again" comments each issue got today over every workflow's runs; a failed read passes none
-            today: dict[tuple[str, int], int] | None = filing.comments_by_day(root, None, filed_at)
-        except Exception:  # noqa: BLE001 - best effort (SIL-B1)
-            today = None
         try:  # LAR-B3: the analyses written to an issue, over every thread of the state root; a failed read passes none
             from tempergraph.improve import analysis_result
 
@@ -784,9 +795,17 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             analyses = None
         drafts = filing.Drafts(run_dir(root, wf, task), str(t.get("ticket_id") or "exit")) \
             if t.get("dry_run") else None  # LFS-B10, LFS-B12: a dry run keeps a draft of each write in the run folder
+        try:  # OEV-B5: the thread's earlier reports, from its loop log; a log that cannot be read has none
+            from tempergraph.improve.record import _jsonl
+
+            reported = [r for r in _jsonl(log) if r.get("events") and r.get("repository")
+                        and r.get("op") in ("filed", "commented", "comment_edited", "grouped", "redelivered")
+                        and (r.get("url") or r.get("number"))]
+        except Exception:  # noqa: BLE001 - best effort (SIL-B1)
+            reported = []
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
-                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t), drafts=drafts,
-                              analyses_written=analyses)
+                              now=filed_at, issue_cap=_ticket_cap(t), drafts=drafts,
+                              analyses_written=analyses, earlier=reported)
     report_rows: list[dict[str, Any]] = []
     try:  # LFS-B16, LFS-B17: after the send, in a guard of its own; a failure changes nothing that was sent
         from tempergraph.improve import reports
@@ -797,11 +816,19 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     except Exception:  # noqa: BLE001 - best effort (SIL-B1, SIL-B58)
         report_rows = []
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
+    by_cause = {(str(d.candidate.finding.get("fingerprint")), filing.cause_key(d.candidate.finding)): d
+                for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
         kind = {"filed": "issue_filed", "commented": "issue_commented", "comment_edited": "comment_edited",
                                                   "analysis_commented": "analysis_commented"}.get(str(r.get("op")), "loop_result")
-        d = by_fp.get(str(r.get("fingerprint")))
+        d = by_cause.get((str(r.get("fingerprint")), str(r.get("cause_key")))) or by_fp.get(str(r.get("fingerprint")))
         extra: dict[str, Any] = {}
+        if d is not None:  # CID-B4: the held listing takes off and merges holds by cause key
+            extra["cause_key"] = filing.cause_key(d.candidate.finding)
+            held_events = d.candidate.finding.get("events")
+            if held_events and "events" not in r:  # OEV-B10: a row keeps the events, side, workflow and thread it is of
+                extra.update(events=held_events, side=d.candidate.finding.get("side"),
+                             workflow=d.candidate.finding.get("workflow"), thread=d.candidate.finding.get("thread"))
         if d is not None and kind != "loop_result":  # FFD-B5: why the issue was filed or commented
             extra["reason"] = d.reason
         if d is not None and d.counted and kind == "loop_result":  # FFD-B4, FFD-B16: the figures, as numbers

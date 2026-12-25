@@ -63,15 +63,18 @@ def test_a_queued_create_becomes_a_comment_on_the_open_issue(tmp_path: Path) -> 
         assert len(host.issues) == 1 and len(host.comments) == 1 and not box.take()
 
 
-def test_a_queued_create_over_the_comment_bound_leaves_a_capped_result(tmp_path: Path) -> None:  # ISS-AC15, AC 1
+def test_queued_creates_of_an_issue_with_its_comment_are_counted_on_it(tmp_path: Path) -> None:  # ISS-AC15, AC 1
     d = decision()
     host = MemoryCodeHost()
     number = open_issue(host, filing.body(d))
+    filing.file([d], host, Outbox.at(tmp_path), now=NOW)  # the running comment of the issue
     box = Outbox.at(tmp_path)
     box.add(create_entry(d))
-    res = filing.file([], host, box, now=NOW, comments_today={(REPO, number): 1})
-    assert [r["op"] for r in res] == ["comment_capped"] and res[0]["number"] == number
-    assert "body" not in res[0] and not host.comments and len(host.issues) == 1 and not box.take()
+    box.add(create_entry(d))
+    res = filing.file([], host, box, now=NOW)
+    assert [r["op"] for r in res] == ["comment_edited"] * 2 and res[0]["number"] == number
+    assert "body" not in res[0] and len(host.comments) == 1 and len(host.issues) == 1 and not box.take()
+    assert "Sightings: 3" in host.comments[0]["body"].splitlines()
 
 
 def test_a_queued_create_with_a_muted_cause_is_dropped(tmp_path: Path) -> None:  # ISS-AC16, AC 1
@@ -128,6 +131,9 @@ def test_a_second_waiting_create_of_a_cause_comments_on_the_issue_the_first_open
     res = filing.file([], host, box, now=NOW)
     assert [r["op"] for r in res] == ["redelivered", "commented"]
     assert len(host.issues) == 1 and len(host.comments) == 1
+    box.add(create_entry(second))  # a third sighting adds no comment
+    assert [r["op"] for r in filing.file([], host, box, now=NOW)] == ["comment_edited"]
+    assert len(host.comments) == 1
 
 
 def test_an_entry_past_the_age_bound_is_dropped_of_any_kind(tmp_path: Path) -> None:  # ISS-AC17, AC 1

@@ -47,7 +47,11 @@ def test_bnd_ac11_the_comments_are_read_by_list_argv_with_author_kinds_and_no_se
     got = host.issue_comments(REPO, 5)
     assert [c["text"] for c in got] == list("abcdefg")
     assert [c["author_kind"] for c in got] == ["person", "person", "bot", "bot", "other", "other", "person"]
+    agent = _gh_with({"/issues/5/comments": _lines([_comment("a", "ci", "Bot", "COLLABORATOR")])}, [])
+    assert [(c["author_kind"], c["standing"]) for c in agent.issue_comments(REPO, 5)] == [("bot", True)]
     assert got[0]["created_at"] == "2026-01-01T00:00:00Z"
+    # BND-B14: standing is the owner, member or collaborator association, a bot-classed account included
+    assert [c["standing"] for c in got] == [True, True, False, False, False, False, True]
     assert len(seen) == 1
     argv = seen[0]
     assert argv[:3] == ["api", "--method", "GET"]
@@ -133,12 +137,14 @@ def test_bnd_ac11_the_memory_host_reads_a_persons_issue_and_its_comments() -> No
     assert got["comments"] == 0
     host.add_comment(REPO, n, "Duplicate of #3", "person", "2026-03-01T00:00:00Z")
     host.add_comment(REPO, n, "beep", "bot", "2026-03-02T00:00:00Z")
+    host.add_comment(REPO, n, "agent", "bot", "2026-03-02T00:00:01Z", standing=True)
     host.comment(REPO, n, "from the loop")
     got_comments = host.issue_comments(REPO, n)
-    assert [(c["text"], c["author_kind"]) for c in got_comments] == [
-        ("Duplicate of #3", "person"), ("beep", "bot"), ("from the loop", "other")]
+    assert [(c["text"], c["author_kind"], c["standing"]) for c in got_comments] == [
+        ("Duplicate of #3", "person", True), ("beep", "bot", False), ("agent", "bot", True),
+        ("from the loop", "other", False)]
     assert got_comments[0]["created_at"] == "2026-03-01T00:00:00Z"
-    assert host.issue(REPO, n)["comments"] == 3
+    assert host.issue(REPO, n)["comments"] == 4
     host.close(REPO, n, "not_planned", "2026-04-01T00:00:00Z")
     closed = host.issue(REPO, n)
     assert (closed["state"], closed["state_reason"], closed["closed_at"]) == ("closed", "not_planned", "2026-04-01T00:00:00Z")

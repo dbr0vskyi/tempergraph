@@ -4,6 +4,8 @@ Narrowed by [`a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding
 
 Narrowed by [`a-loop-finding-files-on-a-second-run-or-a-remedy-rule`](a-loop-finding-files-on-a-second-run-or-a-remedy-rule.adr.md): that record narrows point 6 for a finding that one run saw, which files only when a remedy rule names its remedy, and names the causes that are never filed; the rest of this record stands.
 
+Stands beside [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md): the limit on comments a day that this record names among its risks is gone.
+
 ## Context
 
 The improvement loop files what it finds as issues. The written rules held a report back: ids and numbers only, a cap of 3 new issues a day. The owner decided otherwise on 2026-12-02: "without findings for engine it will not progress/be improved, it should be enabled by default; with option to disable or enable with confirmation/review. let agents to report, especially if it is orchestrator on top of tempergraph [...] we need to do it right, not to force users disable it or being afraid of it." On 2026-12-03 he added, in his words: the identifiers stay ("keep everywhere"); a report may carry "both", ids and a cause sentence; "do not set cap."; "notice every time, non blocking always"; a repeat is filed "if retry was caused by something we could fix to avoid next time" and not when it "forced step to polish the work"; a cause of the machine is filed when "potentially fixable" and left out when "completely locally"; the first line is the "shorter line"; filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data".

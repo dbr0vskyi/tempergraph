@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -77,7 +79,11 @@ def test_icap_ac12_a_lock_not_got_keeps_the_creates_as_an_unreadable_count(
 
     monkeypatch.setenv("TEMPERGRAPH_HOME", str(tmp_path / "home"))
 
+    real = lock.exclusive
+
     def refuse(path: Path, timeout_s: float = 60.0) -> Any:
+        if path.parent == filing.CAUSE_HOLD_FOLDER:  # only the repository's lock is refused
+            return real(path, timeout_s)
         raise lock.LockHeld(path, {})
 
     monkeypatch.setattr(lock, "exclusive", refuse)
@@ -93,7 +99,11 @@ def test_icap_ac15_a_lock_not_got_stops_no_create_under_no_cap(
 
     monkeypatch.setenv("TEMPERGRAPH_HOME", str(tmp_path / "home"))
 
+    real = lock.exclusive
+
     def refuse(path: Path, timeout_s: float = 60.0) -> Any:
+        if path.parent == filing.CAUSE_HOLD_FOLDER:  # a cause not held waits (OVL-B1); the repository's lock is not taken
+            return real(path, timeout_s)
         raise lock.LockHeld(path, {})
 
     monkeypatch.setattr(lock, "exclusive", refuse)
@@ -128,12 +138,96 @@ def test_icap_ac17_two_filings_of_one_cause_leave_one_issue_and_one_comment_unde
 
 
 def test_icap_ac17_two_filings_of_one_cause_leave_one_issue_and_one_comment_under_no_cap(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC17; AC 5
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC17, ICAP-AC9; AC 5
+    # ICAP-AC9: one issue and one comment, with no bound involved
     monkeypatch.setenv("TEMPERGRAPH_HOME", str(tmp_path / "home"))
     host = SlowCreate()
     both(host, tmp_path, REPO_A, REPO_A, cap=None, decisions=same_cause)
     assert len(host.issues) == 1 and len(host.comments) == 1
-    assert list((tmp_path / "home" / "locks" / "loop-issue-cause").glob("*.lock"))
+    assert "Sightings: 1" in host.comments[0]["body"].splitlines()  # the second filing is counted, under no bound
+    assert list(filing.CAUSE_HOLD_FOLDER.glob("*.lock"))  # the machine's folder, not the engine home
+
+
+def _own_decisions(repo: str, tag: str) -> list[Decision]:
+    return [decide(friction(cause="same", fingerprint=f"{tag}{0:015x}"[:16]), [], repo),
+            decide(friction(cause=f"cause_{tag}", fingerprint=f"{tag}{1:015x}"[:16]), [], repo)]
+
+
+def _short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tempergraph.durability import lock
+
+    real = lock.exclusive
+    monkeypatch.setattr(lock, "exclusive", lambda path, timeout_s=60.0: real(path, 0.2))
+
+
+def test_ovl_ac1_a_wait_that_runs_out_between_read_and_create_leaves_one_issue(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 4, OVL-AC1, ICAP-AC17
+    _short_wait(monkeypatch)
+    host = SlowCreate(delay=0.8)
+    results: dict[str, list[dict[str, Any]]] = {}
+
+    def run(tag: str, ds: list[Decision], home: str) -> None:
+        results[tag] = filing.file(ds, host, Outbox.at(tmp_path / tag), issue_cap=None,
+                                   home=tmp_path / home)  # an engine home folder of its own for each filing
+
+    first = threading.Thread(target=run, args=("a", same_cause(REPO_A, "a"), "home-a"))
+    second = threading.Thread(target=run, args=("b", _own_decisions(REPO_A, "b"), "home-b"))
+    first.start()
+    time.sleep(0.3)  # the first has read the issues and is creating; the second's wait runs out
+    second.start()
+    first.join()
+    second.join()
+    assert len(host.issues) == 2 and not host.comments  # the cause's one issue and the other cause's
+    assert any(r.get("note") == "cause_held" for r in results["b"])
+    waiting = Outbox.at(tmp_path / "b").entries()
+    assert len(waiting) == 1 and waiting[0]["op"] == "create"
+    filing.file([], host, Outbox.at(tmp_path / "b"), issue_cap=None)  # a later filing delivers it
+    assert not Outbox.at(tmp_path / "b").entries() and len(host.issues) == 2 and len(host.comments) == 1
+
+
+def test_ovl_ac2_a_waiting_create_whose_cause_cannot_be_held_waits(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # OVL-AC2
+    class Refusing(MemoryCodeHost):
+        refuse = True
+
+        def create(self, repo: str, title: str, body: str, labels: list[str]) -> str:
+            if self.refuse and "same" in body:
+                from tempergraph.improve.codehost import CodeHostError
+
+                raise CodeHostError("refused")
+            return super().create(repo, title, body, labels)
+
+    host = Refusing()
+    outbox = Outbox.at(tmp_path / "a")
+    filing.file(same_cause(REPO_A, "a"), host, outbox, issue_cap=None)
+    assert len(outbox.entries()) == 1 and not host.issues
+    host.refuse = False
+    _short_wait(monkeypatch)
+    from tempergraph.durability import lock
+
+    with contextlib.ExitStack() as held:
+        for path in filing.CAUSE_HOLD_FOLDER.glob("*.lock"):  # another filing holds the waiting create's cause
+            held.enter_context(lock.exclusive(path))
+        got = filing.file(own_cause(REPO_A, "c"), host, outbox, issue_cap=None)
+    assert [i["repo"] for i in host.issues] == [REPO_A] and len(host.issues) == 1  # only the other cause was sent
+    assert [e["op"] for e in outbox.entries()] == ["create"]
+    assert any(r.get("note") == "cause_held" for r in got) and any(r["op"] == "filed" for r in got)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and links")
+def test_icap_ac17_hold_files_are_readable_by_all_and_not_followed_through_a_link(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC17
+    host = MemoryCodeHost()
+    filing.file(same_cause(REPO_A, "a"), host, Outbox.at(tmp_path / "a"), issue_cap=None)
+    [path] = list(filing.CAUSE_HOLD_FOLDER.glob("*.lock"))
+    assert path.stat().st_mode & 0o444 == 0o444
+    target = tmp_path / "elsewhere"
+    target.write_text("keep", encoding="utf-8")
+    path.unlink()
+    path.symlink_to(target)
+    got = filing.file(same_cause(REPO_A, "b"), host, Outbox.at(tmp_path / "b"), issue_cap=None)
+    assert len(host.issues) == 1 and target.read_text(encoding="utf-8") == "keep"  # nothing sent through the link
+    assert any(r.get("note") == "cause_held" for r in got) and len(Outbox.at(tmp_path / "b").entries()) == 1
 
 
 @pytest.mark.parametrize("caps", [(5, None), (None, 5)])

@@ -98,7 +98,12 @@ def exclusive(path: Path, timeout_s: float = 60.0) -> Iterator[None]:
     """An exclusive OS lock held for the body (OUT-B30): waits up to `timeout_s`, then raises `LockHeld`. It writes
     no holder file, so `is_held` sees it and the run lock is unchanged."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fh = open(path, "a+")  # noqa: SIM115 - closed below
+    # An empty file opened read-only (a lock needs no write), never through a link, readable by every account so
+    # that a filing of another account can hold it too; a file of another account keeps its own mode.
+    fd = os.open(path, os.O_RDONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o644)
+    with contextlib.suppress(OSError, NotImplementedError):
+        os.chmod(fd, 0o644)
+    fh = os.fdopen(fd, "rb")
     try:
         deadline = time.monotonic() + timeout_s
         while not _try(fh, exclusive=True):

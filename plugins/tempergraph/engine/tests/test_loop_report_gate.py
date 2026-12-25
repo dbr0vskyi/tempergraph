@@ -37,19 +37,23 @@ def _decision(**kw: Any) -> filing.Decision:
 
 def inject(monkeypatch: pytest.MonkeyPatch, writer: str, section: str, field: str, value: Any,
            names: tuple[str, ...] = (), allowed: bool = False) -> None:
-    """A fixture writer: the real `body` or `comment_body`, which also emits one more field to the gate. With
-    `allowed` the value is the one allowed value of the field (a `path` is admitted only so)."""
+    """A fixture writer: the real `body`, or the writer of the running comment (`comment_body` stands for it: a
+    comment is built by `_sighting`, SAC-B1), which also emits one more field to the gate. With `allowed` the value
+    is the one allowed value of the field (a `path` is admitted only so)."""
     allow = frozenset({value}) if allowed else None
-    real: Callable[..., str] = getattr(filing, writer)
+    target = "_sighting" if writer == "comment_body" else writer
+    real: Callable[..., Any] = getattr(filing, target)
 
-    def wrapped(*args: Any, collector: report_gate.Collector | None = None, **kw: Any) -> str:
-        out = real(*args, collector=collector, **kw)
+    def wrapped(*args: Any, **kw: Any) -> Any:
+        # `_sighting` takes its collector as the second positional argument, `body` as a keyword
+        collector = kw.get("collector") or (args[1] if target == "_sighting" and len(args) > 1 else None)
+        out = real(*args, **kw)
         if collector is not None:
             collector.names |= frozenset(names)
             collector.emit(section, field, value, allowed=allow)
         return out
 
-    monkeypatch.setattr(filing, writer, wrapped)
+    monkeypatch.setattr(filing, target, wrapped)
 
 
 def _run(tmp_path: Path, host: MemoryCodeHost, *, dry_run: bool, d: filing.Decision | None = None

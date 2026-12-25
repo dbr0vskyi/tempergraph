@@ -137,6 +137,7 @@ def test_ac2_the_record_replaces_one_record_and_leaves_the_other_two_as_accepted
             f"{REPLACED}.adr.md",
             "README.md",
             "a-loop-finding-files-on-a-second-run-or-a-remedy-rule.adr.md",
+            "a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md",  # AC 11
             "a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding.adr.md",
         ]
     )

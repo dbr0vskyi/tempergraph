@@ -27,8 +27,8 @@ from typing import Any
 from tempergraph import gate_design_rules
 from tempergraph.contracts import Criterion, TextRef, WorkflowSpec, effort_facts
 from tempergraph.docs import read_json, write_json
+from tempergraph.improve import cause_ids, params
 from tempergraph.improve import lessons as lessonsmod
-from tempergraph.improve import params
 from tempergraph.improve.loop_reads import Reads
 from tempergraph.package.inventory import same_version
 from tempergraph.store.layout import now_iso, run_dir
@@ -155,11 +155,13 @@ def _findings(root: Path, workflow: str, reads: Reads | None = None) -> list[dic
     return out
 
 
-def cluster_key(f: Mapping[str, Any]) -> str:
+def cluster_key(f: Mapping[str, Any], *, keyless: bool = False) -> str:
+    """CID-B6: the key ids are part of the leading cause; `keyless` is the cluster's id without them (CID-B7)."""
     cause = str(f.get("cause") or "")
+    ids = () if keyless else cause_ids.key_ids(f)
     if cause.startswith("judge_blocked:"):  # judge-sent-back retries cluster by unit and criterion
-        return _sha("criterion", f.get("unit"), cause.split(":", 1)[1])
-    return _sha(f.get("side"), f.get("workflow"), f.get("unit"), cause)
+        return _sha("criterion", f.get("unit"), cause.split(":", 1)[1], *ids)
+    return _sha(f.get("side"), f.get("workflow"), f.get("unit"), cause, *ids)
 
 
 def saturation(root: Path, workflow: str, finding: Mapping[str, Any], version: str | None) -> int:
@@ -218,7 +220,9 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
     labels = [lab for lab in read_labels(root, workflow) if lab.get("source") == "person"
               and lab.get("value") == "disagree"]
     out = []
+    ids_of: dict[str, tuple[str, ...]] = {}
     for cid, members in groups.items():
+        ids_of[cid] = cause_ids.key_ids(members[0])
         first = min(members, key=lambda f: str(f.get("at") or ""))
         unit = str(first.get("unit") or "")
         threads = {str(f.get("thread")) for f in members}
@@ -241,13 +245,15 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
                     "repeat_cost_usd": cost, "label_weight": weight,
                     "review_weight": sum(int(f.get("review_weight") or 0) for f in members),  # SRV-B27
                     "score": round(cost + params.value("proposals.label_value") * weight, 6), "twin_of": None})
+        if ids_of[cid]:  # CID-B7: where the proposals made without key ids are found
+            out[-1]["keyless_cluster_id"] = cluster_key(first, keyless=True)
         writers = [f.get("writer") for f in members if f.get("lens") == "defect"]
         if writers:  # PPD-B22: the person's and the agent's records apart
             out[-1]["writer"] = {w: writers.count(w) for w in ("person", "agent")}
-    by_twin: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
+    by_twin: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for c in out:
         if c["side"] in ("engine", "workflow"):
-            by_twin.setdefault((c["unit"], c["cause"]), []).append(c)
+            by_twin.setdefault((c["unit"], c["cause"], ids_of[str(c["cluster_id"])]), []).append(c)
     hidden: set[str] = set()
     for pair in by_twin.values():
         if len(pair) == 2:
@@ -618,6 +624,26 @@ def proposal_cluster(rec: Mapping[str, Any]) -> str:
     return str(rec.get("cluster_id") or "")
 
 
+def record_cause_key(rec: Mapping[str, Any]) -> str:
+    """LOP-B17: the cause key a proposal record holds; a record made without one counts as the keyless cause of its
+    side, workflow and cause."""
+    kept = str(rec.get("cause_key") or "")
+    if kept:
+        return kept
+    held = rec.get("cluster")
+    cl: Mapping[str, Any] = held if isinstance(held, Mapping) else {}
+    return cause_ids.plain_key({"side": cl.get("side"), "workflow": rec.get("workflow"), "cause": cl.get("cause")})
+
+
+def cluster_cause_key(root: Path, workflow: str, cl: Mapping[str, Any]) -> str:
+    """LOP-B17: the cause key of a cluster, read from its earliest finding (CID-B2)."""
+    prints = {str(f) for f in cl.get("findings") or ()}
+    mine = [f for f in _findings(root, workflow) if str(f.get("fingerprint")) in prints]
+    if not mine:
+        return cause_ids.plain_key({"side": cl.get("side"), "workflow": workflow, "cause": cl.get("cause")})
+    return cause_ids.cause_key(min(mine, key=lambda f: str(f.get("at") or "")))
+
+
 def unit_digest(spec: WorkflowSpec, unit: Any) -> str:
     """LOP-B15: what a proposer would read or change for the cause of one unit, as the package's structure tells it:
     the unit's prompt, tools and limits, its judge, its check, its criteria and lessons, and the files the package
@@ -675,6 +701,7 @@ def _blank(spec: WorkflowSpec, pkg: Path, proposal_id: str, cl: Mapping[str, Any
             "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
             "rules_version": gate_design_rules.load().version,  # PBR-B10
             "untried": True,  # LOP-B7: until a trial of it holds a pair
+            **({"cause_key": cl["cause_key"]} if cl.get("cause_key") else {}),  # LOP-B17
             "brief_version": brief_version(), "unit_digest": unit_digest(spec, cl.get("unit")),  # LOP-B15
             "at": now_iso()}
 

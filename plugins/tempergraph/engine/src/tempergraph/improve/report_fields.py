@@ -140,7 +140,10 @@ def _table() -> dict[tuple[str, str], str]:
     add("summary", {"first_line": "engine text", "hidden_fingerprint": "digest", "hidden_cause_key": "digest",
                     "cause_code": "enum", "cause_detail": "id", "class": "enum", "side": "enum", "lens": "enum",
                     "writer": "enum", "workflow": "id", "unit": "id", "review_category": "enum", "parent": "id", "child": "id",
-                    "regression_of": "number", "related_issue": "number", "text": "engine text", **_ANSWERS})
+                    "regression_of": "number", "related_issue": "number", "text": "engine text",
+                    "related_proposal": "digest", "related_source": "enum", "related_field": "enum",
+                    "related_unread": "enum",  # PBD-B7, PBD-B14: a candidate's source kind, its shared fields, an unread source
+                    "follower_count": "number", **_ANSWERS})  # OEV-B8: a following finding's cause, unit and count
     add("environment", {"engine_version": "version", "loop_engine_version": "version", "workflow_version": "version",
                         "parent_version": "version", "executors": "enum", "executor_cli": "version",
                         "models": "model name", "aliases": "id", "efforts": "enum", "judge_executor": "enum",
@@ -154,7 +157,7 @@ def _table() -> dict[tuple[str, str], str]:
                 "fact_pause": "enum", "fact_unit": "id", "fact_decision": "enum", "fact_operator_reason": "enum",
                 "fact_caller": "enum", "fact_ruling": "enum", "fact_feedback": "enum", "fact_touch": "enum",
                 "fact_workspace": "enum", "fact_next_gate": "enum",
-                "run_cost_usd": "number", "unit_cost_usd": "number", "attempt_unit": "id", "attempt_count": "number",
+                "run_cost_usd": "number", "run_cost_word": "enum", "unit_cost_usd": "number", "attempt_unit": "id", "attempt_count": "number",
                 "request_digest": "digest", "rerun_of": "id", "machine": "id", "no_run_record": "engine text",
                 # the facts of a command ended at its limit (LRC-B4, LRC-B5)
                 "command_limit_s": "number", "command_ran_s": "number", "command_last_finished_s": "number",
@@ -195,7 +198,7 @@ def _table() -> dict[tuple[str, str], str]:
     add("comment", {"first_line": "engine text", "marker": "digest", "cause_code": "enum", "cause_detail": "id",
                     "unit": "id", "analysis_remedy_class": "enum", "analysis_place": "enum",
                     "analysis_confidence": "number", "analysis_share": "number", "analysis_id": "digest",
-                    **_ANSWERS})
+                    "follower_count": "number", **_ANSWERS})
     return t
 
 

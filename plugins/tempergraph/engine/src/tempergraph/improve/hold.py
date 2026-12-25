@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import filing, params, remedy_rules
+from tempergraph.improve import cause_ids, filing, params, remedy_rules
 
 NEVER_BASES = frozenset({"answer_overrode", "upstream_confirmed", "retry_same_failure", "agent_decided", "pushback"})
 NEVER_WITH_DETAIL = frozenset({"retry_passed_unchanged:retry_budget"})
@@ -58,7 +58,7 @@ def runs_seen(c: filing.Candidate, history: Iterable[Mapping[str, Any]], reruns:
     f = c.finding
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
-    threads = {str(h.get("thread")) for h in history
+    threads = {str(h.get("thread")) for h in cause_ids.counted(history, f)  # CID-B4
                if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == f.get("class")
                and str(h.get("at") or "") >= since and h.get("repeat_class") not in ("polish", "undecided")}
     threads.add(str(f.get("thread")))

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,6 +50,27 @@ def is_loop_comment(text: str) -> bool:
         if s.startswith(LOOP_LINES):
             return True
     return False
+
+
+def has_loop_line(text: str) -> bool:
+    """A comment that holds a line of the loop (visible fingerprint or cause line, hidden or not)."""
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("<!--"):
+            s = s[len("<!--"):].lstrip()
+        if s.startswith(LOOP_LINES):
+            return True
+    return False
+
+
+def counts(author_kind: Any, standing: bool, text: str) -> bool:
+    """BND-B1, BND-B15: a person's comment counts; so does a comment that starts with the agent marker from an
+    account with standing (a bot-classed one included). A comment holding a line of the loop never counts."""
+    if has_loop_line(text):
+        return False
+    if text.lstrip().startswith(AGENT_MARKER):
+        return standing or author_kind == "person"
+    return author_kind == "person"
 
 
 def target_of(text: str) -> int | None:
@@ -94,7 +115,7 @@ def _write(root: Path, repo: str, key: str, record: dict[str, Any]) -> None:
         return
 
 
-def _matches(rec: dict[str, Any] | None, source: dict[str, Any]) -> bool:
+def _matches(rec: dict[str, Any] | None, source: Mapping[str, Any]) -> bool:
     """BND-B9: the record names this source with the close time and comment count the host now gives."""
     return (rec is not None and rec.get("source") == source.get("number")
             and rec.get("source_closed_at") == source.get("closed_at")
@@ -137,7 +158,7 @@ def _answered(root: Path, repo: str, key: str) -> None:
         _write(root, repo, key, {k: v for k, v in rec.items() if k != "failed_days"})
 
 
-def learn(host: Any, repo: str, key: str, source: dict[str, Any], root: Path, now: datetime) -> Binding:
+def learn(host: Any, repo: str, key: str, source: Mapping[str, Any], root: Path, now: datetime) -> Binding:
     """BND-B1, BND-B2, BND-B6, BND-B8 to BND-B10: the binding of the cause whose closed issue is `source` (its
     `number`, `closed_at` and `comments` as the closed read gave them)."""
     if not (hasattr(host, "issue_comments") and hasattr(host, "issue")):
@@ -163,7 +184,7 @@ def learn(host: Any, repo: str, key: str, source: dict[str, Any], root: Path, no
     target: int | None = None
     for c in reversed(ordered):
         text = str(c.get("text") or "")
-        if c.get("author_kind") != "person" or is_loop_comment(text):
+        if not counts(c.get("author_kind"), bool(c.get("standing")), text):
             continue
         target = target_of(text)
         if target is not None:

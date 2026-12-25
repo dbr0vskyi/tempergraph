@@ -74,7 +74,9 @@ def test_lfs_ac11_every_record_names_its_draft_and_holds_no_text(
         assert "draft" in r, r
         assert (folder / r["draft"]).is_file() and not Path(r["draft"]).is_absolute() and ".." not in r["draft"]
         assert not TEXT_KEYS & set(r), r
-        assert all(isinstance(v, str | int | bool) for v in r.values())
+        # a candidate is a reference, a source kind and field names; a source searched or unread is a kind (PBD-B14)
+        assert all(isinstance(v, str | int | bool) for k, v in r.items() if k not in ("related", "searched", "unread"))
+        assert all(isinstance(r.get(k, []), list) for k in ("related", "searched", "unread"))
     # the findings of one cause hold the same path: one file each, three causes, three files
     assert len({r["draft"] for r in rows}) == 3
     # a canary of the run log and of the fixture's issues is in no record and no draft

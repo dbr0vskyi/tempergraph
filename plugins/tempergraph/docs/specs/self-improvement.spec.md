@@ -11,8 +11,9 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `eval-suites.spec.md`: EVS-B41
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
-- `runs-without-a-final-exit.spec.md`: what the friction judge answered and what it is shown (SIL-B36, SIL-B38)
-- `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
+- `improvement-data.spec.md`: the machines counted across stores (IMD-B1)
+- `loop-cause-identity.spec.md`: the records a count takes for a finding's key ids (CID-B4)
+- `loop-issues.spec.md`: the match of a finding to an issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 - `supervision-cost.spec.md`: SCO
 - `supervision-metrics.spec.md`: SUP-B9
@@ -150,13 +151,13 @@ WHEN the friction judge gave no answer for a friction finding of class `fault` e
 
 ### SIL-B2 De-duplication by cause
 
-WHEN a finding's fingerprint (side, workflow, leading cause, step) matches an open issue's hidden line, or its cause matches the issue's cause line ([ISS-B7](loop-issues.spec.md)), THE loop SHALL add a "seen again" comment, not a new issue, and retry a failed read once, then keep the create waiting and record why ([ISS-B6](loop-issues.spec.md)).
+WHEN the loop looks whether a finding repeats a filed fault THE loop SHALL match it by its fingerprint (side, workflow, leading cause, step) and by its cause, as [ISS-B7](loop-issues.spec.md) says.
 
-- GIVEN an open issue with the same fingerprint WHEN the finding files THEN one comment is added and no issue is created
+- GIVEN an open issue with the same fingerprint and no comment of the loop WHEN the finding files THEN one comment is added and no issue is created
 
 ### SIL-B3 Pattern rule
 
-WHEN a finding would file by the pattern rule THE loop SHALL require at least three runs with three distinct requests in 30 days, counting the exit's run, each run once and by the first request it recorded for the fingerprint, and counting the machines, from the shared store when one is reachable and otherwise from the local ledger with a note saying so ([IMD-B1](improvement-data.spec.md)); one clear engine fault of the outcome lens is enough.
+WHEN a finding would file by the pattern rule THE loop SHALL require, among the records [CID-B4](loop-cause-identity.spec.md) counts, at least three runs with three distinct requests in 30 days, the exit's run included and each run once by the first request it recorded for the fingerprint, counting machines from the shared store when reachable, else from the local ledger with a note saying so ([IMD-B1](improvement-data.spec.md)); one clear engine fault of the outcome lens is enough.
 
 - GIVEN two runs with the same gap in 30 days WHEN filing runs THEN nothing is filed
 - GIVEN the exit's run and an earlier run under one request, and a third run that recorded the fingerprint under a second request and later under a third WHEN the rule counts THEN it counts three runs and two requests and is not met
@@ -203,7 +204,7 @@ WHEN the cost lens runs THE loop SHALL apply six rules, each a finding per unit 
 
 - SIL-AC1 (SIL-B8): Every exit writes findings, evidence and one ledger row, with no model call
 - SIL-AC2 (SIL-B8, SIL-B1): The canary test shows no request text in any issue, comment, ticket or ledger row
-- SIL-AC3 (SIL-B2, SIL-B18): A repeated cause produces one open issue and comments, never a second open issue
+- SIL-AC3 (SIL-B2, SIL-B18): A cause repeated on one state root produces one open issue with one running comment of its later sightings, never a second open issue
 - SIL-AC4 (SIL-B4, SIL-B11): An executor-attributed cause is filed with the executor label and CLI version, never against the workflow
 - SIL-AC5 (SIL-B1, SIL-B17): A loop child that fails leaves the parent's exit code unchanged, and a child that runs writes its loop records and one `loop` ledger row, its friction judge launched with no tools
 - SIL-AC6 (SIL-B9, SIL-B10): Each lens runs on the exits its triggers name and on no others

@@ -13,6 +13,7 @@ A report of the loop is made of fields: the parts of an issue's title, its label
 - `loop-filing-state.spec.md`: a report that is neither sent nor kept waiting is withheld with its reason (LFS-B17)
 - `loop-issue-text.spec.md`: the fixed word shown for a cause detail that is no id (LIT-B3)
 - `loop-issues.spec.md`: the sections of a body (ISS-B2)
+- `post-pass-defect-records.spec.md`: the finding of a defect record (PPD-B17)
 - `loop-remedy-rules.spec.md`: the fixed words of the remedy line (LRR-B1)
 - `loop-summary-and-review-retries.spec.md`: the record the loop child writes when it ends, and its count of withheld reports (SIL-B22, SIL-B56)
 - `runs-without-a-final-exit.spec.md`: what answered the pause of a finding (SIL-B37)
@@ -130,7 +131,7 @@ WHEN the loop answers where THE loop SHALL write each unit of the report and, fo
 WHEN the loop answers against which requirement THE loop SHALL write the id of each criterion that the finding holds as failed ([FFD-B20](friction-filing-decisions.spec.md)) and of the criterion that its cause names, each only when it is an id (LRF-B3).
 
 - GIVEN a `check_fail` finding that holds `failed` `cites-sources` and `states-limits`, two criteria that the workflow declares WHEN the answer is written THEN it shows `cites-sources` and `states-limits`
-- GIVEN a `judge_blocked:cites-sources` finding that holds no `failed` WHEN the answer is written THEN it shows `cites-sources`
+- GIVEN a `judge_blocked:cites-sources` finding, or a `defect:<kind>:cites-sources` finding, that holds no `failed` WHEN the answer is written THEN it shows `cites-sources`
 - GIVEN a `judge_blocked` finding whose cause names a word of letters and digits that is no criterion of the workflow and holds no `failed`, or a `check_fail` finding whose `failed` ids no declaration names WHEN the answer is written THEN the requirement reads `not recorded`
 
 ### LRF-B14 Under which conditions
@@ -145,6 +146,7 @@ WHEN the loop answers under which conditions THE loop SHALL write the engine ver
 WHEN the loop answers what it cost THE loop SHALL write the run's cost and the cost of the sessions of the report's units, each in USD.
 
 - GIVEN a run that exited at 1.25 USD whose unit's sessions cost 0.40 USD WHEN the answer is written THEN it shows both
+- GIVEN a run whose cost holds a reported and an estimated figure WHEN the answer is written THEN each figure is written in USD with its word and no raw structure is shown
 
 ### LRF-B16 What answered it
 
@@ -206,6 +208,12 @@ WHEN a record of a run holds, in a field of type `enum`, a word that the engine 
 - GIVEN a pause that an `event` decision answered WHEN what answered it is written THEN the decision reads `event`
 - GIVEN a word that the engine does not write there, followed by `:` and a declared unit WHEN the line is written THEN the word is in no report
 
+### LRF-B24 A report of a defect record names no check and no judge that did not fail it
+
+WHEN the loop builds a report of a finding of a defect record ([PPD-B17](post-pass-defect-records.spec.md)) that holds no failed id THE loop SHALL write no line that says a check failed it or a judge blocked it.
+
+- GIVEN such a finding at a unit with no failed check and no block WHEN its issue and its "seen again" comment are read THEN neither holds a line that names a judge's block or a failed check, and the requirement line names the criterion
+
 ## Acceptance criteria
 
 - LRF-AC1 (LRF-B1, LRF-B2): A fixture lists every field of the title, the labels and each section of a filed issue body and of a "seen again" comment with its type from the closed list, the fields of a fixture filing are exactly those listed, each value that it writes is admitted by the type of its field (the operating system's name and its release being two fields), and a field that would hold the text of a judge's answer fits no type
@@ -220,6 +228,7 @@ WHEN a record of a run holds, in a field of type `enum`, a word that the engine 
 - LRF-AC10 (LRF-B3, LRF-B21): A fixture run whose records hold a canary word as an item, as a failed id and as a blocker that no declaration names, in the name of a session of a map unit that holds the item and as the alias of its thread leaves each canary in no report and the failed id in the findings the run leaves, and a criterion that the workflow declares, the thread's id and the name of a session of a unit that is no map unit are written
 - LRF-AC11 (LRF-B23): A check that reads the engine's own definition of each word it writes for the way a unit is entered and for a decision finds each word in the closed list of its field and fails for a word that the list lacks; a fixture run log in which a unit was entered by a join, by a rerun and by a trip back from a declared unit, and a fixture ledger in which pauses were answered by an `event`, an `answer` and an applied deadline, show each of those words in the report
 - LRF-AC12 (LRF-B3): Against a fake code host, the name of an output that a unit declares, named by a judgement's `defect_in`, is written in a report, and the name of an output that no unit declares is in no report
+- LRF-AC13 (LRF-B24, LRF-B13, LRF-B15): Against a fake code host, the issue of a fixture `defect:<kind>:<criterion>` finding with no judge block names the criterion as its requirement, holds no line of a judge's block or a failed check, and shows its run cost as figures in USD with their words and no raw structure
 
 ## Open questions
 

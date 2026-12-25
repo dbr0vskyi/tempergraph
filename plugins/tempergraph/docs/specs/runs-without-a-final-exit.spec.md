@@ -11,6 +11,7 @@ Split from [self-improvement](self-improvement.spec.md) by capability, keeping i
 - `friction-filing-decisions.spec.md`: a finding files by the count only on a majority of its recorded answers (FFD-B1); the judge is told that attribution can file by the count (FFD-B6)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11)
+- `loop-cause-identity.spec.md`: which recorded answers count for a finding's key ids (CID-B4)
 - `lost-runner-hand-over.spec.md`: the hand-over verb (LRH-B2)
 - `run-detail-document.spec.md`: health (RDD-B14)
 - `self-improvement.spec.md`: the loop child and its friction judge (SIL-B17, SIL-B18)
@@ -52,7 +53,7 @@ WHEN a thread reaches a final exit while an earlier ticket of the thread waits f
 
 ### SIL-B49 A recorded answer of the friction judge is used
 
-WHEN a loop child is handed a finding for whose fingerprint an earlier loop of its thread recorded an answer of the friction judge (SIL-B36) THE loop child SHALL decide the finding on that answer without asking the judge about it, so that the thread adds one answer for the fingerprint to those FFD-B1 counts.
+WHEN a loop child is handed a finding for whose fingerprint an earlier loop of its thread recorded an answer of the friction judge (SIL-B36) that counts for its key ids ([CID-B4](loop-cause-identity.spec.md)) THE loop child SHALL decide the finding on that answer without asking the judge about it, so that the thread adds one answer for it to those FFD-B1 counts.
 
 - GIVEN a thread whose first loop child, held by autonomy `record`, recorded an answer attributed at 0.9 for a pause finding, and that finished with the hold lifted WHEN its loop child runs THEN the judge's prompt holds no row for that fingerprint, one issue is filed and the thread's `loop.jsonl` holds one answer for the fingerprint
 - GIVEN that recorded answer not attributed WHEN the finished thread's loop child runs THEN the finding is recorded `not_attributed`, no issue is filed and the judge is not asked
@@ -199,7 +200,7 @@ WHEN `handover` cannot write the ledger row of a lost runner's segment THE engin
 - SIL-AC55 (SIL-B45): A fixture of two paused segments and a final one gives a friction judge prompt with three sections headed by exit code and reason, each with its own record-kind counts and blocking criterion ids, and none holding a canary word placed in the text of a record
 - SIL-AC57 (SIL-B47): A fixture thread stopped at a pause under autonomy `record` and finished with the hold lifted hands its second loop child the pause's finding, files one issue for it when its judge attributed it at 0.9, and its judge was asked about it once in all; a fixture thread whose first loop child's judge session failed hands the finding to its next final exit, whose judge is asked about it; a fixture thread whose last final exit was held hands no loop its pause findings when the hold is lifted; a fixture thread of a workflow that declares `loop_dry_run` `true`, stopped at a pause and finished after a resume with `--no-dry-run`, hands its second loop child the pause's finding and files one issue for it when its judge attributed it at 0.9
 - SIL-AC58 (SIL-B48): A fixture thread with two final exits before the first ticket's loop child has started, and the same with the first ticket claimed, gives the second ticket none of the fingerprints of the first ticket's pause findings, and the friction judge is asked about each of those findings once
-- SIL-AC59 (SIL-B49): A fixture loop child handed a pause finding that an earlier loop child of its thread recorded an answer for puts no row for it in the friction judge's prompt, decides it on that answer and leaves one answer for the fingerprint in the thread's `loop.jsonl`, and a finding with no recorded answer is put to the judge
+- SIL-AC59 (SIL-B49): A fixture loop child handed a pause finding that an earlier loop child of its thread recorded an answer for puts no row for it in the friction judge's prompt, decides it on that answer and leaves one answer for the fingerprint in the thread's `loop.jsonl`, and a finding with no recorded answer that counts for its key ids is put to the judge
 - SIL-AC60 (SIL-B37): A fixture decision given with `--reason judge_error` gives a friction judge prompt that names the operator reason `judge_error` for the finding of the paused segment, and one given with no reason gives a prompt that says no operator reason was given
 - SIL-AC61 (SIL-B50): The prompt that a fixture friction judge session receives when a finding of a paused segment is in it holds the sentence of SIL-B50
 - SIL-AC62 (SIL-B51): A fixture thread of two paused segments and a final one, whose paused-segment findings are some with and some without a segment start, gives every one of them its row and each paused segment its section, and a fixture finding made within the second of its segment's `run_exit` is bound to that segment

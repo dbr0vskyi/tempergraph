@@ -9,6 +9,7 @@ When a finding of a cause in the environment files and when it is only recorded.
 - `friction-causes.spec.md`: a `proceed` that an operator calls environmental (FRC-B7, FRC-B14)
 - `friction-filing-decisions.spec.md`: a finding names a failing thing (FFD-B17); the ids a finding holds as failed (FFD-B20)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
+- `loop-cause-identity.spec.md`: the findings a count takes for a finding's key ids (CID-B4)
 - `self-improvement.spec.md`: class and side (SIL-B11); the pattern rule's window and machine count (SIL-B3), which counts class `fault` only (SIL-B46); the repository of a side (SIL-B18)
 
 ## Does not own
@@ -44,7 +45,7 @@ WHEN such a finding's fingerprint is recorded on at least `environment.min_machi
 
 ### ENC-B4 The machines are counted over findings of any class
 
-WHEN the loop counts the machines that recorded a fingerprint for ENC-B2 or ENC-B3 THE loop SHALL count them as [SIL-B3](self-improvement.spec.md) counts machines, except that it counts the exit's own finding and the earlier findings of the fingerprint whatever their class (SIL-B46 counts class `fault` only), and compare the count with the parameter `environment.min_machines` (2, provenance `default_no_data`, [IMD-B23](improvement-data.spec.md)).
+WHEN the loop counts the machines that recorded a fingerprint for ENC-B2 or ENC-B3 THE loop SHALL count them as [SIL-B3](self-improvement.spec.md) counts machines, except that it counts the exit's own finding and the earlier findings of the fingerprint that [CID-B4](loop-cause-identity.spec.md) counts, whatever their class (SIL-B46 counts class `fault` only), and compare the count with `environment.min_machines` (2, provenance `default_no_data`, [IMD-B23](improvement-data.spec.md)).
 
 - GIVEN earlier findings of a fingerprint, one of class `infra` on one machine and one of class `designed` on another WHEN the machines are counted THEN they count two
 - GIVEN an earlier finding of class `infra` on the machine of the exit's own finding WHEN the machines are counted THEN they count one
@@ -53,5 +54,5 @@ WHEN the loop counts the machines that recorded a fingerprint for ENC-B2 or ENC-
 ## Acceptance criteria
 
 - ENC-AC1 (ENC-B1): A fixture run whose check fails the criteria `a` and `b` marked environmental and pauses leaves on its unit `environmental` of class `infra` and side `workflow` with `failed` `a` and `b` and a remedy that names the check and neither a prompt nor a step, and a check failure that is not marked environmental leaves no such finding
-- ENC-AC2 (ENC-B2, ENC-B4): Against a fake code host, fixture `infra:connection` findings of one unit in three runs under three requests on one machine and an `answer_overrode:environment` finding on one machine are each recorded `local` with `machines` 1 and file no issue and no comment, and an earlier finding recorded 31 days before leaves its machine out of the count
+- ENC-AC2 (ENC-B2, ENC-B4): Against a fake code host, fixture `infra:connection` findings of one unit in three runs under three requests on one machine and an `answer_overrode:environment` finding on one machine are each recorded `local` with `machines` 1 and file no issue and no comment, and an earlier finding recorded 31 days before, or one of other key ids, leaves its machine out of the count
 - ENC-AC3 (ENC-B3, ENC-B4): Against a fake code host, fixture findings `infra:spawn_failed` and `environmental` with `failed` `a`, each recorded on two machines, one of them with a judge that answered not attributed, each file one issue to the repository of its side with the reason `recurring` and `machines` 2, and an earlier finding of class `designed` on a second machine counts that machine

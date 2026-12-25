@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from tempergraph.improve import params, report_sets
+from tempergraph.improve import events, params, report_sets
 from tempergraph.model import flow
 
 Klass = Literal["fault", "infra", "designed"]
@@ -687,7 +687,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
         ids = check_counts.get(key, {})
         return [(c, i) for i, c in sorted(ids.items())] if len(ids) >= 2 else [(n, "")]
 
-    return [{"unit": u, "cause": code, "count": cnt, **({"child": ch} if ch else {}),
+    found = [{"unit": u, "cause": code, "count": cnt, **({"child": ch} if ch else {}),
             **({"executor": ex} if ex else {}),
             **({"repeat_class": repeat_class(signals[(ch, u, code, ex)]),
                 "signals": dict(sorted(signals[(ch, u, code, ex)].items()))}
@@ -702,4 +702,6 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                if error_classes.get((ch, u, code, ex)) else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),
             **({"executor_version": versions[(ch, u, code, ex)]} if (ch, u, code, ex) in versions else {})}
-            for (ch, u, code, ex), n in out.items() for cnt, cid in split((ch, u, code, ex), n)] + _answers(records, ivs)
+            for (ch, u, code, ex), n in out.items() for cnt, cid in split((ch, u, code, ex), n)]
+    events.attach(found, records)  # OEV-B2: the event numbers of each finding; an answered pause's finding has none
+    return found + _answers(records, ivs)

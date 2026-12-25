@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import defect_figures, loop_summary, params
+from tempergraph.improve import defect_figures, loop_summary, mutes, params
 from tempergraph.improve.loop_reads import Reads
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
@@ -174,7 +174,8 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
             "skipped_daily_cap": sum(1 for r in loop if r.get("kind") == "loop_skipped"
                                      and r.get("reason") == "daily_cap"),
             "proposal_skips": _proposal_skips(loop),
-            "proposal_volume": _proposal_volume(funnel, props, spend, loop)}
+            "proposal_volume": _proposal_volume(funnel, props, spend, loop),
+            "mutes": mutes.for_workflow(mutes.listing(root), workflow)}  # MUT-B3: whatever the window
 
 
 def _proposal_volume(funnel: Mapping[str, Any], props: Sequence[Mapping[str, Any]], spend: Mapping[str, Any],
@@ -268,6 +269,8 @@ def text(doc: Mapping[str, Any]) -> str:
                                              f" with the runs since)") + f", waiting {e['waiting']}")
         lines.append("  time to fix: " + (f"median {t['value']} days over {t['fixes']} fixes"
                                           if t["value"] is not None else f"{NOT_ENOUGH} ({t['fixes']} fixes)"))
+        for m in w.get("mutes") or ():  # MUT-B3: no line for a workflow with no mute
+            lines.append("  " + mutes.line(m))
         h = w.get("hold_unavailable")
         if isinstance(h, dict):
             lines.append(f"  hold  {w['workflow']}: unavailable for {h['passes']} consecutive passes since {h['since']}")

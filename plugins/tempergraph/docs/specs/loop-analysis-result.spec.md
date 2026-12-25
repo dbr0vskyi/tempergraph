@@ -9,7 +9,8 @@ A cause analysis ([CAN](cause-analysis.spec.md)) leaves a local record of where 
 - `cause-analysis.spec.md`: the record of an analysis and its fields (CAN-B17, CAN-B29, CAN-B32); the newest analysis of a cluster (CAN-B24)
 - `improvement-proposals.spec.md`: the cluster that holds a finding (PRP-B12)
 - `loop-filing-state.spec.md`: a dry run keeps a draft of each write a filing would send (LFS-B9)
-- `loop-issues.spec.md`: the open issue of a cause (ISS-B7); the bound on "seen again" comments (ISS-B13)
+- `loop-issues.spec.md`: the open issue of a cause (ISS-B7)
+- `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B2)
 - `loop-report-fields.spec.md`: every field of a report is declared (LRF-B1); an enum is a word of a closed list (LRF-B4)
 - `loop-report-requirement-and-place.spec.md`: a path is admitted only from a judgement's places (LRRP-B2)
 
@@ -17,7 +18,7 @@ A cause analysis ([CAN](cause-analysis.spec.md)) leaves a local record of where 
 
 - What an analysis session asks, checks and records: `cause-analysis.spec.md`
 - Which clusters exist and which finding belongs to which: `improvement-proposals.spec.md`
-- Which issue a cause goes to and the bound on "seen again" comments: `loop-issues.spec.md`
+- Which issue a cause goes to: `loop-issues.spec.md`
 - The closed list of types and what each admits: `loop-report-fields.spec.md`
 - What the check of a built report refuses: `loop-report-gate.spec.md`
 
@@ -63,14 +64,14 @@ WHEN the loop writes the place of an analysis or of one of its sub-causes THE lo
 
 ### LAR-B6 The comment is not a "seen again" comment
 
-WHEN the loop adds the comment of LAR-B1 THE loop SHALL add it whatever the number of "seen again" comments that the issue got in the UTC day, and SHALL not count it among them ([ISS-B13](loop-issues.spec.md)).
+WHEN the loop adds the comment of LAR-B1 THE loop SHALL add it as a comment of its own, apart from the issue's running comment ([SAC-B2](loop-seen-again-comment.spec.md)), and count it as no sighting.
 
-- GIVEN an issue that got its "seen again" comment of the UTC day WHEN a recorded analysis of its cluster is written THEN the issue gets the analysis comment
-- GIVEN an issue that got an analysis comment today WHEN a "seen again" comment is due THEN it is added as the bound of ISS-B13 says, as if no analysis comment had been written
+- GIVEN an issue with a running comment WHEN a recorded analysis of its cluster is written THEN the issue gets the analysis comment and the running comment is unchanged
+- GIVEN an issue that got an analysis comment WHEN a sighting files THEN the running comment, not the analysis comment, is edited or added and its count does not include it
 
 ## Acceptance criteria
 
 - LAR-AC1 (LAR-B1, LAR-B3): Against a fake code host, a fixture open loop issue of a cause whose cluster has a `recorded` analysis gets one comment holding its remedy class, place, confidence and the share of each sub-cause, a second filing of that cause in the same thread and in another writes nothing more, a newer `recorded` analysis gets one more comment, and a dry run adds no comment and keeps a draft of it
 - LAR-AC2 (LAR-B2): Against a fake code host, a fixture cause whose cluster has no analysis, one whose newest analysis is `refused` after an earlier `recorded` one, and one whose newest is `no_cause_found` get no analysis comment
 - LAR-AC3 (LAR-B4, LAR-B5): Against a fake code host, a fixture `recorded` analysis whose cause sentence, candidate change and test, candidate file names and cited ids hold a canary word leaves the canary in no title, label, body or comment, the comment holds the analysis's id as a digest, and a place that is a path of the package reads `withheld` in a report to the run's own repository and to another one, while the word `engine` is written
-- LAR-AC4 (LAR-B6): Against a fake code host, an issue that got its "seen again" comment of the UTC day still gets the analysis comment, and an issue that got an analysis comment today still gets the "seen again" comment of the day
+- LAR-AC4 (LAR-B6): Against a fake code host, an issue with a running comment gets the analysis comment beside it, unchanged, and a sighting on an issue that got an analysis comment edits or adds the running comment and does not count the analysis comment

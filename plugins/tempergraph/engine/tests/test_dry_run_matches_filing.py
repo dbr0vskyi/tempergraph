@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.improve import filing, params, record
+from tempergraph.improve import filing, record
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.store.layout import run_dir
 
@@ -58,22 +58,24 @@ def _person_issue(host: Sent, root: Path) -> None:
 
 
 def _token_issue(host: Sent, root: Path) -> None:
-    """A person's open issue names the cause by a word only, with a canary and a mention in its text (PBD-B7)."""
-    _person(host, f"bug: {CAUSE} {CANARY}", f"it is slow, ask @someone {CANARY}")
+    """A person's open issue shares a field (the failed criterion) with the cause, and holds a canary and a mention
+    in its text (PBD-B7)."""
+    _person(host, f"bug: {CAUSE} {CANARY}", f"it is slow, c-fixture fails, ask @someone {CANARY}")
 
 
 def _two_token_issues(host: Sent, root: Path) -> None:
     _token_issue(host, root)
-    _person(host, f"{CAUSE} again {CANARY}", f"@someone {CANARY}")
+    _person(host, f"{CAUSE} again {CANARY}", f"c-fixture @someone {CANARY}")
 
 
-def _comment_bound(host: Sent, root: Path) -> None:
-    """The open loop issue has had the day's bound of comments from other threads of the state root (ISS-B13)."""
+def _running_comment(host: Sent, root: Path) -> None:
+    """The open loop issue holds the loop's running comment, recorded in the state root: a filing edits it."""
     n = seed(host, [], closed_days_ago=None, people=0)
-    log = run_dir(root, "demo", "EARLIER") / "loop.jsonl"
-    log.parent.mkdir(parents=True, exist_ok=True)
-    row = {"kind": "issue_commented", "ts": DAY.isoformat().replace("+00:00", "Z"), "repo": REPO, "number": n}
-    log.write_text((json.dumps(row) + "\n") * int(params.value("seen_again.max_per_issue_per_day")), encoding="utf-8")
+    host.add_comment(REPO, n, "Sightings: 1", "other", DAY.isoformat())
+    path = root / "improve" / "seen-again-comments.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({REPO: {str(n): {"number": n, "comment_id": host.thread[-1]["id"], "count": 1,
+                                                "units": ["draft"]}}}), encoding="utf-8")
 
 
 def _closed_duplicate(host: Sent, root: Path) -> None:
@@ -92,7 +94,7 @@ CASES: dict[str, Case] = {
     "pre_bind_comment": (_person_issue, {}, "would_bind", "commented"),
     "token_candidate_is_listed": (_token_issue, {}, "would_file", "filed"),
     "two_token_candidates_are_listed": (_two_token_issues, {}, "would_file", "filed"),
-    "comment_capped": (_comment_bound, {}, "comment_capped", "comment_capped"),
+    "edit_of_the_running_comment": (_running_comment, {}, "would_comment", "comment_edited"),
     "closed_duplicate_binding": (_closed_duplicate, {}, "would_comment", "commented"),
     "muted_by_not_planned": (_not_planned, {}, "would_file", "muted"),
     "issue_capped_create": (_new, {"issue_cap": 0}, "would_file", "capped"),
@@ -156,11 +158,9 @@ def test_lfs_ac14_a_dry_run_records_what_a_filing_of_the_same_findings_publishes
     drafts = _drafts(dry_root)
     assert not _drafts(real_root)  # a filing keeps no draft
 
-    if real_op in ("muted", "comment_capped"):  # a filing publishes nothing: no draft, and the record says why
+    if real_op == "muted":  # a filing publishes nothing: no draft, and the record says why
         assert not real_host.sent and not filing.Outbox.at(real_root).entries()
         assert not drafts and "draft" not in rec
-        if real_op == "comment_capped":
-            assert rec == pub  # the same record, with the issue's number and the repository
         return
 
     (draft,) = drafts
@@ -171,6 +171,9 @@ def test_lfs_ac14_a_dry_run_records_what_a_filing_of_the_same_findings_publishes
         published = {"op": kept["op"], "repo": kept["repo"], "title": kept["title"], "labels": kept["labels"],
                      "body": kept["body"]}
         assert pub["title"] == rec["title"] and pub["repo"] == rec["repo"]
+    elif real_op == "comment_edited":  # the draft's text is the text the filing sent as the edit
+        published = {"op": "comment", "repo": REPO, "number": pub["number"], "body": real_host.thread[-1]["text"]}
+        assert "capped" not in rec
     else:
         (published,) = real_host.sent
         assert "capped" not in rec
@@ -228,12 +231,13 @@ def test_pbd_ac7_a_token_candidate_is_listed_by_number_and_never_written_on(
     dry, real, dry_host, real_host, dry_root, real_root = _both(tmp_path, monkeypatch, name)
     assert [r["op"] for r in dry] == ["would_file"] and [r["op"] for r in real] == ["filed"]
     assert not dry_host.sent and not dry_host.comments and not real_host.comments
-    assert [w["op"] for w in real_host.sent] == ["create"] and real[0]["related"] == numbers
+    assert [w["op"] for w in real_host.sent] == ["create"] and [
+        (r["ref"], r["source"], r["fields"]) for r in real[0]["related"]] == [(f"#{n}", "open_issue", ["criterion"]) for n in numbers]
     (draft,) = _drafts(dry_root)
     logs = "".join(p.read_text(encoding="utf-8") for root in (dry_root, real_root) for p in root.rglob("loop.jsonl"))
     for body in (draft["body"], real_host.sent[0]["body"]):
         section = body.split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].strip().splitlines()
-        assert section == [f"- #{n}" for n in numbers]
+        assert section == [f"- #{n} (open_issue): criterion" for n in numbers]
         assert CANARY not in body and "@" not in body
     assert CANARY not in logs and "@someone" not in logs
     assert not any(r.get("op") in ("would_bind", "prebound") for r in [*rows_of(dry_root, 1), *rows_of(real_root, 1)])

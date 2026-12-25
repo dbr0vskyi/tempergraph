@@ -149,7 +149,9 @@ def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set
         seen = True
         if cid in done:
             continue
-        had = mine.get(cid, [])
+        # CID-B7: a keyed cluster with none of its own takes the latest proposal made without key ids
+        had = mine.get(cid) or sorted(mine.get(str(c.get("keyless_cluster_id")), []),
+                                      key=lambda d: str(d.get("at") or ""))[-1:]
         if any(d.get("state") in LIVE_STATES for d in had):
             skipped.append(("live_proposal", cid))
             continue
@@ -206,6 +208,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
         bad = [str(b) for b in t.get("level_unreadable") or ()]
         note("loop_skipped", step="propose", reason=skip, **({"unreadable": bad} if bad and skip == "level" else {}))
         return out
+    from tempergraph.improve import existing_work
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
     from tempergraph.package.loader import load
@@ -279,6 +282,17 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                     note("loop_skipped", step="propose", reason="no_cluster")
                 return out
             done.add(str(cl["cluster_id"]))
+            # LOP-B17, LOP-B19 to LOP-B21: no second draft for a cause that live work covers, none when the look fails
+            work = existing_work.look(root, spec, cl, host, str(t.get("issue_repository") or spec.issue_repository or ""), now)
+            if work.live:
+                note("loop_skipped", step="propose", reason="work_exists", cluster=cl["cluster_id"],
+                     found=work.found(), **({"unread": work.unread} if work.unread else {}))
+                continue
+            if work.unread:
+                note("loop_skipped", step="propose", reason="error", cluster=cl["cluster_id"],
+                     error="could not read " + ", ".join(work.unread), unread=work.unread)
+                continue
+            cl = {**cl, "cause_key": work.key}
             ex = registry.get(str(t.get("executor") or spec.default_executor))
             have = left()
             if have is not None and "cost_cap_usd" not in ex.capabilities().session_options:
@@ -288,6 +302,8 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                               effort=str(t.get("effort") or "max"), author="loop",
                               cap_usd=None if have is None else max(have, 0.0))
             rec["author"] = "loop"
+            rec["cause_key"] = work.key
+            rec["found"] = work.found()  # LOP-B20
             rec.pop("reserved_usd", None)
             prp.save(root, rec)
             out["proposal"] = out["proposal"] or rec.get("proposal_id")

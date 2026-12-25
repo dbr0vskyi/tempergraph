@@ -128,6 +128,28 @@
       "line": "A paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption.",
       "group": "Judges and evals",
       "note": "A paid measurement records every trial and judge session as it ends, keeps the judges' reasons in the state root, where `evals reasons` reads them, and can be continued with `evals run --continue`. A trial that waits for a person keeps its material. `author verify` tells five `measured` states apart, and a package may declare `installed_files` for its case workspaces."
+    },
+    {
+      "id": "E0.14.0-7",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The loop opens one issue for one event, names a cause by what failed, honours a comment that says duplicate of an issue on any close, and holds no sighting back.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "issues, mutes, bindings and records made before this version keep their meaning and are not rewritten; the setting seen_again.max_per_issue_per_day is gone and nothing sets it"
+      },
+      "proof": [
+        "OEV-AC2",
+        "CID-AC2",
+        "BND-AC1",
+        "SAC-AC3"
+      ],
+      "line": "One issue for one event, causes told apart by what failed, a duplicate-of comment honoured on any close, and no sighting held back.",
+      "group": "Improvement loop",
+      "note": "The findings of one event make one report. Two failing checks are two causes with their own count, mute and issue, while older issues still take their sightings. A comment that says duplicate of an issue binds the cause on any close reason. Every sighting on an open issue is counted on one running comment, with no daily bound. improve mutes lists what a mute held back, improve preview shows what the rules would do with stored findings, and a new issue lists related issues, pull requests and proposals."
     }
   ],
   "release": {

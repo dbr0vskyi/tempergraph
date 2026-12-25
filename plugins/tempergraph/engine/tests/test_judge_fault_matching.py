@@ -55,9 +55,9 @@ def seeded_named(base: str) -> MemoryCodeHost:
 
 
 def run_loop(repo: Path, host: MemoryCodeHost, base: str, dry_run: bool = False, catch_all: bool = False,
-             which: tuple[str, ...] | None = None, prefix: str = "R") -> list[dict[str, Any]]:
+             which: tuple[str, ...] | None = None, prefix: str = "R", keyless: bool = False) -> list[dict[str, Any]]:
     """Three threads under three requests, each with the findings of `which` ("named", "catch"), then the loop child
-    over the last thread: one pass of the filing over all of them."""
+    over the last thread: one pass of the filing over all of them. A `keyless` catch-all has no key id."""
     which = which or (("catch",) if catch_all else ("named",))
     root = state_root_path(repo)
     for n in range(1, 4):
@@ -65,13 +65,15 @@ def run_loop(repo: Path, host: MemoryCodeHost, base: str, dry_run: bool = False,
         if "named" in which:
             lines.append(finding(f"{prefix}-{n}", f"{base}:c1", n))
         if "catch" in which:  # a real catch-all finding of the pause names the criteria of the named ones
-            lines.append({**finding(f"{prefix}-{n}", CATCH_ALL[base], n), "named": ["c1"], "failed": ["c1"]})
+            lines.append({**finding(f"{prefix}-{n}", CATCH_ALL[base], n), "named": [] if keyless else ["c1"],
+                          "failed": ["c1"]})
         write_findings(root, WF, f"{prefix}-{n}", f"{WF}/{prefix}-{n}", lines)
     task = f"{prefix}-3"
     lines = read_findings(root, WF, task)
     ticket: dict[str, Any] = {"ticket_id": f"w-{task}", "thread": f"{WF}/{task}", "workflow": WF, "task_id": task,
                               "state_root": str(root), "issue_repository": REPO, "dry_run": dry_run,
                               "executor": "claude", "fingerprints": sorted({x["fingerprint"] for x in lines}),
+                              "declared": ["c1", "c2"],  # as a run's ticket holds its criterion ids, so a title shows them
                               "lenses": {"friction": True, "outcome": False}}
 
     def friction_judge(req: Any) -> Any:  # attributes each finding it is asked about (a catch-all; never a named one)
@@ -171,6 +173,44 @@ def test_jff_b11_the_named_finding_in_a_later_pass_joins_the_issue_the_catch_all
     run_loop(repo, host, base, which=("catch",), prefix="C")
     run_loop(repo, host, base, which=("named",), prefix="N")
     assert len(host.issues) == 1 and host.comments
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_ac8_a_catch_all_of_another_criterion_does_not_take_the_named_finding(repo: Path, base: str) -> None:
+    """JFF-AC8 (JFF-B13): the catch-all's key id is `c2`, so the named finding of `c1` opens its own issue."""
+    other = {**finding("X", CATCH_ALL[base], 0), "named": ["c2"], "failed": ["c2"]}
+    host = seeded(base)
+    host.issues[0]["body"] = (f"<!-- {filing.marker(other['fingerprint'])} -->\n"
+                              f"<!-- tempergraph:cause={filing.cause_key(other)} -->\n")
+    run_loop(repo, host, base)
+    assert len(host.issues) == 2 and not host.comments
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_ac8_a_named_issue_closed_as_not_planned_mutes_the_catch_all(repo: Path, base: str) -> None:
+    """JFF-AC8 (JFF-B13): closed 5 days before with no named duplicate."""
+    host = seeded_named(base)
+    host.close(REPO, 1, "not_planned", (datetime.now(UTC) - timedelta(days=5)).isoformat())
+    results = run_loop(repo, host, base, catch_all=True)
+    assert len(host.issues) == 1 and [r["op"] for r in results] == ["muted"]
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+@pytest.mark.parametrize("closed", [False, True])
+def test_jff_ac8_a_catch_all_with_no_key_id_meets_the_issue_of_a_named_finding(repo: Path, base: str,
+                                                                               closed: bool) -> None:
+    """JFF-AC8 (JFF-B13): open, the named issue takes the sighting; closed as not planned 5 days before, it mutes."""
+    host = MemoryCodeHost()
+    run_loop(repo, host, base, which=("named",), prefix="N")
+    if closed:
+        host.close(REPO, host.issues[0]["number"], "not_planned",
+                   (datetime.now(UTC) - timedelta(days=5)).isoformat())
+    results = run_loop(repo, host, base, which=("catch",), prefix="C", keyless=True)
+    assert len(host.issues) == 1
+    if closed:
+        assert [r["op"] for r in results] == ["muted"]
+    else:
+        assert host.comments
 
 
 def test_jff_b11_a_defect_record_finding_and_a_judge_fault_finding_of_one_criterion_stay_two_causes() -> None:
