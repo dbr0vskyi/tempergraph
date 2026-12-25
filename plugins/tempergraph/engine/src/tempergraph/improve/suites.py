@@ -662,7 +662,7 @@ def _trial_files(repo: Path, work: Path, branch: str) -> Iterator[Path | None]:
         try:
             yield folder
         finally:
-            gitmod.git(["worktree", "remove", "--force", "--end-of-options", str(folder)], repo, check=False)
+            gitmod.git(["worktree", "remove", "--end-of-options", str(folder)], repo, check=False)
 
 
 def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path, registry: Any, trial: int,
