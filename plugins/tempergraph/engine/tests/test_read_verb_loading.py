@@ -67,7 +67,7 @@ def loaded_by(repo: Path, monkeypatch: pytest.MonkeyPatch, *argv: str) -> tuple[
     ("status", "first"),
     ("why", "first"),
 ])
-def test_a_thread_read_loads_only_its_own_package(  # RVL-AC1
+def test_a_thread_read_loads_only_its_own_package(  # RVL-AC1, AC 1
         world: dict[str, Path], repo: Path, monkeypatch: pytest.MonkeyPatch, argv: tuple[str, ...]) -> None:
     code, packages = loaded_by(repo, monkeypatch, *argv)
     assert code == 0

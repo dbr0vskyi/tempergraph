@@ -93,7 +93,7 @@ def test_lgd_ac1_a_thread_with_no_decision_says_so_and_exits_0(repo: Path) -> No
     assert code == 0 and doc["decisions"] == [] and doc["left_out"] == 0
 
 
-def test_lgd_ac2_five_of_seven_decisions_a_left_out_line_and_the_full_command_last(repo: Path) -> None:  # LGD-AC2
+def test_lgd_ac2_five_of_seven_decisions_a_left_out_line_and_the_full_command_last(repo: Path) -> None:  # LGD-AC2, AC 5
     thread = _written(repo, "T-7", _attempts(7))
     code, text, err = cli(repo, None, "why", thread, "--decisions")
     assert code == 0, err

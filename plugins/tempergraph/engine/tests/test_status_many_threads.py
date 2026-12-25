@@ -101,7 +101,7 @@ def logs_of(seen: dict[str, list[str]], workflow: str) -> list[str]:
     return [p for p in seen["open"] if f"/runs/{workflow}/" in p and p.endswith("run.jsonl")]
 
 
-def test_attention_leaves_finished_threads_closed(store: Path) -> None:  # LOS-AC10 (LOS-B24, LOS-B26)
+def test_attention_leaves_finished_threads_closed(store: Path) -> None:  # LOS-AC10 (LOS-B24, LOS-B26), AC 2
     doc, seen = attention(store)
     assert [i["thread_id"] for i in doc["items"]] == ["other/P-1"]  # the paused thread is listed, read in full
     assert logs_of(seen, "other"), "the paused thread's run log is read"

@@ -64,7 +64,7 @@ CASES = [
 
 
 @pytest.mark.parametrize(("argv", "want"), CASES)
-def test_plr_ac1_events_prints_exactly_the_records_the_options_select(  # PLR-AC1
+def test_plr_ac1_events_prints_exactly_the_records_the_options_select(  # PLR-AC1, AC 6
         repo: Path, argv: tuple[str, ...], want: dict[str, Any]) -> None:
     recs = _log(repo)
     code, text, err = cli(repo, None, "events", THREAD, "--json", *argv)
