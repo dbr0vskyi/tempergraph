@@ -1568,32 +1568,37 @@ def _keep_unread(p: Mapping[str, Any], outbox: Outbox, results: list[dict[str, A
                     "title": p.get("title"), "list": unread})
 
 
-_CATCH_ALL = {"judge_unread_place": "escalation:unread_place", "judge_unverifiable": "gap_escalation",
-              "judge_repeated_block": "escalation:block_repeat"}  # JFF-B11: the catch-all cause of the same pause
+_CATCH_ALL = causes.CATCH_ALL
+_NAMED = {cause: base for base, cause in _CATCH_ALL.items()}
 
 
-def _companion(f: Mapping[str, Any]) -> tuple[str, str] | None:
-    """JFF-B11: the (fingerprint, cause key) of the catch-all finding of the same pause at the same unit, for a
-    finding of a judge fault cause that has one; None for any other finding."""
-    base = str(f.get("cause") or "").split(":", 1)[0]
-    cause = _CATCH_ALL.get(base)
-    if cause is None:
-        return None
+def _companions(f: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """JFF-B11: the (fingerprint, cause key) of each finding of the same pause at the same unit that the issue of this
+    one may already be filed under: the catch-all of a judge fault finding, and the judge fault findings that a
+    catch-all finding names in `named`, whichever of them filed first. Empty for any other finding."""
+    cause_ = str(f.get("cause") or "")
+    base = cause_.split(":", 1)[0]
+    if base in _CATCH_ALL:
+        causes_ = [_CATCH_ALL[base]]
+    elif cause_ in _NAMED:
+        causes_ = [f"{_NAMED[cause_]}:{cid}" for cid in f.get("named") or ()]
+    else:
+        return []
     side, workflow, unit = f.get("side"), f.get("workflow"), f.get("unit")
-    fp = hashlib.sha256(f"{side}|{workflow}|{cause}|{unit}".encode()).hexdigest()[:16]
-    return fp, cause_key({"side": side, "workflow": workflow, "cause": cause})
+    return [(hashlib.sha256(f"{side}|{workflow}|{c}|{unit}".encode()).hexdigest()[:16],
+             cause_key({"side": side, "workflow": workflow, "cause": c})) for c in causes_]
 
 
 def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str,
-                companion: tuple[str, str] | None = None) -> Mapping[str, Any] | None:
+                companions: Sequence[tuple[str, str]] = ()) -> Mapping[str, Any] | None:
     """SIL-B2, ISS-B7: the oldest open issue holding one of the fingerprints' lines, else one holding the cause
-    key's line; JFF-B11: the companion's fingerprint and cause key are read besides the finding's own."""
+    key's line; JFF-B11: the companions' fingerprints and cause keys are read besides the finding's own."""
     order = sorted(issues, key=lambda i: int(i.get("number") or 0))
-    marks = [_marker_line(fp) for fp in fps] + ([_marker_line(companion[0])] if companion else [])
+    marks = [_marker_line(fp) for fp in fps] + [_marker_line(c[0]) for c in companions]
     by_fp = [i for i in order if _holds(i, marks)]
     if by_fp:
         return by_fp[0]
-    causes_ = [_cause_line(key)] + ([_cause_line(companion[1])] if companion else [])
+    causes_ = [_cause_line(key)] + [_cause_line(c[1]) for c in companions]
     return next((i for i in order if _holds(i, causes_)), None)
 
 
@@ -1932,8 +1937,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
     opened, failed = listed[(repo, "open")]
     if failed:
         note = "search_failed"  # retried once; the create then waits (ICAP-B7 under a cap, ICAP-B21 under none)
-    companion = _companion(ds[0].candidate.finding)  # JFF-B11
-    match = _match_open(opened or [], fps, key, companion)
+    companions = _companions(ds[0].candidate.finding)  # JFF-B11
+    match = _match_open(opened or [], fps, key, companions)
     regression: int | None = None
     source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
     has_target = False  # BND-B1: a binding to a target wins over a pre-bind
@@ -1941,7 +1946,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         if (repo, "closed") not in listed:
             listed[(repo, "closed")] = _read(host, repo, "closed")
         closed, cfailed = listed[(repo, "closed")]
-        extra = [_marker_line(companion[0]), _cause_line(companion[1])] if companion else []
+        extra = [x for c in companions for x in (_marker_line(c[0]), _cause_line(c[1]))]
         mine = [i for i in closed or [] if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key), *extra])]
         last = max(mine, key=_closed_at) if mine else None
         if cfailed:

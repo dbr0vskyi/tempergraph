@@ -61,6 +61,8 @@ def test_gjf_ac7_a_paused_thread_shows_each_grade_not_met(repo: Path) -> None:  
     assert (grades["w1"]["severity"], grades["w1"]["fix"]) == ("warning", "rewrite")
     # RDD-B15: a place is clipped to 200 characters, an evidence to 400
     assert grades["w1"]["place"].startswith("notes.md:2 ") and len(grades["w1"]["place"]) <= 200
+    # a place is cut at an entry of its list, never inside one, and the entries left out are counted
+    assert grades["w1"]["place"] == "notes.md:2 (+1 left out)"
     assert grades["w1"]["evidence"] == WHOLE + "-w"
     assert grades["w2"]["evidence"] == "the judge gave none" and grades["w2"]["fix"] == "add a heading"
 

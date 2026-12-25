@@ -13,6 +13,7 @@ Split from [self-improvement](self-improvement.spec.md) by capability, keeping i
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11)
 - `lost-runner-hand-over.spec.md`: the hand-over verb (LRH-B2)
 - `run-detail-document.spec.md`: health (RDD-B14)
+- `self-improvement.spec.md`: the loop child and its friction judge (SIL-B17, SIL-B18)
 - `session-review.spec.md`: review setting (SRV-B13); signals and what they read (SRV-B16)
 - `supervision-metrics.spec.md`: touches (SUP-B9)
 - `worktree-mode.spec.md`: what a resume compares (WTR-B28)
@@ -131,6 +132,21 @@ WHEN the loop child binds a finding to the segment it was made in, for the frict
 - GIVEN a finding made in the whole second in which its segment exited, the `run_exit` record being timed 0.7 seconds into that second WHEN it is bound THEN it belongs to that segment and not to the one before
 - GIVEN a finding that records no segment start and whose time cannot be read WHEN the judge is asked about it THEN it has no row (SIL-B40)
 
+### SIL-B36 The loop records what its friction judge answered
+
+WHEN the friction judge's session ends THE loop child SHALL write in the `loop_judged` record an `answers[]` entry for each finding the judge answered for, holding the finding's fingerprint, `confidence` and `attributed` and no other part of the reply, and an empty `answers[]` when it answered for none.
+
+- GIVEN a judge that answers for two of three findings, one attributed at 0.5 and one not attributed at 0.7 WHEN the child ends THEN `loop_judged` holds two `answers[]` entries with those fingerprints, confidences and attributions and none for the third finding
+- GIVEN a judge reply that explains each answer in a sentence WHEN the child ends THEN no word of an explanation is in `loop.jsonl`
+- GIVEN a judge session that fails WHEN the child ends THEN `loop_judged` holds an empty `answers[]`
+
+### SIL-B38 No text of a run reaches the friction judge or the loop's log
+
+WHEN the loop child asks the friction judge about findings THE loop child SHALL put no request text, no text of feedback or of a ruling, no content of the run's outputs and no content of a workspace file in the judge's prompt or in the thread's `loop.jsonl`.
+
+- GIVEN a thread whose request, feedback, a ruling, an output and a workspace file each hold a distinct word WHEN the loop child asks the friction judge about its findings THEN none of the five words is in the judge's prompt or in `loop.jsonl`
+- GIVEN a segment that ended in a final exit and holds a finding of cause `gap_escalation` at unit `review` WHEN the judge's prompt is built THEN it names the finding's fingerprint, cause, class, side, unit and count, and the counts of the record kinds of `review` with the ids of the criteria that blocked it
+
 ### SIL-B29 A lost runner is a final exit
 
 WHEN `handover` (LRH-B2) selects a thread whose lock is not held, whose newest segment started and wrote no `run_exit` (a runner killed, crashed or timed out, [RDD-B14](run-detail-document.spec.md)) and whose newest record is at most `lost_runner.window_days` ([IMD-B23](improvement-data.spec.md)) days old, THE engine SHALL treat that segment as a final exit with exit code 5 and reason `runner_lost`, writing the records of SIL-B8 and starting the loop under SIL-B1, SIL-B10 and SIL-B31.
@@ -193,3 +209,5 @@ WHEN `handover` cannot write the ledger row of a lost runner's segment THE engin
 - SIL-AC26 (SIL-B31): A fixture thread whose lost runner started the loop and that is resumed, lost a second time and handed over a second time leaves a second `runner_lost` ledger row and no second ticket
 - SIL-AC27 (SIL-B31): A fixture thread whose lost runner started the loop and that is then resumed and finishes has two tickets in all, one for each end
 - SIL-AC28 (SIL-B32): With a fixture ledger that cannot be written, `handover` on a fixture lost runner leaves no finding, ticket or `run_exit` and starts no session, and a later `handover` on a ledger that can be written records the segment
+- SIL-AC38 (SIL-B36): A fixture loop child whose judge answers for two of three findings leaves a `loop_judged` record whose `answers[]` holds the fingerprint, `confidence` and `attributed` of those two and no other text of the reply, and a child whose judge session fails leaves an empty `answers[]`
+- SIL-AC44 (SIL-B38): In a fixture thread whose request, feedback, a ruling, an output and a workspace file each hold a distinct canary word, no canary word is in the friction judge's prompt or in `loop.jsonl`, and the prompt holds the fingerprint, cause, class, side, unit and count of each finding

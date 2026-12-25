@@ -4,6 +4,7 @@ Against a fake code host; no live session, no real code host."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -45,19 +46,31 @@ def seeded(base: str, *, closed_days_ago: int | None = None) -> MemoryCodeHost:
     return host
 
 
-def run_loop(repo: Path, host: MemoryCodeHost, base: str, dry_run: bool = False) -> list[dict[str, Any]]:
+def seeded_named(base: str) -> MemoryCodeHost:
+    """A host holding the loop issue that the named finding of `base`'s pause filed before its catch-all."""
+    f = finding("X", f"{base}:c1", 0)
+    host = seeded(base)
+    host.issues[0]["body"] = f"<!-- {filing.marker(f['fingerprint'])} -->\n<!-- tempergraph:cause={filing.cause_key(f)} -->\n"
+    return host
+
+
+def run_loop(repo: Path, host: MemoryCodeHost, base: str, dry_run: bool = False,
+             catch_all: bool = False) -> list[dict[str, Any]]:
     root = state_root_path(repo)
-    cause = f"{base}:c1"
+    cause = CATCH_ALL[base] if catch_all else f"{base}:c1"
     for n in range(1, 4):
-        write_findings(root, WF, f"R-{n}", f"{WF}/R-{n}", [finding(f"R-{n}", cause, n)])
+        line = finding(f"R-{n}", cause, n)
+        write_findings(root, WF, f"R-{n}", f"{WF}/R-{n}", [{**line, "named": ["c1"], "failed": ["c1"]} if catch_all else line])
     lines = read_findings(root, WF, "R-3")
     ticket: dict[str, Any] = {"ticket_id": "w-R-3", "thread": f"{WF}/R-3", "workflow": WF, "task_id": "R-3",
                               "state_root": str(root), "issue_repository": REPO, "dry_run": dry_run,
                               "executor": "claude", "fingerprints": sorted({x["fingerprint"] for x in lines}),
                               "lenses": {"friction": True, "outcome": False}}
 
-    def friction_judge(req: Any) -> Any:
-        return answer("```json\n{\"findings\": []}\n```", session_id="loop")
+    def friction_judge(req: Any) -> Any:  # attributes each finding it is asked about (a catch-all; never a named one)
+        asked = [ln.split("`")[1] for ln in req.prompt.splitlines() if ln.startswith("- `") and "cause" in ln]
+        rows = [{"fingerprint": fp, "confidence": 0.9, "attributed": True} for fp in asked]
+        return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
 
     return child.process(ticket, registry(standin("claude", judges=[friction_judge])), host)["results"]
 
@@ -108,3 +121,22 @@ def test_jff_ac6_a_dry_run_decides_the_same(repo: Path) -> None:
     assert len(host.issues) == 1 and not host.comments
     assert not any(r.get("op") == "would_file" for r in results)
     assert any(r.get("op") == "would_comment" for r in results)
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_ac6_the_catch_all_finding_comments_on_the_open_issue_of_its_named_finding(repo: Path, base: str) -> None:
+    """JFF-B11 whichever filed first: no second issue opens, and the catch-all does file when no issue exists."""
+    control = MemoryCodeHost()
+    run_loop(repo, control, base, catch_all=True)
+    assert len(control.issues) == 1  # the catch-all files by its own count, so the next assertion is not empty
+    host = seeded_named(base)
+    run_loop(repo, host, base, catch_all=True)
+    assert len(host.issues) == 1
+    assert [c["number"] for c in host.comments] == [1]
+
+
+def test_jff_b11_a_defect_record_finding_and_a_judge_fault_finding_of_one_criterion_stay_two_causes() -> None:
+    """The defect finding of a criterion and the judge fault finding of the same criterion at one unit are told apart
+    by cause, fingerprint and cause key, so no issue of one is matched to the other."""
+    defect, fault = finding("T", "defect:stray_file:c1", 1), finding("T", "judge_unread_place:c1", 1)
+    assert defect["fingerprint"] != fault["fingerprint"] and filing.cause_key(defect) != filing.cause_key(fault)

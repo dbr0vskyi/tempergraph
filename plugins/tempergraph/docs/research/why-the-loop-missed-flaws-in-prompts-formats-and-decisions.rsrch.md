@@ -20,7 +20,7 @@ It extends [research `does-the-improvement-loop-find-what-a-reviewer-finds`](doe
 
 | # | Source | Type | Where |
 |---|---|---|---|
-| S1 | The friction judge's input and the rule that no run text reaches it | Spec, code | [SIL-B17, SIL-B38](../specs/self-improvement.spec.md); `engine/src/tempergraph/improve/child.py` (`prompt`, line 241) |
+| S1 | The friction judge's input and the rule that no run text reaches it | Spec, code | [SIL-B17](../specs/self-improvement.spec.md), [SIL-B38](../specs/runs-without-a-final-exit.spec.md); `engine/src/tempergraph/improve/child.py` (`prompt`, line 241) |
 | S2 | The reviewer's condensed view, its intent clip and the category catalog | Spec, code | [SRV-B17, SRV-B19, SRV-B22](../specs/session-review.spec.md); `improve/review.py` (`INTENT_CHARS = 12_000`, line 38) |
 | S3 | What the prompt audit and prompt lint check | Spec, code, run | [PRA](../specs/prompt-audit.spec.md) Purpose and PRA-B5, PRA-B11; [LIF-B12](../specs/lifecycle-and-evals.spec.md); `model/prompt_lint.py`; `tempergraph audit` and `tempergraph audit prompts` run on `plugins/temperspec-tgraph` at main `fd4e2417` |
 | S4 | The session digest's counters | Code | `improve/digest.py` (`files_reread` line 284, `undeclared_used` line 288) |

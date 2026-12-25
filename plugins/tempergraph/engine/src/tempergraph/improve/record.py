@@ -246,7 +246,7 @@ def child_owner(parent: str, path: Any, kids: Mapping[str, Any]) -> dict[str, An
 
 
 ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "repeat_class", "signals",
-                 "failed", "errors", "sessions", "repeat_facts", "pause_seqs")  # ids only: `repeat_class` and `signals`
+                 "failed", "errors", "sessions", "repeat_facts", "pause_seqs", "named")  # ids only: `repeat_class` and `signals`
 # (RPC-B1: words and numbers), `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2), `repeat_facts` (JFF-B5:
 # counts) and `pause_seqs` (JFF-B7: the record numbers of the pauses those count)
 

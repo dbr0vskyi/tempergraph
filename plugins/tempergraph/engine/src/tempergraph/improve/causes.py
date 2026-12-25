@@ -274,6 +274,8 @@ def _median(values: list[float]) -> float | None:
     return v[mid] if len(v) % 2 else (v[mid - 1] + v[mid]) / 2
 
 
+CATCH_ALL = {"judge_unread_place": "escalation:unread_place", "judge_unverifiable": "gap_escalation",
+             "judge_repeated_block": "escalation:block_repeat"}  # JFF-B11: the catch-all cause of the same pause
 KINDS_OF_CAUSE = ("defect_elsewhere", "paused", "judge_unread", "unchanged", "repeated")  # RPC-B3 to RPC-B7
 SIGNALS = (*KINDS_OF_CAUSE, "repaired", "unrecorded")  # RPC-B2: the fixed list, in the order a repeat is read
 REPEAT_CAUSES = ("check_fail", "judge_blocked", "trip_back", "loop_budget_spent")  # RPC-B1
@@ -491,6 +493,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     out: dict[tuple[str, str, str, str], int] = {}
     last_judged: dict[tuple[str, str, str], Mapping[str, Any]] = {}  # the unit's last judgement record, by item
     repeat_facts: dict[tuple[str, str, str, str], dict[str, dict[str, int]]] = {}
+    named_ids: dict[tuple[str, str, str, str], set[str]] = {}  # a catch-all finding: the judge fault criteria beside it
     repeat_seqs: dict[tuple[str, str, str, str], list[int]] = {}  # the pauses those facts are of (JFF-B7)
     classes: dict[tuple[str, str, str, str], str] = {}
     versions: dict[tuple[str, str, str, str], str] = {}  # executor causes carry the CLI version (SIL-AC4)
@@ -589,6 +592,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                               - {""}) if base else ():  # JFF-B1: beside the catch-all finding of the same pause
                 code = f"{base}:{cid}"
                 add(unit, code)
+                named_ids.setdefault((child, unit, CATCH_ALL[str(base)], ""), set()).add(cid)  # JFF-B11, either order
                 failed_ids.setdefault((child, unit, code, ""), set()).add(cid)
                 if base == "judge_repeated_block" and id(r) in where:
                     if isinstance(r.get("seq"), int):
@@ -693,6 +697,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                else {}),
             **({"repeat_facts": repeat_facts[(ch, u, code, ex)]} if (ch, u, code, ex) in repeat_facts else {}),
             **({"pause_seqs": repeat_seqs[(ch, u, code, ex)]} if (ch, u, code, ex) in repeat_seqs else {}),
+            **({"named": sorted(named_ids[(ch, u, code, ex)])} if named_ids.get((ch, u, code, ex)) else {}),
             **({"errors": sorted(error_classes[(ch, u, code, ex)])[:MAX_FAILED]}
                if error_classes.get((ch, u, code, ex)) else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),

@@ -106,11 +106,12 @@ WHEN a gate pauses a run with the reason `unresolved_gap`, `unread_place` or `bl
 
 ### JFF-B11 A named finding matches the issue of its pause's catch-all cause
 
-WHEN a finding made under JFF-B1 would file or comment THE loop SHALL match the loop's issues, open and closed (ISS-B3, ISS-B4, ISS-B7), on its own fingerprint and cause key and also on those of the catch-all finding of the same pause at the same unit (JFF-B10), so that the issue of the catch-all cause is the issue of the finding and no second issue opens.
+WHEN a finding made under JFF-B1 would file or comment THE loop SHALL match the loop's issues, open and closed (ISS-B3, ISS-B4, ISS-B7), on its own fingerprint and cause key and also on those of the catch-all finding of the same pause at the same unit (JFF-B10), so that the issue of the catch-all cause is the issue of the finding and no second issue opens, and the catch-all finding, which names the criteria of the named ones, matches the issue of a named finding that filed before it.
 
 - GIVEN an open loop issue that holds the fingerprint line of `escalation:unread_place` at gate `a` and a finding `judge_unread_place:c1` at `a` that files WHEN filing runs THEN the issue gets the comment that ISS-B7 gives an open issue and no issue opens
 - GIVEN that issue closed as not planned 10 days ago and no open issue WHEN the finding files THEN it is recorded `muted` with that issue's URL
 - GIVEN no issue of the catch-all cause WHEN the finding files THEN one issue opens with the finding's own fingerprint and cause lines
+- GIVEN an open loop issue of `judge_unread_place:c1` at gate `a` and a catch-all finding `escalation:unread_place` at `a` that names `c1` WHEN it files THEN the issue gets the comment and no issue opens
 
 ### JFF-B12 No text of a judge reaches these findings or what is made from them
 

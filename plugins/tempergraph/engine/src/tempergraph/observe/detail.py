@@ -758,11 +758,24 @@ def _artifact_path(spec: WorkflowSpec, values: Mapping[str, Any], unit: Any, key
     return str(p if p.is_absolute() or not ws else Path(ws) / p)
 
 
+def _clip_place(text: str, limit: int = TEXT_CLIP) -> str:
+    """RDD-B15: a place cut at an entry of its list, never inside a path, with the number of entries left out; the first
+    entry stays whole whatever its length."""
+    entries = text.split()
+    if len(" ".join(entries)) <= limit:
+        return " ".join(entries)
+    kept = 1
+    while kept < len(entries) and len(" ".join(entries[:kept + 1])) + len(f" (+{len(entries) - kept - 1} left out)") <= limit:
+        kept += 1
+    return f"{' '.join(entries[:kept])} (+{len(entries) - kept} left out)"
+
+
 def _grade_view(g: Mapping[str, Any]) -> dict[str, Any]:
     """GJF-B12: one kept grade as the detail document shows it, scrubbed and clipped as RDD-B15 says: an evidence and a
     fix to 400 characters, every other text to 200."""
     return {**{k: clip(scrub(str(g.get(k))), EVIDENCE_CLIP if k in ("evidence", "fix") else TEXT_CLIP)
-               for k in ("criterion", "severity", "status", "evidence", "place", "fix")},
+               for k in ("criterion", "severity", "status", "evidence", "fix")},
+            "place": _clip_place(scrub(str(g.get("place")))),
             **({"replaced": True} if g.get("replaced") else {})}
 
 
