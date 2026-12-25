@@ -205,12 +205,12 @@ def _e(value: Any) -> str:
 
 STEP_ORDER = (  # the order in which the workflow runs its steps; a step it does not list follows, by name
     "triage", "discovery_short", "read_gap", "ask_owner", "discovery", "plan", "expand", "phase", "code",
-    "regeneration", "independent_review", "outcome",
+    "regeneration", "independent_review", "review_verdict", "outcome",
 )
 STEP_WORDS = {
     "triage": "Triage", "discovery_short": "Short discovery", "read_gap": "Gap reading", "ask_owner": "Owner questions",
     "discovery": "Discovery", "plan": "Planning", "expand": "Plan expansion", "phase": "Phased coding", "code": "Coding",
-    "regeneration": "Regeneration", "independent_review": "Independent review", "outcome": "Outcome check",
+    "regeneration": "Regeneration", "independent_review": "Independent review", "review_verdict": "Review verdict", "outcome": "Outcome check",
 }
 CAUSE_WORDS = {
     "loop_budget": "Loop limit reached",
@@ -224,6 +224,11 @@ CAUSE_WORDS = {
     "no_change": "Step changed nothing",
     "check_repeat": "Check failed the same way again",
     "machine_busy": "Machine busy with another run",
+    "unread_place": "Judge failed a file it had not opened",
+    "block_repeat": "Same blocker came back",
+    "no_place": "Judge could not say where the fault is",
+    "cannot_be_met": "Criterion cannot be met as written",
+    "upstream": "A dependency was not ready",
     "unparsed": "Reply could not be read",
     "outcome_no_serving_unit": "Outcome check had no step to send back to",
 }
@@ -803,7 +808,8 @@ def _compare(data: dict[str, Any]) -> str:
             + "".join(rows) + "</ul>\n"
             '<p class="note">Each row has its own scale from zero. Engine and workflow versions changed together and '
             "the tasks of the runs differ, so this shows what the runs of each version needed, not what a version "
-            "caused. Versions of fewer than 10 runs show counts only, in the tables.</p>")
+            "caused. From 23 December 2026 some runs used Claude Sonnet 5.6 instead of 5.5 and cost more, so a rise in cost "
+            "after that date is not the engine's alone. Versions of fewer than 10 runs show counts only, in the tables.</p>")
 
 
 def _versions(data: dict[str, Any]) -> str:
