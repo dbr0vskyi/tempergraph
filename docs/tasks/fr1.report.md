@@ -17,7 +17,7 @@
 
 ## Verification
 
-The plan's three commands were not run by the phases. They are run once, through the gate's preview, after this report is written.
+The plan's three commands were not run by the phases. In the last visit the gate's preview was started once and was stopped at the session shell's background time limit, after about 20 minutes, with no output, so it gave no result for either suite. The gate runs the three commands itself.
 
 The phases' own runs, as their notes give them:
 
@@ -33,14 +33,20 @@ This visit:
 - The engine's release-content and version-places test files: 64 passed.
 - `ruff check plugins/temperspec-tgraph`: passed.
 
+The visit after the gate's failed suites:
+
+- The package's comparison-outcome, comparison-run, no-time, base-failures and outcome-pause test files: 71 passed, after the OGT-AC31 case failed first.
+- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
+
 ## Deviations
 
-- Phase 2: the message of a failure compared by a whole base run no longer lists the new names; they are on the command's names line. A failing command with tests that passed again also gets a pass finding that names them (FTC-B9). The second-run test helper has a `base_files` option.
+- Phase 2: a failing command with tests that passed again also gets a pass finding that names them (FTC-B9). The second-run test helper has a `base_files` option. The phase had also dropped the new names from the message of a failure compared by a whole base run; the join put them back (below).
 - Phase 4: the per-command body of `_run_commands` moved into a helper `_run_one`. When a command is held back, `code_check` replaces the finding of the base runs for `ts-code-without` with a "not decided" one that names the failed run-first command, so it reads as the other two criteria do.
 - Phase 5: the README section heading is now "A command that fails at the gate". `stamp.json` was not regenerated, because no row names it.
 - Join: the previous review found that the release summary and highlights of `plugins/temperspec-tgraph/changes/0.11.0.json` did not mention the no-time wording (row 5.7). The highlights now state it, with the counts and the `run_first`, `long_commands`, `names` and `run_named` declarations.
 - Join: the `line` of entry `E0.11.0-2` in the same file had more than 25 words and failed `test_change_notes_content.py`; it is shortened.
 - Join: every no-time test entered at a private function, so one test through the code gate's check was added to `test_failing_test_no_time.py` (the file of rows 2.7 and 2.12 to 2.17) for AC 5.
+- Join: the gate's suites failed on `test_failing_test_comparison_outcome.py` (OGT-AC31), a file no row names and no phase ran. The run log cuts the outcome check's evidence before the names line, so the failing test was no longer named there. The message of a failure compared by a whole base run names the new tests again, counted as on the names line (`checks.py`, row 2.20).
 
 ## Specs read outside the plan
 

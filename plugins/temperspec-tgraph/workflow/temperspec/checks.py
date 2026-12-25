@@ -3582,9 +3582,9 @@ def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, st
                 "fail", f"{_names_line(cmd, gate)}; no failing test was read at the base commit")
     old = set(there)
     fresh = [n for n in gate if n not in old]
-    if fresh:
-        return (f"caused by the change: {len(fresh)} failing at the gate and not at the base", "fail",
-                _names_line(cmd, fresh, len(gate)))
+    if fresh:  # the message names them too: a log that cuts the evidence short still says which test (OGT-AC31)
+        return (f"caused by the change: {len(fresh)} failing at the gate and not at the base: "
+                f"{_new_names(fresh, len(gate))}", "fail", _names_line(cmd, fresh, len(gate)))
     only = len(old - set(gate))
     return ("environmental: every failing test at the gate also fails at the base commit", "environmental",
             f"{label}: {len(gate)} failing at the gate, {len(there)} at the base; every one at the gate also fails at "
