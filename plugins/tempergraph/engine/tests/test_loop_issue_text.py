@@ -13,6 +13,7 @@ from tempergraph.improve.filing import Candidate, Outbox, decide
 
 from .test_filing import finding
 from .test_loop_issues import NOW, REPO, section
+from .test_loop_title_key_ids import bare
 
 RECORDS: list[dict[str, Any]] = [
     {"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00", "engine_version": "0.3.0", "workflow_version": "v@1"},
@@ -39,9 +40,9 @@ def test_lrf_ac5_a_declared_criterion_shows_and_an_undeclared_word_is_redacted(t
     file_one(host, tmp_path, cand_declaring(own, cause="judge_blocked:cites-sources"))
     file_one(host, tmp_path, cand_declaring(own, fp="cd" * 8, cause="judge_blocked:k4w7"))
     declared_issue, undeclared_issue = host.issues
-    assert declared_issue["title"] == "[loop] demo: judge_blocked:cites-sources"
+    assert bare(declared_issue["title"]) == "[loop] demo: judge_blocked:cites-sources"
     assert "`judge_blocked:cites-sources`" in section(declared_issue["body"], "## Summary")
-    assert undeclared_issue["title"] == "[loop] demo: judge_blocked:redacted"
+    assert bare(undeclared_issue["title"]) == "[loop] demo: judge_blocked:redacted"
     assert "k4w7" not in undeclared_issue["title"] + undeclared_issue["body"]
     assert "`judge_blocked:redacted`" in section(undeclared_issue["body"], "## Summary")
 
@@ -51,7 +52,7 @@ def test_lrf_ac5_a_code_the_list_lacks_shows_its_code_and_redacted(tmp_path: Pat
     file_one(host, tmp_path, cand_declaring({"workflow": "demo", "units": ["draft"], "criteria": ["zz9"]},
                                             cause="never_seen_code:zz9", side="engine"))
     (issue,) = host.issues
-    assert issue["title"] == "[loop] demo: never_seen_code:redacted" and "zz9" not in issue["body"]
+    assert bare(issue["title"]) == "[loop] demo: never_seen_code:redacted" and "zz9" not in issue["body"]
 
 
 def file_one(host: MemoryCodeHost, tmp_path: Path, c: Candidate) -> list[dict[str, Any]]:
@@ -88,7 +89,7 @@ def test_lit_ac3_a_cause_detail_that_is_no_id_shows_as_redacted(tmp_path: Path, 
     d = decide(c, [], REPO)
     file_one(host, tmp_path, c)
     issue = host.issues[0]
-    assert issue["title"] == "[loop] demo: check_fail:redacted"
+    assert bare(issue["title"]) == "[loop] demo: check_fail:redacted"
     assert "`check_fail:redacted`" in section(issue["body"], "## Summary")
     assert "@" not in issue["body"] and "two words" not in issue["body"] and "/a/path" not in issue["body"]
     # the fingerprint and the cause key are those of the cause as it is
@@ -123,14 +124,14 @@ def test_lit_ac3_a_detail_that_is_an_id_and_a_cause_with_no_detail_show_as_they_
     host = MemoryCodeHost()
     file_one(host, tmp_path, cand(fp="a1" * 8, cause="check_fail:draft"))
     file_one(host, tmp_path, cand(fp="b2" * 8, cause="retry_burst"))
-    assert host.issues[0]["title"] == "[loop] demo: check_fail:draft"
-    assert host.issues[1]["title"] == "[loop] demo: retry_burst"
+    assert bare(host.issues[0]["title"]) == "[loop] demo: check_fail:draft"
+    assert bare(host.issues[1]["title"]) == "[loop] demo: retry_burst"
 
 
 def test_lit_ac3_a_workflow_name_with_an_at_sign_is_left_out_of_the_title(tmp_path: Path) -> None:  # LIT-AC3, AC 1
     host = MemoryCodeHost()
     file_one(host, tmp_path, cand(workflow="de@mo", cause="retry_burst"))
-    assert host.issues[0]["title"] == "[loop] retry_burst"
+    assert bare(host.issues[0]["title"]) == "[loop] retry_burst"
     assert "@" not in host.issues[0]["body"]
 
 

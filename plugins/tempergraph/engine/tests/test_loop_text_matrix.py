@@ -22,6 +22,7 @@ from .test_cause_bindings_run import DAY, seed, set_day
 from .test_cli import cli
 from .test_loop_child import friction_ticket, judge_says
 from .test_loop_issues import MARKER_LINE, MINE, pkg, trialled  # noqa: F401 - `pkg` is a fixture
+from .test_loop_title_key_ids import bare
 from .test_outbox_verbs import _set_cap
 from .test_run import registry
 
@@ -84,7 +85,7 @@ def test_lit_every_text_of_an_automatic_send_has_the_line_and_no_mention(  # LIT
     root = tmp_path / "own" / ".tempergraph"
     assert [r["op"] for r in exit_of(root, 1, own)] == ["filed"]
     (issue,) = own.issues
-    assert issue["title"] == "[loop] demo: unknown_tool_name:redacted"
+    assert bare(issue["title"]) == "[loop] demo: unknown_tool_name:redacted"
     assert issue["body"].splitlines()[0] == AUTO and issue["body"].splitlines()[1].startswith("<!-- tempergraph:fp=")
     assert {"tempergraph-loop", "machine-filed"} <= set(issue["labels"])
     assert [r["op"] for r in exit_of(root, 2, own)] == ["commented"]  # its fingerprint is still read: no second issue
@@ -170,7 +171,7 @@ def test_lit_an_old_entry_the_loop_sends_itself_has_the_line_and_no_mention(  # 
     old_comment = host.comments[0]["body"]
     assert old_comment.splitlines()[0] == AUTO and "@" not in old_comment and bindings.is_loop_comment(old_comment)
     old_issue = next(i for i in host.issues if "aaaabbbbccccdddd" in i["body"])
-    assert old_issue["title"] == "[loop] demo: unknown_tool_name:redacted"
+    assert bare(old_issue["title"]) == "[loop] demo: unknown_tool_name:redacted"
     assert old_issue["body"].splitlines()[0] == AUTO and "@" not in old_issue["body"]
     assert {"tempergraph-loop", "machine-filed"} <= set(old_issue["labels"])
 

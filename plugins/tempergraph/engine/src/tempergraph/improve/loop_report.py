@@ -175,7 +175,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
                                      and r.get("reason") == "daily_cap"),
             "proposal_skips": _proposal_skips(loop),
             "proposal_volume": _proposal_volume(funnel, props, spend, loop),
-            "mutes": mutes.for_workflow(mutes.listing(root), workflow)}  # MUT-B3: whatever the window
+            "mutes": mutes.for_workflow(mutes.listing(root, reads=reads), workflow)}  # MUT-B3: whatever the window
 
 
 def _proposal_volume(funnel: Mapping[str, Any], props: Sequence[Mapping[str, Any]], spend: Mapping[str, Any],

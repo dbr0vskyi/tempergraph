@@ -11,6 +11,7 @@ from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
 from tempergraph.improve.filing import Decision, Outbox, decide
 
 from .test_filing import friction
+from .test_loop_title_key_ids import bare
 
 REPO = "team/notes"
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
@@ -125,7 +126,7 @@ def test_icap_ac3_a_cap_of_two_opens_the_first_two_causes(tmp_path: Path) -> Non
     host, box = host_at(), Outbox.at(tmp_path)
     res = run(causes(5), host, box, 2)
     assert [r["op"] for r in res] == ["filed", "filed", "capped", "capped", "capped"]
-    assert [i["title"] for i in host.issues] == ["[loop] demo: cause_0", "[loop] demo: cause_1"]
+    assert [bare(i["title"]) for i in host.issues] == ["[loop] demo: cause_0", "[loop] demo: cause_1"]
     assert len(box.entries()) == 3
 
 
@@ -216,8 +217,8 @@ def test_icap_ac6_each_capped_result_holds_the_cap_and_the_count(tmp_path: Path)
     res = run(causes(5), host, box, 2)
     assert [r["op"] for r in res] == ["filed", "filed", "capped", "capped", "capped"]
     for n, r in enumerate(res[2:], start=2):
-        assert r == {"op": "capped", "repo": REPO, "fingerprint": f"{n:016x}", "title": f"[loop] demo: cause_{n}",
-                     "issue_cap": 2, "day_count": 2}
+        assert {**r, "title": bare(r["title"])} == {"op": "capped", "repo": REPO, "fingerprint": f"{n:016x}",
+                                                    "title": f"[loop] demo: cause_{n}", "issue_cap": 2, "day_count": 2}
     assert not [r for r in res if r["op"] == "grouped"]
 
 

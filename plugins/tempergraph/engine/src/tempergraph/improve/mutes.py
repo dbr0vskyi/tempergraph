@@ -76,7 +76,7 @@ def _versions_before(root: Path, workflow: str, close: datetime) -> set[str]:
     return seen
 
 
-def listing(root: Path, now: datetime | None = None) -> list[dict[str, Any]]:
+def listing(root: Path, now: datetime | None = None, reads: Any = None) -> list[dict[str, Any]]:
     """MUT-B2, MUT-B4: each muted cause that the machine holds a sighting of and whose mute still runs (`mute.days`
     from the close), oldest close first."""
     now = now or datetime.now(UTC)
@@ -99,11 +99,12 @@ def listing(root: Path, now: datetime | None = None) -> list[dict[str, Any]]:
         rows.append({"workflow": workflow, "cause_key": cause, "repo": repo, "issue": issue,
                      "url": next((s["url"] for s in ss if s.get("url")), None), "since": closed,
                      "sightings": len(ss), "versions": versions, "newer_version": newer})
-    rows += _logged(root, now, days, {(r["repo"], r["issue"]) for r in rows})
+    rows += _logged(root, now, days, {(r["repo"], r["issue"]) for r in rows}, reads)
     return sorted(rows, key=lambda r: (str(r["since"]), str(r["cause_key"]), str(r["repo"])))
 
 
-def _logged(root: Path, now: datetime, days: timedelta, known: set[tuple[str, int]]) -> list[dict[str, Any]]:
+def _logged(root: Path, now: datetime, days: timedelta, known: set[tuple[str, int]], reads: Any = None
+            ) -> list[dict[str, Any]]:
     """MUT-B5: a mute that only the loop logs of the machine know, from before the sightings were kept: its issue, the
     findings its `muted` records of the last `mute.days` held back, and `not recorded` for the close time and the
     versions. A mute that no sighting and no record of the machine names is known to the code host alone."""
@@ -111,7 +112,7 @@ def _logged(root: Path, now: datetime, days: timedelta, known: set[tuple[str, in
 
     found: dict[tuple[str, str, str, int], dict[str, Any]] = {}
     try:
-        logs = Reads(root).all_loop_logs()
+        logs = (reads or Reads(root)).all_loop_logs()
     except OSError:
         return []
     for workflow, _task, records in logs:

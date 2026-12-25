@@ -15,6 +15,7 @@ from tempergraph.improve.filing import Candidate, Outbox, decide
 
 from .test_filing import CANARY, finding
 from .test_loop_issues import NOW, REPO, ago, section
+from .test_loop_title_key_ids import bare
 
 RECORDS: list[dict[str, Any]] = [
     {"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00", "engine_version": "0.3.0", "workflow_version": "v1",
@@ -55,7 +56,7 @@ def test_one_cause_at_three_units_opens_one_issue(tmp_path: Path) -> None:  # IS
     assert len(host.issues) == 1 and not host.comments
     assert [r["op"] for r in res] == ["filed", "grouped", "grouped"] and {r["url"] for r in res} == {host.issues[0]["url"]}
     issue = host.issues[0]
-    assert issue["title"] == "[loop] demo: judge_unread_pass"  # the cause, not one unit
+    assert bare(issue["title"]) == "[loop] demo: judge_unread_pass"  # the cause, not one unit
     summary = section(issue["body"], "## Summary")
     assert "`plan`" in summary and "`expand`" in summary and "`phase`" in summary
     for fp in ("a" * 16, "b" * 16, "c" * 16):

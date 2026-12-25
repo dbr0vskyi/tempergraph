@@ -12,6 +12,7 @@ from tempergraph.improve.codehost import LOOP_LABEL, CodeHostError, MemoryCodeHo
 from tempergraph.improve.filing import Decision, Outbox, decide
 
 from .test_filing import friction
+from .test_loop_title_key_ids import bare
 
 REPO = "team/notes"
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
@@ -115,7 +116,7 @@ def test_icap_ac8_a_waiting_create_is_sent_before_a_new_create(tmp_path: Path) -
     waiting(box, 1, {5: hours(2)}, start=5)
     res = filing.file(causes(1), host, box, issue_cap=1, now=NOW)
     assert [r["op"] for r in res] == ["redelivered", "capped"]
-    assert [i["title"] for i in host.issues] == ["[loop] demo: cause_5"]
+    assert [bare(i["title"]) for i in host.issues] == ["[loop] demo: cause_5"]
     assert [e["fingerprint"] for e in box.entries()] == [f"{0:016x}"]
 
 
@@ -129,7 +130,7 @@ def test_icap_ac8_a_muted_waiting_create_is_dropped_and_takes_no_place(tmp_path:
     host.close(REPO, 1, "not_planned", (NOW - timedelta(days=1)).isoformat())
     res = filing.file([], host, box, issue_cap=1, now=NOW)
     assert [(r["op"], r.get("reason")) for r in res] == [("outbox_dropped", "muted"), ("redelivered", None)]
-    assert [i["title"] for i in host.issues][-1] == "[loop] demo: cause_1" and not box.entries()
+    assert bare([i["title"] for i in host.issues][-1]) == "[loop] demo: cause_1" and not box.entries()
 
 
 def test_icap_ac6_each_waiting_create_that_stays_gets_a_capped_result(tmp_path: Path) -> None:  # ICAP-AC6; AC 6

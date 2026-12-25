@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.improve import filing, record
+from tempergraph.improve import filing, record, running_comment
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.store.layout import run_dir
 
@@ -75,7 +75,9 @@ def _running_comment(host: Sent, root: Path) -> None:
     path = root / "improve" / "seen-again-comments.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({REPO: {str(n): {"number": n, "comment_id": host.thread[-1]["id"], "count": 1,
-                                                "units": ["draft"]}}}), encoding="utf-8")
+                                                "units": ["draft"],
+                                                "digest": running_comment.digest_of("Sightings: 1")}}}),
+                    encoding="utf-8")  # SAC-B12: the text is what the loop wrote
 
 
 def _closed_duplicate(host: Sent, root: Path) -> None:

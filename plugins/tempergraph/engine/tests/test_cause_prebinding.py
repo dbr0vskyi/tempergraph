@@ -17,6 +17,7 @@ from tempergraph.store.layout import run_dir
 
 from .test_cause_bindings_run import CANARY, DAY, rows_of, run_one, seed
 from .test_cause_bindings_run import REPO as TEAM
+from .test_loop_title_key_ids import bare
 
 REPO = "acme/widgets"
 
@@ -596,7 +597,7 @@ def test_pbd_ac8_every_other_group_gives_would_file_records(tmp_path: Path, monk
     host.calls.clear()
     results, _ = run_one(tmp_path, monkeypatch, host, causes=("slow_step", "other_step", "third_step"), ticket=DRY)
     assert _ops(results) == ["would_bind", "would_file", "would_file"]
-    assert results[1]["title"] == "[loop] demo: other_step" and results[2]["title"] == "[loop] demo: third_step"
+    assert bare(results[1]["title"]) == "[loop] demo: other_step" and bare(results[2]["title"]) == "[loop] demo: third_step"
     assert all(r["fingerprint"] and r["reason"] and "note" not in r for r in results[1:])
     assert not {"create", "comment", "reopen"} & set(host.calls)  # ICAP-AC11: `loop_closed` may be read to count
 

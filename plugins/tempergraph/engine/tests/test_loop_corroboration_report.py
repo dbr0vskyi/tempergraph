@@ -10,6 +10,7 @@ from tempergraph.improve.artifact import CATEGORIES
 from tempergraph.improve.filing import Candidate, Decision
 
 from .test_filing import declared_names, finding
+from .test_loop_title_key_ids import bare
 
 C = "zq9canary"
 KEY = "sk-" + "a1" * 12  # shaped like a credential
@@ -46,9 +47,9 @@ def test_the_runs_of_a_finding_are_ids_and_a_credential_shaped_one_is_not_writte
 
 def test_the_category_of_an_artifact_observation_is_a_closed_word_in_the_title() -> None:  # ALN-AC24
     f = finding(cause=f"artifact_observation:{C}", lens="artifact")
-    assert C not in filing.title(f) and filing.title(f).endswith("artifact_observation:redacted")
+    assert C not in filing.title(f) and bare(filing.title(f)).endswith("artifact_observation:redacted")
     g = finding(cause="artifact_observation:prompt_gap", lens="artifact")
-    assert filing.title(g).endswith("artifact_observation:prompt_gap")
+    assert bare(filing.title(g)).endswith("artifact_observation:prompt_gap")
 
 
 def test_the_closed_lists_hold_what_the_engine_writes() -> None:  # LRF-AC9

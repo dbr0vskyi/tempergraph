@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,11 @@ from tempergraph.improve import filing
 from tempergraph.improve.codehost import MemoryCodeHost
 
 from .test_loop_cause_identity import finding, send
+
+
+def bare(title: str) -> str:
+    """The title with the key ids that CID-B8 ends it with taken off."""
+    return re.sub(r" \([^()]*\)$", "", title)
 
 
 def mk(kind: dict[str, Any], **kw: Any) -> dict[str, Any]:
