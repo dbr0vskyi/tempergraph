@@ -248,6 +248,17 @@ def run_row(log: Path, recs: Iterable[dict[str, Any]], segment: int | None = Non
     }
 
 
+def session_outcome(record: dict[str, Any]) -> str:
+    """The engine's word for how the session of an `agent_run` record ended."""
+    if record.get("ok"):
+        return "ok"
+    if record.get("timed_out"):
+        return "timed_out"
+    if record.get("stalled"):
+        return "stalled"
+    return "infra" if record.get("infra_cause") else "failed"
+
+
 def session_rows(log: Path, recs: Iterable[dict[str, Any]], run: dict[str, Any]) -> list[dict[str, Any]]:
     """The `session` rows of one segment, one per `agent_run` (CST-B9): numbers and engine words only."""
     out = []
@@ -256,8 +267,6 @@ def session_rows(log: Path, recs: Iterable[dict[str, Any]], run: dict[str, Any])
             continue
         u = r.get("usage") or {}
         models = sorted((u.get("by_model") or {}).keys())
-        outcome = "ok" if r.get("ok") else "timed_out" if r.get("timed_out") else "stalled" if r.get("stalled") \
-            else "infra" if r.get("infra_cause") else "failed"
         out.append({"row_id": str(uuid.uuid4()), "kind": "session", "schema_version": 1,
                     "machine_id": run.get("machine_id"), "thread_id": run.get("thread_id"),
                     "state_root": run.get("state_root"), "workflow": run.get("workflow"),
@@ -266,7 +275,8 @@ def session_rows(log: Path, recs: Iterable[dict[str, Any]], run: dict[str, Any])
                     "executor": r.get("executor"), "model": models[0] if len(models) == 1 else None,
                     "tokens": {t: u.get(t) for t in TOKENS}, "reported_cost_usd": u.get("reported_cost_usd"),
                     "estimated_cost_usd": u.get("estimated_cost_usd"), "duration_s": r.get("duration_s"),
-                    "slow_host": bool(r.get("slow_host")), "outcome": outcome, "tool_calls": len(r.get("tools") or []),
+                    "slow_host": bool(r.get("slow_host")), "outcome": session_outcome(r),
+                    "tool_calls": len(r.get("tools") or []),
                     "ended_at": r.get("ts")})
     return out
 

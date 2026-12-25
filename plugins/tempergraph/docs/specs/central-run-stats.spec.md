@@ -20,6 +20,10 @@ How run numbers from every repository and every machine end up in one place a pe
 - `telemetry-export.spec.md`: telemetry export
 - `thread-continuation.spec.md`: the criteria a start left out (CTN-B7)
 
+## Does not own
+
+- The other settings, the refusals and the waiting spans of an `otlp` sink: `telemetry-export.spec.md`
+
 ## Behaviours
 
 ### CST-B8 Machine index
@@ -108,9 +112,51 @@ WHEN `stats` totals the rows of a group THE engine SHALL show `criteria_left_out
 
 ### CST-B10 Sinks configured
 
-WHEN sinks are configured in `config/sinks.json` of the home folder or the state root (`{"schema_version": 1, "sinks": [...]}`, none by default, a state-root entry replacing the home entry of the same name) THE engine SHALL read each sink's `name` (a slug), `kind` (`directory`; `otlp` is designed and deferred, [TEL](telemetry-export.spec.md), [ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)), `path` (a folder every machine can write), `include` (a subset of `run`, `heartbeat`, `supervision`, `session`, default the first three, `session` only when named), `user` (`name`, `hash` by default, or `none`) and `repo` (`name` or `hash` by default), and refuse two sinks with one name in the `stats` verbs and skip them in a run.
+WHEN `config/sinks.json` of the home folder or the state root lists sinks, a state-root entry replacing a home one of its name, THE engine SHALL read each sink's `name` (a slug), `kind` (`directory`, or `otlp`, with the settings of [TEL-B49](telemetry-export.spec.md)), `user` (`name`, `hash` by default, or `none`), `repo` (`name` or `hash` by default) and, for a `directory` sink, its `path` (a folder every machine can write) and `include` (by default `run`, `heartbeat`, `supervision`).
+
+- GIVEN a sink `team` in the home file and another `team` in the state root's WHEN a run ends THEN the state root's entry is the one used
+- GIVEN no `sinks.json` WHEN a run ends THEN no sink gets anything
+
+### CST-B27 A file the engine cannot use
+
+WHEN `sinks.json` cannot be read, or holds no `sinks` list, two entries of one name, a name that is no slug, an unknown `kind`, or a `directory` entry without `path` or with a value its settings do not take, THE engine SHALL refuse every sink.
 
 - GIVEN two sinks named `team` WHEN `stats` runs THEN it exits 2
+- GIVEN the same file WHEN a run ends THEN no row is queued for any sink and the run's exit code is unchanged
+- GIVEN a `directory` sink without `path` WHEN `stats flush` runs THEN it exits 2
+
+### CST-B28 A refused `otlp` sink leaves the others
+
+WHEN an `otlp` entry is refused or disabled for a reason that CST-B27 does not list THE engine SHALL leave every other sink in force, in a run and in the `stats` verbs.
+
+- GIVEN a directory sink and an `otlp` sink at a public endpoint WHEN a run ends and `stats flush` runs THEN the directory sink gets the rows
+
+### CST-B29 Rows go to folders only
+
+WHEN rows or heartbeats are queued, delivered or synced THE engine SHALL leave every `otlp` sink out.
+
+- GIVEN an `otlp` sink and a directory sink WHEN a run ends and `stats flush` runs THEN the directory sink gets the rows and no row is queued for the `otlp` sink
+- GIVEN an `otlp` sink WHEN `stats sync` runs THEN nothing is copied for it
+
+### CST-B30 A source that is no folder
+
+WHEN `stats --source` names a sink that is not a configured `directory` sink THE engine SHALL exit 2, saying so.
+
+- GIVEN an `otlp` sink `obs` WHEN `stats --source obs` runs THEN it exits 2
+
+### CST-B31 A failing `otlp` sink is warned about
+
+WHEN sending to an `otlp` sink has failed for 7 days THE engine SHALL show in `status` the warning line of CST-B12 for that sink.
+
+- GIVEN an `otlp` sink whose receiver has refused every send for 8 days WHEN `status` runs THEN it shows one warning line for that sink
+
+### CST-B32 The key of an `otlp` sink
+
+WHEN a thread, user or repository is hashed for an `otlp` sink THE engine SHALL hash it as CST-B11 hashes a row's, with a secret key of that sink on this machine, made once and kept owner-only as the sink's `.key` file in the home folder's `outbox/`.
+
+- GIVEN two processes of one machine WHEN each hashes one thread for the sink THEN the hashes are the same
+- GIVEN two machines with a sink of one name WHEN each hashes one thread THEN the hashes differ
+- GIVEN a run with an `otlp` sink WHEN it is exported THEN no exported byte holds the key
 
 ### CST-B11 Identity and privacy
 
@@ -199,7 +245,7 @@ WHEN a sink's write raises at a run's end THE engine SHALL keep the exit code th
 - CST-AC2 (CST-B9, CST-B14): Cost totals from `stats --source` equal the sum of the local stats rows of each machine for a fixture month
 - CST-AC3 (CST-B14): Readers de-duplicate a fixture with every row delivered twice
 - CST-AC4 (CST-B1): A test with no sink configured asserts no file is created outside the state root and home folder
-- CST-AC5 (CST-B8, CST-B10, CST-B15, CST-B16): The index marks a gone path `missing`, a duplicate sink name is refused, a thin projection is marked, and a stale beat is marked only when it lists a running thread
+- CST-AC5 (CST-B8, CST-B10, CST-B15, CST-B16, CST-B27): The index marks a gone path `missing`, a duplicate sink name is refused, a thin projection is marked, and a stale beat is marked only when it lists a running thread
 - CST-AC6 (CST-B17): After `stats forget` on a fixture whose index lists one state root with a folder and one without, the index lists only the root with a folder
 - CST-AC7 (CST-B18): After `stats forget` on a fixture whose stats of the current month hold rows of a root with a folder and of a root without one, the rows left in those stats are those of the root with a folder and any row an outbox still lists
 - CST-AC8 (CST-B18): `stats forget` leaves the stats of an earlier month as they were
@@ -210,6 +256,10 @@ WHEN a sink's write raises at a run's end THE engine SHALL keep the exit code th
 - CST-AC13 (CST-B23): A row of a root with a folder, appended to the current month's stats while `stats forget` runs, is in the stats when the verb ends
 - CST-AC14 (CST-B24): `stats forget` given `--month`, with or without `--check`, exits 2, says that the verb takes no month and leaves the index and every stats file as they were
 - CST-AC15 (CST-B25, CST-B26): A fixture run through `run` and `resume` with a scripted judge, started with two left-out entries, leaves `criteria_left_out` 2 in its `run` row, stats row and ledger row, equal in the three, and in a sink row as a number with no label or reason, a run that left none out leaves the field in none, and `stats` over both shows `criteria_left_out` 2 for the two runs
+- CST-AC16 (CST-B27, CST-B28): A `sinks.json` with two entries of one name, or with a `directory` entry without `path`, has every sink refused, and one with a refused `otlp` entry still delivers to its other sinks
+- CST-AC17 (CST-B29, CST-B30): With an `otlp` sink and a directory sink, a run's end, `stats flush` and `stats sync` queue and copy rows for the directory sink only, and `stats --source` naming the `otlp` sink exits 2
+- CST-AC18 (CST-B31): After 7 days of failed sends to an `otlp` sink, `status` shows one warning line for it
+- CST-AC19 (CST-B32): Two processes of one home folder give one thread one hash for an `otlp` sink, two home folders give different ones, and the key is in no exported byte
 
 ## Open questions
 

@@ -63,9 +63,10 @@ def add_parsers(sub: Any) -> None:
     _caller_options(lb)
     lb.add_argument("--json", action="store_true", help="print the label as JSON")
     sa = sub.add_parser("stats", help="run statistics per month, for this machine or across machines from a sink")
-    sa.add_argument("action", nargs="?", choices=("flush", "sync", "forget"),
+    sa.add_argument("action", nargs="?", choices=("flush", "sync", "forget", "export"),
                     help="flush: send this machine's waiting rows to the sinks; sync: copy other machines' "
-                         "rows from the sinks; forget: drop state roots whose folders are gone")
+                         "rows from the sinks; forget: drop state roots whose folders are gone; export: send a "
+                         "stored thread, or the threads ended --since a date, as a trace to an `otlp` sink")
     sa.add_argument("--check", action="store_true",
                     help="with forget: print the state roots and rows it would remove and change nothing")
     src = sa.add_mutually_exclusive_group()
@@ -81,6 +82,10 @@ def add_parsers(sub: Any) -> None:
     sa.add_argument("--live", action="store_true",
                     help="the live runs on every machine, from their heartbeats")
     sa.add_argument("--json", action="store_true", help="print the rows as JSON")
+    sa.add_argument("thread", nargs="?", help="with export: the thread, <workflow>/<task id> or its alias")
+    sa.add_argument("--sink", metavar="SINK", help="with export: the `otlp` sink to send to, when there are several")
+    sa.add_argument("--drops", action="store_true",
+                    help="the spans each segment's export sent, dropped and left in the outbox")
     sv = sub.add_parser("supervision", help="the supervision journal and the cost of supervising runs")
     svs = sv.add_subparsers(dest="action")
     hk = svs.add_parser("hook", help="record one host hook event read from standard input; always exits 0")
@@ -400,12 +405,39 @@ def report_text(doc: dict[str, Any]) -> str:
     return "\n".join(out) + "\n"
 
 
+def _stored_thread(env: Any, selector: str) -> str:
+    """The thread `stats export` sends: `<workflow>/<task id>` that the state root holds records of is read as it
+    is, whether or not its workflow is still registered (TEL-B47); an alias or a bare name goes the usual way."""
+    from tempergraph.cli.main import _one, _root
+    from tempergraph.store.layout import run_dir
+
+    workflow, _, task = selector.partition("/")
+    if task and (run_dir(_root(env), workflow, task) / "run.jsonl").is_file():
+        return selector
+    return _one(env, selector)[1]
+
+
 def cmd_stats(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli.main import UsageError, _emit
     from tempergraph.observe import rows, sinks
     from tempergraph.store.layout import ensure_home, home_path
 
     home = home_path()
+    if a.action == "export" or a.drops or a.thread or a.sink:
+        from tempergraph.cli.main import _root
+        from tempergraph.observe.telemetry import verbs
+
+        if a.action != (None if a.drops else "export") or a.drops and (a.thread or a.sink):
+            raise UsageError("a thread and --sink go with `stats export`; --drops takes no action, thread or sink")
+        try:
+            if a.drops:
+                _emit(env, verbs.stats_drops(home, _here(env), since=a.since))
+            else:
+                thread = _stored_thread(env, a.thread) if a.thread else None
+                _emit(env, verbs.stats_export(home, _root(env), thread=thread, since=a.since, sink_name=a.sink))
+        except verbs.Refused as exc:
+            raise UsageError(str(exc)) from exc
+        return 0
     if a.action == "forget":
         from tempergraph.observe import forget
 

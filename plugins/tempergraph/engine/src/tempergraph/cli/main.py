@@ -732,6 +732,19 @@ def _scheduled(env: Env, a: argparse.Namespace) -> None:
     a.profile = list(ticket["profiles"]) or None
 
 
+def _otlp_warnings(env: Env) -> list[dict[str, Any]]:
+    """`run --check` names each `otlp` sink that a run would refuse or disable, as the run's own warning does."""
+    from tempergraph.observe.telemetry import export
+
+    try:
+        from tempergraph.store.layout import home_path
+
+        return [{"code": "otlp_sink", "unit": None, "message": text}
+                for text in export.refusals(home_path(), _root_or_none(env))]
+    except Exception:  # a check never fails for this
+        return []
+
+
 def _aims_warnings(spec: Any, env: Env) -> list[dict[str, Any]]:
     """AIM-B8, AIM-B9: the warnings a workflow's declared aims give in this repository; none when they cannot be read."""
     from tempergraph.improve import aims
@@ -836,7 +849,8 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             doc.update(refusals=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.refusals],
                        warnings=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.warnings]
                        + ([{"code": "long_commands_unused", "unit": None, "message": notice}] if notice else [])
-                       + _aims_warnings(spec, env),  # AIM-B8, AIM-B9
+                       + _aims_warnings(spec, env)  # AIM-B8, AIM-B9
+                       + _otlp_warnings(env),  # TEL-B38, TSX-B3: a sink that would get nothing says why
                        authoring_warnings={"counts": counts, "total": sum(counts.values()),
                                            "command": f"tempergraph validate {spec.name}"},
                        judges=rep.judges, settings_digest=settled.resolved.digest,

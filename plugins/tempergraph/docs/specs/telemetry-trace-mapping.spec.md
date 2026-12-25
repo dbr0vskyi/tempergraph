@@ -12,7 +12,8 @@ What the trace of a run shows and the one table of names it uses: the thread as 
 
 ## Does not own
 
-- Sending, timeouts, drops, the outbox and the export of stored threads: `telemetry-export.spec.md`
+- Sending, timeouts, drops and the outbox: `telemetry-export.spec.md`
+- The export of stored threads: `telemetry-stored-export.spec.md`
 - Metrics and resource attributes: `telemetry-export.spec.md`
 - Which rows marked with a level are sent, to whom, scrubbed and cut: `telemetry-content-levels.spec.md`
 
@@ -138,6 +139,7 @@ WHEN a run pauses THE exporter SHALL add the `pause` event to its `segment` span
 WHEN a resume that carries a decision is exported THE exporter SHALL send an `answer` row as the first child of the resumed segment, linked to the `gate` that paused, with the decision word and the seconds the run waited.
 
 - GIVEN a pause answered 600 s later by the decision `retry` WHEN the resumed segment is exported THEN its first child is an `answer` span with decision `retry` and wait 600, linked to the gate that paused
+- GIVEN a run paused by `--pause-before` and resumed with `--decision proceed`, which writes no `human` record WHEN the resumed segment is exported THEN its first child is an `answer` span with decision `proceed` and the seconds the run waited, and with `--decision stop` followed by a resume the span says `stop`
 
 ### TTM-B7 Outcome event
 
@@ -161,7 +163,7 @@ WHEN a run mixes executors THE exporter SHALL describe each session by its own e
 
 ### TTM-B8 Real order and nesting
 
-WHEN a thread is exported THE exporter SHALL give each span the start and end of what it covers and the parent the table's rows give it, so that the receiver shows the thread in the order it ran.
+WHEN a thread is exported THE exporter SHALL give each span the start and end of what it covers and the parent the table's rows give it, so that the receiver shows the thread in the order it ran. A record belongs to the session of its own segment: a session whose process was killed keeps no figure of the session a resume starts again under the same key.
 
 - GIVEN two units that ran one after the other WHEN exported THEN the second `unit` span starts after the first ends
 - GIVEN a session that made two tool calls WHEN exported THEN its two `tool` spans lie inside the session's start and end
@@ -195,3 +197,7 @@ WHEN a trace is changed or deleted in a receiver THE engine SHALL leave every ru
 - TTM-AC5 (TEL-B23, TTM-B6, TTM-B7): An in-memory exporter test over a fixture thread paused and answered reproduces the `pause` event, the `answer` span with its link and the `outcome` event
 - TTM-AC6 (TTM-B10): A fixture stored session with no prompt digest exports a span without it that lists it in `missing`
 - TTM-AC7 (TTM-B11): A receiver that deletes a trace leaves the thread's status and records as they were
+
+## Open questions
+
+- Not built yet: no executor of this release records its model requests, so a run's trace holds no `request` span (TEL-B17). Owner: engine owner.

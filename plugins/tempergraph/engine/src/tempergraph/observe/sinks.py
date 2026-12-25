@@ -88,13 +88,14 @@ def _file(folder: Path) -> list[dict[str, Any]]:
     return [dict(e, _file=str(p)) for e in entries if isinstance(e, dict)]
 
 
-def _sink(e: dict[str, Any]) -> Sink:
+def _sink(e: dict[str, Any]) -> Sink | None:
+    """The folder sink of an entry; None for an `otlp` entry, which takes no row (CST-B29)."""
     where = e.get("_file")
     name, kind = str(e.get("name") or ""), str(e.get("kind") or "directory")
     if not SLUG.match(name):
         raise SinkConfigError(f"{where}: sink name {name!r} must match [a-z0-9-]{{1,40}}")
     if kind == "otlp":
-        raise SinkConfigError(f"{where}: sink {name!r}: the otlp kind is designed but not in this release (TEL)")
+        return None  # its own settings refuse it alone (CST-B28), in `telemetry.config`
     if kind != "directory" or not e.get("path"):
         raise SinkConfigError(f"{where}: sink {name!r} needs kind `directory` and a `path`")
     include = tuple(e.get("include") or DEFAULT_KINDS)
@@ -106,14 +107,25 @@ def _sink(e: dict[str, Any]) -> Sink:
                 repo=repo, tickets=e.get("tickets") is True)
 
 
-def load(home: Path, state_root: Path | None = None) -> list[Sink]:
-    """The sinks in force: the home folder's list, a state root's entries replacing those of the same name."""
+def _merged(home: Path, state_root: Path | None) -> list[dict[str, Any]]:
+    """The entries in force: the home folder's list, a state root's entries replacing those of the same name."""
     merged: dict[str, dict[str, Any]] = {}
     for folder in (home, state_root):
         if folder is not None:
             for e in _file(folder):
                 merged[str(e.get("name"))] = e
-    return [_sink(e) for e in merged.values()]
+    return list(merged.values())
+
+
+def load(home: Path, state_root: Path | None = None) -> list[Sink]:
+    """The `directory` sinks in force, every entry checked (CST-B27)."""
+    return [s for e in _merged(home, state_root) if (s := _sink(e)) is not None]
+
+
+def otlp_entries(home: Path, state_root: Path | None = None) -> list[dict[str, Any]]:
+    """The raw `otlp` entries in force; `telemetry.config.read` reads each. An entry that `load` refuses raises
+    `SinkConfigError` here too."""
+    return [e for e in _merged(home, state_root) if _sink(e) is None]
 
 
 def find(home: Path, name: str, state_root: Path | None = None) -> Sink | None:
@@ -320,7 +332,7 @@ def start_flusher(home: Path) -> None:
     if mode == "off":
         return
     if mode == "inline":
-        flush(home)
+        flush(home, spans=False)  # a run waits for its spans only within the sink's bound
         return
     from tempergraph import detach
 
@@ -438,12 +450,17 @@ def _read_state(path: Path) -> dict[str, Any]:
         return {}
 
 
-def flush(home: Path, state_root: Path | None = None) -> dict[str, Any]:
-    """`stats flush` and the detached flusher: deliver every outbox, in order, then sync (CST-B10, CST-B12, CST-B13)."""
+def flush(home: Path, state_root: Path | None = None, *, spans: bool = True) -> dict[str, Any]:
+    """`stats flush` and the detached flusher: deliver every outbox, in order, then sync (CST-B10, CST-B12, CST-B13);
+    with `spans`, the waiting spans of the `otlp` sinks too (TEL-B37)."""
     results = []
     names = sorted(p.stem for p in (home / "outbox").glob("*.jsonl")) if (home / "outbox").is_dir() else []
     for name in names:
         results.append(_flush_one(home, name, outbox(home, name)))
+    if spans:
+        from tempergraph.observe.telemetry import delivery
+
+        results += delivery.flush(home)  # each waiting request names its own state root
     with contextlib.suppress(SinkConfigError):
         write_heartbeats(home, state_root)
     synced = sync(home, state_root)
@@ -460,8 +477,9 @@ def warnings(home: Path, now: float | None = None) -> list[str]:
         since = _ts(st.get("first_failure_at"))
         if since is not None and now - since >= FAILING_WARN_S:
             name = p.name.removesuffix(".state.json")
+            waiting = "spans" if (folder / f"{name}.otlp").is_dir() else "rows"  # an otlp sink holds spans
             out.append(f"sink {name} has failed since {st.get('first_failure_at')}: {st.get('last_error')}; "
-                       f"its rows wait in the outbox (`tempergraph stats flush`)")
+                       f"its {waiting} wait in the outbox (`tempergraph stats flush`)")
     return out
 
 
@@ -717,7 +735,7 @@ def rows_for(home: Path, source: str | None, local: bool, month: str | None, sin
     elif source:
         sink = find(home, source, state_root)
         if sink is None:
-            raise SinkConfigError(f"no sink named {source!r} is configured")
+            raise SinkConfigError(f"no `directory` sink named {source!r} is configured")
         paths = sorted((sink.path / "machines").glob("*/runs/*.jsonl"))
         labels.update(_machine_labels([sink.path / "machines"]))
     else:
@@ -749,7 +767,7 @@ def live(home: Path, source: str | None, state_root: Path | None = None) -> dict
     if source:
         sink = find(home, source, state_root)
         if sink is None:
-            raise SinkConfigError(f"no sink named {source!r} is configured")
+            raise SinkConfigError(f"no `directory` sink named {source!r} is configured")
         folders = [sink.path / "machines"]
     else:
         folders = [home / "fleet" / s.name / "machines" for s in load(home, state_root)]
