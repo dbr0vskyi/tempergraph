@@ -149,7 +149,7 @@
       ],
       "line": "One issue for one event, causes told apart by what failed, a duplicate-of comment honoured on any close, and no sighting held back.",
       "group": "Improvement loop",
-      "note": "The findings of one event make one report. Two failing checks are two causes with their own count, mute and issue, and when both fail in one event they stand in one report, the second under Failed at the same time, and it gets an issue of its own when it is seen without the first; older issues still take their sightings. A comment that says duplicate of an issue binds the cause on any close reason. Every sighting on an open issue is counted on one running comment, with no daily bound. improve mutes lists what a mute held back, improve preview shows what the rules would do with stored findings, and a new issue lists related issues, pull requests and proposals."
+      "note": "The findings of one event make one report. Two failing checks are two causes with their own count, mute and issue, and when both fail in one event they stand in one report, the second under Failed at the same time, and it gets an issue of its own when it is seen without the first; older issues still take their sightings, and a running comment a person changed is left alone while a new one goes on. A comment that says duplicate of an issue binds the cause on any close reason. Every sighting on an open issue is counted on one running comment, with no daily bound. improve mutes lists what a mute held back, improve preview shows what the rules would do with stored findings, and a new issue lists related issues, pull requests and proposals."
     }
   ],
   "release": {
