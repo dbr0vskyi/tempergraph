@@ -1010,3 +1010,325 @@ resume:
   tempergraph resume temperspec dc1
 continue with: tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
 left out: units 2
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/dc1",
+  "message": "temperspec/dc1 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "phase",
+    "item": "p3",
+    "reason": "unread_place",
+    "artifacts": [
+      "phase_note",
+      "phase_note[p1]",
+      "phase_note[p2]",
+      "phase_note[p3]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-phs-rows",
+        "text": "Every row of the phase is marked completed with its date",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-phs-changed",
+        "text": "The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-phs-proof",
+        "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-phs-order",
+        "text": "A source file of the phase is not changed before the phase's test files are first written (SRC-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-phs-commit",
+        "text": "Every file the phase changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-phs-change",
+        "text": "Each row of the phase has its change in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-phs-scope",
+        "text": "No file changed since the phase step was entered is a file that no row of the phase or of an earlier phase names, apart from the plan's marks and status (PHC-B9)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-phs-scope",
+        "place": "docs/plans/dc1.plan.md phases 1-2 rows; omitted part of changed list",
+        "problem": "PARTIAL: Visible source files match rows of phases 1-3 (cause_ids 1.5, artifact 1.7, kept_findings 1.8, hold 1.9, held 1.10, proposals 1.12, autonomy 1.13, running_comment 2.16, params 2.19, reports 2.20, child 2.18, bindings/codehost/filing 3.3-3.5, tests host/run 3.1-3.2, outbox 2.4, plan). About 4040 characters of the changed list are omitted from the evidence, so the remaining tests and specs could not be matched to rows. I could not open the plan rows for phases 1 and 2 in full to confirm every test and spec file.",
+        "fix": "Match the omitted changed paths (remaining tests and specs) against the file columns of the phase 1-3 rows in docs/plans/dc1.plan.md.",
+        "unread": true
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:expand",
+      "back:plan",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--dc1",
+    "resume": "tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "question": "no retry was started: the judge did not open the places its grades rest on",
+    "not_opened": [
+      {
+        "criterion": "ts-phs-scope",
+        "files": [
+          "docs/plans/dc1.plan.md"
+        ]
+      }
+    ]
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/dc1 --detail --unit phase",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/dc1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "phase",
+    "item": "p3",
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "unread_place",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:expand",
+        "back:plan",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-phs-scope] docs/plans/dc1.plan.md phases 1-2 rows; omitted part of changed list: PARTIAL: Visible source files match rows of phases 1-3 (cause_ids 1.5, artifact 1.7, kept_findings 1.8, hold 1.9, \u2026"
+      ],
+      "question": "no retry was started: the judge did not open the places its grades rest on",
+      "not_opened": [
+        {
+          "criterion": "ts-phs-scope",
+          "files": [
+            "docs/plans/dc1.plan.md"
+          ]
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 3,
+      "check": {
+        "result": "PASS",
+        "environmental": false,
+        "failed": [],
+        "evidence": "5 checked 5 checked Changed since the phase step was entered: docs/plans/dc1.plan.md, plugins/tempergraph/engine/src/tempergraph/improve/artifact.py, plugins/tempergraph/engine/src/tempergraph/improv\u2026",
+        "output": null,
+        "commands": {
+          "count": 2,
+          "run": 1,
+          "reused": 1,
+          "killed": 0,
+          "not_started": 0
+        }
+      },
+      "judge": {
+        "met": 6,
+        "total": 7,
+        "not_applicable": 0,
+        "unmet": [
+          {
+            "id": "ts-phs-scope",
+            "status": "PARTIAL"
+          }
+        ],
+        "gap_statement": "Phase 3 rows 3.1-3.5 are in their files; scope is PARTIAL because about 4040 characters of the changed-path list were omitted from the evidence."
+      },
+      "gate": {
+        "verdict": "ESCALATE",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": [
+        {
+          "number": 2,
+          "check": "PASS",
+          "failed": [],
+          "met": 6,
+          "total": 7,
+          "gate": "RETRY"
+        },
+        {
+          "number": 1,
+          "check": "PASS",
+          "failed": [],
+          "met": 6,
+          "total": 7,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 92.284545,
+      "estimated": 72.59227,
+      "incomplete": true,
+      "sessions": 86
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "expand.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "phase.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 55.45287,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 15.585802,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 10.99487,
+        "completeness": "complete"
+      },
+      {
+        "name": "plan",
+        "figure": 5.221401,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 5,
+      "last_seq": 542
+    },
+    "events": [
+      "539 2026-12-25T09:50:10.431Z paused at phase[p3] (escalation): tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|\u2026",
+      "538 2026-12-25T09:50:10.430Z gate phase[p3]: ESCALATE -> human",
+      "533 2026-12-25T09:49:54.704Z check phase[p3]#3: PASS",
+      "527 2026-12-25T09:49:35.616Z budget retries: 2/2 (blockers)",
+      "526 2026-12-25T09:49:35.615Z gate phase[p3]: RETRY -> phase",
+      "521 2026-12-25T09:49:14.381Z check phase[p3]#2: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/dc1 --since 520",
+    "resume": [
+      "tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 2
+    }
+  }
+}
+temperspec/dc1: temperspec/dc1 is waiting for a person
+  tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/dc1 (temperspec)
+state: paused
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 3 reason: escalation
+stopped at: phase item p3
+pause: escalation, reason unread_place
+decisions: proceed, retry, back:expand, back:plan, stop
+question: no retry was started: the judge did not open the places its grades rest on
+blockers:
+  1. [ts-phs-scope] docs/plans/dc1.plan.md phases 1-2 rows; omitted part of changed list: PARTIAL: Visible source files match rows of phases 1-3 (cause_ids 1.5, artifact 1.7, kept_findings 1.8, hold 1.9, …
+not opened, ts-phs-scope: docs/plans/dc1.plan.md
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 3
+check: PASS, environmental False
+commands: 2 (1 run, 1 reused)
+evidence: 5 checked 5 checked Changed since the phase step was entered: docs/plans/dc1.plan.md, plugins/tempergraph/engine/src/tempergraph/improve/artifact.py, plugins/tempergraph/engine/src/tempergraph/improv…
+judged: 6 of 7 met, 0 not applicable
+unmet criteria:
+  ts-phs-scope PARTIAL
+gap statement: Phase 3 rows 3.1-3.5 are in their files; scope is PARTIAL because about 4040 characters of the changed-path list were omitted from the evidence.
+gate: ESCALATE -> human
+earlier attempts:
+  attempt 2: check PASS, failed none, 6 of 7 met, gate RETRY
+  attempt 1: check PASS, failed none, 6 of 7 met, gate RETRY
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause blockers
+  expand.retries: used 2 of 2, cause blockers
+  phase.retries: used 2 of 2, cause blockers
+units by cost:
+  discovery: 55.45287 (complete)
+  read_gap: 15.585802 (complete)
+  phase: 10.99487 (complete)
+  plan: 5.221401 (complete)
+cost: reported 92.284545, estimated 72.59227, incomplete True, sessions 86
+run: engine 0.14.0, segment 5, last seq 542
+last records:
+  539 2026-12-25T09:50:10.431Z paused at phase[p3] (escalation): tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|…
+  538 2026-12-25T09:50:10.430Z gate phase[p3]: ESCALATE -> human
+  533 2026-12-25T09:49:54.704Z check phase[p3]#3: PASS
+  527 2026-12-25T09:49:35.616Z budget retries: 2/2 (blockers)
+  526 2026-12-25T09:49:35.615Z gate phase[p3]: RETRY -> phase
+  521 2026-12-25T09:49:14.381Z check phase[p3]#2: PASS
+read on with: tempergraph events temperspec/dc1 --since 520
+resume:
+  tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 2
+  next: tempergraph status temperspec/dc1 --detail --unit phase
+        tempergraph attention
