@@ -73,10 +73,20 @@ def counts(author_kind: Any, standing: bool, text: str) -> bool:
     return author_kind == "person"
 
 
+_DENIED = re.compile(r"(?:\bnot|n't)\s+(?:a\s+|an\s+|the\s+)?(?:\w+\s+)?$", re.IGNORECASE)
+
+
 def target_of(text: str) -> int | None:
-    """BND-B1: the first number written as `duplicate of #<n>`, in any letter case."""
-    m = PATTERN.search(text)
-    return int(m.group(1)) if m else None
+    """BND-B1, BND-B18: the first number written as `duplicate of #<n>`, in any letter case, on a line that is not
+    a quote or a question and where no `not` or `n't` comes before the words on the line."""
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith(">") or s.endswith("?"):
+            continue
+        for m in PATTERN.finditer(s):
+            if not _DENIED.search(s[:m.start()]):
+                return int(m.group(1))
+    return None
 
 
 def _twice(read: Callable[[], Any]) -> tuple[bool, Any]:

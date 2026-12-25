@@ -158,6 +158,13 @@ WHEN the loop reads a comment of a closed issue for a named duplicate THE loop S
 - GIVEN a closed issue whose newest comment, by a collaborator, starts with the marker line and writes `duplicate of #<n>` WHEN the cause files THEN issue `n` is the target
 - GIVEN a comment by a bot account with no marker line, or one that holds a hidden line of the loop, that names an issue WHEN the cause files THEN it is not counted
 
+### BND-B18 Words that do not name a duplicate
+
+WHEN the loop looks in a counting comment (BND-B17) for `duplicate of #<n>` THE loop SHALL pass over a line that starts with `>` (a quote), a line that ends with `?` and a `duplicate of #<n>` that `not`, `isn't` or `is not` comes before within the same line, and read the other lines of the comment.
+
+- GIVEN a closed issue whose only counting comment writes `this is not a duplicate of #<n>`, or quotes `> duplicate of #<n>` of an earlier comment, or asks `is this a duplicate of #<n>?` WHEN the cause files THEN no target is named and ISS-B3, ISS-B4 or ISS-B5 decides
+- GIVEN a comment with a quoted line that names one issue and a line of its own `duplicate of #<m>` WHEN the cause files THEN issue `m` is the target
+
 ## Acceptance criteria
 
 - BND-AC1 (BND-B1, BND-B3): Against a fake code host that holds a person's issue with no loop label and a loop issue of a cause closed as a duplicate, as not planned, as completed or with no reason, by a comment of a collaborator that names that issue, a finding of the cause opens no issue and adds one comment to the person's issue when the close was 10 days ago and when it was 31 days ago, and a reopened loop issue takes the comment itself
@@ -174,3 +181,4 @@ WHEN the loop reads a comment of a closed issue for a named duplicate THE loop S
 - BND-AC12 (BND-B1, BND-B3): Through the loop child with a scripted judge and a fake code host, a fixture workflow with one cause bound to a person's open issue and one whose loop issue was closed as a duplicate with no comment that names an issue, exiting on two UTC days, opens no issue, keeps one running comment on the person's issue that counts each sighting ([ISS-B13](loop-issues.spec.md)), and records each finding of the second cause `muted` while its close is under `mute.days` old
 - BND-AC13 (BND-B15, BND-B17, BND-B1): Against a fake code host, a closed issue whose `duplicate of #<n>` is in a collaborator's comment that starts with the marker line binds, one in a comment that holds a hidden line of the loop or comes from a bot with no marker line binds nothing, and an older comment that counts and names another issue is taken in its place
 - BND-AC14 (BND-B16, BND-B6, BND-B8): Against a fake code host whose read of a cause's binding fails twice at a filing on each of three UTC days, the first two leave one `binding_unreadable` record each and open nothing, the third decides as for a close that names no target and gives the records of the cause's filing the note `binding_given_up`, a read the host answers ends the run of days, days with no filing neither add to it nor end it, and `filing-bindings.json` holds the failed days and no text
+- BND-AC15 (BND-B18): Against a fake code host, a closed issue whose counting comment denies, quotes or asks about a duplicate names no target and is decided as a close that names none, while a line of its own after a quote binds
