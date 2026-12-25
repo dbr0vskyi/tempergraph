@@ -13,6 +13,7 @@ import test_failing_test_second_run as sr
 _env = sr._env
 LAST = 'print(f"{len(failed)} failed, {len(ran) - len(failed)} passed")'
 SUMMARY = 'print((read("summary.txt")[0] if not names else f"{len(failed)} failed, {len(ran) - len(failed)} passed"))'
+TWO = 'print("1 passed, 1 skipped in 0.01s" if names else f"{len(failed)} failed, {len(ran) - len(failed)} passed")'
 SKIPPING = 'print("1 skipped in 0.01s" if names else f"{len(failed)} failed, {len(ran) - len(failed)} passed")'
 
 
@@ -46,3 +47,9 @@ def test_ftc_b7_the_largest_number_over_all_matches_is_the_count(tmp_path: Path)
     extra = {**runner(SUMMARY), "summary.txt": "3 failed\n", "extra.txt": "assert 1 failed\n"}
     sr.gate(tmp_path, ["alpha", "bravo"], flaky=["alpha", "bravo"], extra=extra)
     assert sr.by_name(tmp_path) == [], sr.starts(tmp_path)
+
+
+def test_ftc_b8_one_passed_and_one_skipped_for_two_names_counts_nothing_as_passed(tmp_path: Path) -> None:
+    sr.gate(tmp_path, ["alpha", "bravo"], flaky=["alpha", "bravo"], extra=runner(TWO))
+    assert sr.by_name(tmp_path) == [["alpha", "bravo"]], sr.starts(tmp_path)
+    assert [n for side, n in sr.starts(tmp_path) if side == "base"] == [[]], sr.starts(tmp_path)

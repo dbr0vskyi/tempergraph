@@ -83,6 +83,7 @@ We will take option B. The code check runs every verification command itself, wh
 - A defect that shows only sometimes, or only after another test, passes its second run. Limited by: the test is named at the gate and the outcome and counted. Noticed by: the same name in several runs, or a failure where the whole suite runs.
 - A command that also fails for a reason no test name shows, such as a coverage threshold, is passed. Limited by: the run must end as declared for a failed test (RCM-B15), and a repository declares no named run for a command with another verdict. Noticed by: the repository's own checks outside the gate.
 - A named run that runs other tests, or stops at the first failure, reads tests that did not run as passed once. Limited by: the declaration is reviewed with the code. Noticed by: such a name failing again.
+- A runner that skips or deselects a named test without saying so reads it as passed once. Limited by: an output that says tests were skipped and counts fewer passed and failed tests than names settles nothing by name (FTC-B8). Noticed by: the same name failed once and passed once in several runs.
 - A test run alone at the base fails for another reason, or cannot run there, and is judged wrongly. Limited by: an environmental result pauses a person, and a retry names the test. Noticed by: a person who finds the base failing differently.
 
 ## Assumptions
