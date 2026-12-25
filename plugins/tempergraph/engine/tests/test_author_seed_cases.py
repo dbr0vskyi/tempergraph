@@ -15,6 +15,7 @@ import pytest
 
 from tempergraph.author import verify as verify_mod
 from tempergraph.author.scaffold import read_session, scaffold
+from tempergraph.author.trial import SeedResult
 from tempergraph.cli.main import main
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import standin
@@ -272,24 +273,43 @@ def rung(name: str, state: str) -> verify_mod.Rung:
     return verify_mod.Rung(n=1, name=name, state=state)
 
 
-@pytest.mark.parametrize(("seeds", "trial", "status"), [
-    ("passed", "passed", "measured"), ("passed", "skipped", "partly_measured"), ("passed", "waiting", "partly_measured"),
-    ("failed", "skipped", "not_measured"), ("skipped", "skipped", "not_measured"), ("refused", "refused", "not_measured")])
-def test_the_status_follows_rungs_8_and_9(seeds: str, trial: str, status: str) -> None:
-    """AVR-AC8: `measured` only when both ran and passed; the record names what each rung did."""
-    got = verify_mod._measured(None, [rung("judge_seeds", seeds), rung("trial", trial)])
+def graded(pairs: int = 4) -> SeedResult:
+    """A grading that reached every pair and found each at its expected status."""
+    return SeedResult(pairs=pairs, pairs_expected=pairs)
+
+
+@pytest.mark.parametrize(("seeds", "trial", "tally", "status"), [
+    ("passed", "passed", graded(), "measured"), ("passed", "skipped", graded(), "partly_measured"),
+    ("passed", "waiting", graded(), "partly_measured"), ("failed", "skipped", graded(), "partly_measured"),
+    ("skipped", "skipped", None, "not_measured"), ("refused", "refused", None, "not_measured")])
+def test_the_status_follows_rungs_8_and_9(seeds: str, trial: str, tally: SeedResult | None, status: str) -> None:
+    """AVR-AC8: `measured` only when both ran and passed; the record names what each rung did. A rung 8 failed for
+    a criterion with no seed, with every other pair as expected, reads partly measured."""
+    got = verify_mod._measured(None, [rung("judge_seeds", seeds), rung("trial", trial)], tally)
     assert got["status"] == status and got["judge_seeds"] == seeds and got["trial"] == trial and got["judges"] == []
 
 
 def test_the_measured_line_says_so_when_both_rungs_passed(pkg: Path) -> None:
-    """AVR-AC8: the closing line of a ladder whose rungs 8 and 9 passed, with the states `evals bar` gives."""
+    """AVR-AC8: the closing line of a ladder whose rungs 8 and 9 passed, with the states `evals bar` gives; each
+    status has its own line, and none says no trial ran when one did."""
     spec = load_package(pkg).spec
-    m = verify_mod._measured(spec, [rung("judge_seeds", "passed"), rung("trial", "passed")])
-    assert verify_mod.measured_line("release-notes", m) == (
+
+    def line(seeds: str, trial: str, tally: SeedResult | None) -> str:
+        m = verify_mod._measured(spec, [rung("judge_seeds", seeds), rung("trial", trial)], tally)
+        return verify_mod.measured_line("release-notes", m)
+
+    measured = line("passed", "passed", graded())
+    assert measured == (
         "measured: the judge seeds were graded and a trial ran; judge state as `evals bar` says: draft unscored, "
         "outcome unscored. `tempergraph evals score release-notes <gate>` scores a judge against the bar")
-    assert verify_mod.measured_line("w", {**m, "status": "partly_measured"}).startswith(
-        "partly measured: the judge seeds were graded, no trial ran (trial passed)")
+    others = [line("passed", "skipped", graded()), line("skipped", "skipped", None),
+              line("failed", "skipped", SeedResult(pairs=4, pairs_expected=3, pairs_otherwise=1)),
+              line("failed", "skipped", SeedResult(pairs=4, pairs_expected=1))]
+    assert len({measured, *others}) == 5
+    for trial in ("passed", "waiting", "failed"):
+        for seeds, tally in (("passed", graded()), ("failed", graded()), ("passed", None)):
+            assert "no trial ran" not in line(seeds, trial, tally)
+    m = verify_mod._measured(spec, [rung("judge_seeds", "passed"), rung("trial", "passed")], graded())
     assert verify_mod.measured_line("w", {**m, "judges": []}).count("no judged gate") == 1
 
 
