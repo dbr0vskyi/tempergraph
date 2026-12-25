@@ -2290,7 +2290,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         text = running_comment.render(state, sighting)
         problem = report_gate.check(gate, {"comment": text})
         if problem is not None:
-            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
+            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0],
+                            **({"fingerprints": list(fps)} if len(fps) > 1 else {})})  # OEV-B17
             return _Verdict("stop")
         p = {"op": "comment", "repo": repo, "number": number, "fingerprint": fps[0], "body": text,
              "seen_again": {**state, "cause_key": key}}
@@ -2311,7 +2312,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         problem = report_gate.check(gate, {"title": issue_title, "labels": " ".join(map(str, issue_labels)),
                                            "body": issue_body, "comment": issue_comment})
         if problem is not None:  # LRG-B2: no issue is built, queued or drafted
-            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
+            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0],
+                            **({"fingerprints": list(fps)} if len(fps) > 1 else {})})  # OEV-B17
             return _Verdict("stop")
         p = {"op": "create", "repo": repo, "title": issue_title, "body": issue_body,
              "labels": issue_labels, "fingerprint": fps[0],
@@ -2717,7 +2719,7 @@ def _plan(filers: Sequence[Decision], host: CodeHost, queued: Sequence[dict[str,
             else:
                 followers.extend(causes_[i])
         if followers:
-            plan.follow[(repo, cause_key(fnds[lead]))] = followers
+            plan.follow.setdefault((repo, cause_key(fnds[lead])), []).extend(followers)  # OEV-B17: two groups, one cause
     return plan
 
 
@@ -2827,7 +2829,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
     while pending:
         (repo, key), ds = pending.pop(0)
         tagged.append((len(results), key))
-        fl = plan.follow.get((repo, key), [])
+        fl = plan.follow.pop((repo, key), [])  # OEV-B17: a group's followers are taken once, whenever it runs
         spans.append((len(results), _stamp_fields([*ds, *fl])))
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
 
@@ -2849,7 +2851,6 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
                     results.append({**(probe[-1] if probe else {"op": "refused_value"}),
                                     "fingerprint": str(x.candidate.finding.get("fingerprint"))})
             fl = kept
-            plan.follow[(repo, key)] = kept
             first = []
             v = decide_with(fl, first)
         results += first
@@ -2866,8 +2867,15 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
                                           [_has_issue(host, repo, c, listed) for c in parts])
                 lead = parts[order[0]]
                 lkey = cause_key(lead[0].candidate.finding)
-                plan.follow[(repo, lkey)] = [d for i in order[1:] for d in parts[i]]
-                pending.append(((repo, lkey), lead))
+                rest = [d for i in order[1:] for d in parts[i]]
+                waiting = next((ds_ for k_, ds_ in pending if k_ == (repo, lkey)), None)
+                if waiting is not None:  # OEV-B17: a cause that is to run is not run twice: its group takes these in
+                    waiting.extend(d for d in lead if all(d is not e for e in waiting))
+                    have = plan.follow.setdefault((repo, lkey), [])
+                    have.extend(d for d in rest if all(d is not e for e in have))
+                else:
+                    plan.follow[(repo, lkey)] = rest
+                    pending.append(((repo, lkey), lead))
             continue
         if v.note == "cause_held":  # OVL-B1: no read, no send; the create waits with the note
             outbox.add(v.p)
@@ -2895,10 +2903,12 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             today = _today(host, repo, listed, now, counts)
             if today is None or today >= issue_cap:
                 _keep_for_cap(p, outbox, results, issue_cap, today, fps[0])
+                results += [{"op": "grouped", "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]  # OEV-B17
                 results += grouped(None)
                 continue
         if p["op"] == "create" and issue_cap is None and (unread := _unread(listed, repo)) is not None:
             _keep_unread(p, outbox, results, unread, fps[0])  # ICAP-B21: unmatched and unmuted, so not sent
+            results += [{"op": "grouped", "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]  # OEV-B17
             results += grouped(None)
             continue
         url = None

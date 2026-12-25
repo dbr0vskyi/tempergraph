@@ -144,6 +144,7 @@ WHEN the loop runs dry (SIL-B6) and a report holds following findings THE loop S
 WHEN the report of a group stops (the report gate refuses what it would write, or the binding of its cause cannot be read) THE loop SHALL file the group's following findings as a report of their own, the next in the order of OEV-B6 and OEV-B7 leading, and record the leading finding with the reason it stopped, so that every finding of the filing has a record; and WHEN the gate refuses a value that only a following finding brings THE loop SHALL leave that finding out of the report, record it with the gate's reason and file the rest.
 
 - GIVEN a group whose leading cause has a binding that cannot be read and a following trip back WHEN it files THEN the leader is recorded `binding_unreadable` and the trip back opens an issue of its own
+- GIVEN two groups of one filing whose leading finding has one cause WHEN they file THEN they are one report and each finding has one result, a leader that stops and a cause that is capped, unread or refused giving a result to every finding of its cause
 - GIVEN a group of three whose second finding brings a value the gate refuses WHEN it files THEN one issue opens that names the third, and the second is recorded with the gate's reason
 
 ### OEV-B18 A failure of the first two ranks is not a consequence
@@ -169,3 +170,4 @@ WHEN a report holds a following finding of rank 1 or 2 (OEV-B6), a failure of it
 - OEV-AC11 (OEV-B16): Against a fake code host, the dry run of a pause with four findings records the leading finding `would_file` with one draft and the three following `grouped`, writes nothing, and a filing of the same findings records the same ops with `filed` for the leader
 - OEV-AC12 (OEV-B17): Against a fake code host, a group whose leading binding cannot be read gives every finding a record and the trip back an issue of its own, and a following value the gate refuses is recorded with the gate's reason while the leader and the other follower file
 - OEV-AC13 (OEV-B18): Against a fake code host, a report of a failing check, a second failing check and a trip back names the second check under `Failed at the same time` with its ids and the trip back under `Followed from this`, the running comment counts the second check's sightings, and the second check seen alone opens an issue
+- OEV-AC14 (OEV-B17): Over generated groups with a fixed seed (several events, shared causes, stops, mutes, open issues and caps), every finding of a filing has exactly one result
