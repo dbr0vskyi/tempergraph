@@ -85,7 +85,7 @@
   <div class="wrap">
     <div class="h-head">
       <h2>What happens between the task and the pull request.</h2>
-      <p>Work out what’s asked, settle the design, plan the proof, write the code, have it read by someone fresh. A diamond is a gate: the step before it has to pass before the run goes on, or stop for an answer. Solid lines go forward. Dashed lines are trips back, which a gate can order by itself.</p>
+      <p>Work out what’s asked, settle the design, plan the proof, write the code, have it read by someone fresh. A small diamond is a gate: the step before it has to pass before the run goes on, or stop for an answer. Solid lines go forward. Dashed lines are trips back, which a gate can order by itself.</p>
     </div>
     <figure class="figure">
       <div class="scroll-x">
@@ -151,7 +151,7 @@
         <text x="520" y="394" class="ts" text-anchor="middle" style="fill:var(--a-bronze)">unmet criterion: back to the step that serves it</text>
       <circle class="dg-token" r="9" cx="949" cy="272"/></svg>
       </div>
-      <figcaption>The orange dot follows one possible run, sent back once by the review. Redrawn from the output of <code>tempergraph graph temperspec</code>. Brown boxes are model sessions, grey dashed boxes are scripts, diamonds are gates. Left out: first-time setup of a repository, a short version of discovery, and most of the trips back.</figcaption>
+      <figcaption>The orange dot follows one possible run, sent back once by the review. Redrawn from the output of <code>tempergraph graph temperspec</code>. Brown boxes and the independent review are model sessions, grey dashed boxes are scripts. Small diamonds are gates, and the large one picks one coding session or several. Left out: first-time setup of a repository, a short version of discovery, the direct way from triage to the plan, two gates, and most of the trips back.</figcaption>
     </figure>
 
     <div class="h-sub" id="lanes">
@@ -193,7 +193,7 @@
       <p>Reading the code for gaps and writing the specs is the expensive part. Coding costs less but takes nearly two thirds of the working time, test suite included.</p>
       <p><strong>What the money buys.</strong> Specs that stay current, a test named for every criterion, and a record of what was checked. If you don’t need those, you don’t need this workflow.</p>
       <p><strong>It still needs someone.</strong> 84 of the 111 tasks stopped at least once for something other than a planned question: tries used up, a spent budget, a problem with the machine. An agent I put in charge answered most of those.</p>
-      <p><strong>What isn’t shown yet.</strong> None of its judges has been scored against a person’s verdicts. All 111 tasks are from one project, which is this one. And I let most runs stop at a pushed branch, so only one of them opened its own pull request.</p>
+      <p><strong>What isn’t shown yet.</strong> None of its judges has passed its bar yet. Only the review judge has been scored, on made-up cases whose labels I confirmed in bulk. All 111 tasks are from one project, which is this one. And I let most runs stop at a pushed branch, so only one of them opened its own pull request.</p>
       <p><a href="../stats/index.html">See the run statistics</a></p>
     </div>
     <figure>

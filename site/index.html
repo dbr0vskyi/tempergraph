@@ -108,7 +108,7 @@
         <p class="h-small">stops for an answer</p>
       </figure>
     </div>
-    <p class="h-small tally-src">Coding tasks on this project, 25 November to 9 December 2026. Some stops were real questions, others were spent tries or a problem with the machine. Some defects still got past the checks. <a href="stats/index.html">Statistics</a> · <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats">Raw records</a></p>
+    <p class="h-small tally-src">Coding on this project, recorded on my main machine from 25 November to 9 December 2026. A task here is one run. Some stops were real questions, others were spent tries or a problem with the machine. Some defects still got past the checks. <a href="stats/index.html">Statistics</a> · <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats">Raw records</a></p>
   </div>
 </section>
 
@@ -147,7 +147,7 @@
       <div class="part">
         <p class="part-why">You changed the instructions. Did it help?</p>
         <div><h3>Scoring and evals</h3><p>You can test the judge, and test a change before you keep it.</p>
-          <details><summary>More</summary><p>Scoring: mark some of a judge’s verdicts right or wrong, and the engine shows how often it agrees with you. Evals: run the old version and the new one on the same example jobs, and compare. Both are built. None of my own judges has passed its bar yet, and I’ve barely used the comparison on real work.</p></details></div>
+          <details><summary>More</summary><p>Scoring: mark some of a judge’s verdicts right or wrong, and the engine shows how often it agrees with you. Evals: run the old version and the new one on the same example jobs, and compare. Both are built. None of my own judges has passed its bar yet, and I haven’t used the comparison on real work.</p></details></div>
       </div>
     </div>
   </div>
@@ -164,7 +164,7 @@
     </div>
     <figure class="real" data-reveal>
       <figcaption><b>The real run, 11 minutes from start to finish</b></figcaption>
-      <ol><li class="by-script" style="--t:0.0432;--n:0"><time>0:29</time><b>Sent back</b><span>The plan mentions a folder it hadn’t listed.</span></li><li class="by-you" style="--t:0.4033;--n:1"><time>4:31</time><b>Stopped to ask</b><span>A test command can’t start. It gets an answer in 34 seconds.</span></li><li class="by-judge" style="--t:0.7336;--n:2"><time>8:13</time><b>Sent back</b><span>A fresh reviewer finds the test that proves nothing.</span></li><li style="--t:0.8452;--n:3"><time>9:28</time><b>Fixed</b><span>The test now fails if the alarm doesn’t ring.</span></li><li style="--t:1.0;--n:4"><time>11:12</time><b>Done</b><span>Checked once more and handed over.</span></li></ol>
+      <ol><li class="by-script" style="--t:0.0432;--n:0"><time>0:29</time><b>Sent back</b><span>The task note mentions a folder it hadn’t listed.</span></li><li class="by-you" style="--t:0.4033;--n:1"><time>4:31</time><b>Stopped to ask</b><span>A test command can’t start. It gets an answer in 34 seconds.</span></li><li class="by-judge" style="--t:0.7336;--n:2"><time>8:13</time><b>Sent back</b><span>A fresh reviewer finds the test that proves nothing.</span></li><li style="--t:0.8452;--n:3"><time>9:28</time><b>Fixed</b><span>The test now fails if the alarm doesn’t ring.</span></li><li style="--t:1.0;--n:4"><time>11:12</time><b>Done</b><span>Checked once more and handed over.</span></li></ol>
       <p class="h-small">The times come from the run’s commits and records. Two smaller retries aren’t marked, and an agent gave the answer at the stop. The run cost $2.89, of which the reviewer cost $0.37.</p>
       <details><summary>See the actual lines</summary>
         <ol class="trail">
@@ -279,7 +279,7 @@ AC 3 | done
       <p>There’s no account and no paid tier. Steps run in your own Claude Code and count against your plan or API bill. A small release-notes run cost about $0.16 with its review. A coding task with the pull-request workflow had a median of about $20, as Claude Code reports it.</p>
       <p class="h-small">Claude Code is the only agent it can run today. Others are planned.</p>
       <h3>Know this before your first run</h3>
-      <p>By default, tempergraph files problems it finds as GitHub issues, from your account. For the task-to-pull-request workflow they go to the public tempergraph repository. They hold ids, numbers, the task’s name and machine details, never your prompts or code. <code>--dry-run</code> turns it off for a run.</p>
+      <p>By default, tempergraph files problems it finds as GitHub issues, from your account. Problems with the engine go to the public tempergraph repository, whichever workflow you run, and so do problems with the coding workflow. They hold ids, numbers, the task’s name and machine details, never your prompts or code. <code>--dry-run</code> turns it off for a run.</p>
     </div>
     <div class="files" data-files>
       <div class="files-bar" role="group" aria-label="Files of the release-notes workflow">

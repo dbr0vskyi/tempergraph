@@ -40,7 +40,7 @@ You don't pick one side for the whole job. Every step has its own setting. From 
 
 Some kinds don't change how free an agent is:
 
-- **They choose the path.** `Route`, `Switch` and `ComplexitySwitch` pick the next step in code, and may use a value an agent reported. `Parallel` runs read-only steps side by side. `Subworkflow` runs another workflow as one step.
+- **They choose the path.** `Route`, `Switch` and `ComplexitySwitch` pick the next step in code, and may use a value an agent reported. `Parallel` runs steps side by side, and a step that writes files gets its own copy of the repository. `Subworkflow` runs another workflow as one step.
 - **They let someone else in.** `Ask` puts typed questions to a person. `Wait` holds the run until something outside answers. Any gate can also ask for approval.
 
 ## How to choose a setting
