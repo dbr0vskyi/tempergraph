@@ -161,7 +161,7 @@
       "detect": [],
       "migrate": {
         "action": "none",
-        "reason": "read verbs only gain options; no document, field or exit code changes and no setting needs a change"
+        "reason": "read verbs gain options and on a terminal status prints one line for each thread (status --full prints the document); no JSON document, field or setting changes"
       },
       "proof": [
         "RVL-AC1",

@@ -256,14 +256,14 @@ WHEN `improve backlog` runs THE engine SHALL open the `findings.json`, the `run.
 
 ### IMD-B36 A pass of the loop opens each record file of a thread once
 
-WHEN the loop runs one pass, the run of a loop child that ends in one `loop_summary` record ([SIL-B22](loop-summary-and-review-retries.spec.md)), THE engine SHALL open the `findings.json`, the `run.jsonl` and the `loop.jsonl` of each thread at most once in the pass, whatever the number of its steps that ask for clusters.
+WHEN the loop runs one pass, the run of a loop child that ends in one `loop_summary` record ([SIL-B22](loop-summary-and-review-retries.spec.md)), THE engine SHALL open the `findings.json`, the `run.jsonl` and the `loop.jsonl` of each thread at most once in the pass, whatever the number of its steps that ask for clusters, except where IMD-B38 asks for them again.
 
 - GIVEN a pass whose proposing step weighs three proposals and whose filing step opens two issues WHEN the pass runs THEN no thread's `findings.json`, `run.jsonl` or `loop.jsonl` is opened twice in it
 - GIVEN two passes WHEN each runs THEN each opens a thread's files at most once, and a file the first pass opened may be opened again by the second
 
 ### IMD-B37 A pass computes a workflow's clusters once
 
-WHEN the steps of one pass ask for the clusters of the same workflow more than once THE engine SHALL compute them once and give each ask that result.
+WHEN the steps of one pass ask for the clusters of the same workflow more than once THE engine SHALL compute them once and give each ask that result, except where IMD-B38 asks for them again.
 
 - GIVEN a pass in which the proposing step asks three times and the filing step twice for the clusters of workflow `w` WHEN the pass runs THEN the clusters of `w` are computed once
 - GIVEN a pass that asks for the clusters of workflows `w` and `x` WHEN it runs THEN the clusters of each are computed once
