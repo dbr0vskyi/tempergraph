@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.discovery.5.judge.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 1632,
+  "turns_so_far": 1,
+  "pgid": 428131,
+  "last_event_at": "2026-12-25T08:17:04.020Z",
+  "updated_at": "2026-12-25T08:17:04.021Z",
+  "pid": 426808,
+  "ended": false
+}

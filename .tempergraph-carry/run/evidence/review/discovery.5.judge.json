@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.5.judge",
+  "view_chars": 25183,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        18,
+        20,
+        21,
+        53
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge gave its grades with 4 of the 27 changed files unopened (digest count), and the view does not show which files they are or whether any grade depends on them, so list the unopened changed files for the judge before it grades.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

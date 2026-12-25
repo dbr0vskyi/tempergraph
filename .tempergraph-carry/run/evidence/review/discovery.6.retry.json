@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.6.retry",
+  "view_chars": 87383,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        4,
+        13,
+        14,
+        15,
+        16,
+        18,
+        21,
+        22,
+        24,
+        25
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.7,
+      "check": "kept",
+      "corroborated": false,
+      "note": "A retry with one blocker reread the hand-off and many whole specs, some never edited, reaching 280k tokens before its first write, so consider giving retries the blocker's cited lines and a list of changed passages and telling them to read only those and what they link."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        82,
+        130
+      ]
+    },
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        3,
+        29,
+        82,
+        130
+      ]
+    },
+    {
+      "item": "Procedure step 2: read narrowly",
+      "status": "not_followed",
+      "turns": [
+        13,
+        14,
+        15,
+        16,
+        18,
+        24,
+        25
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        82,
+        135
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        130,
+        168
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        135,
+        147,
+        176
+      ]
+    },
+    {
+      "item": "Check your work before you end",
+      "status": "followed",
+      "turns": [
+        135,
+        147,
+        176
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        135,
+        147,
+        176
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        181
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        181
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        176
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "followed",
+      "turns": [
+        50,
+        64,
+        70,
+        74,
+        94,
+        106,
+        118
+      ]
+    },
+    {
+      "item": "The previous attempt was not accepted",
+      "status": "followed",
+      "turns": [
+        81,
+        82,
+        83,
+        84
+      ]
+    }
+  ],
+  "none_found": false
+}
