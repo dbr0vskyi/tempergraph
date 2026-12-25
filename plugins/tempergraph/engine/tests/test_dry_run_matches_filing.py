@@ -58,13 +58,14 @@ def _person_issue(host: Sent, root: Path) -> None:
 
 
 def _token_issue(host: Sent, root: Path) -> None:
-    """A person's open issue names the cause by a word only, with a canary and a mention in its text (PBD-B7)."""
-    _person(host, f"bug: {CAUSE} {CANARY}", f"it is slow, ask @someone {CANARY}")
+    """A person's open issue shares a field (the failed criterion) with the cause, and holds a canary and a mention
+    in its text (PBD-B7)."""
+    _person(host, f"bug: {CAUSE} {CANARY}", f"it is slow, c-fixture fails, ask @someone {CANARY}")
 
 
 def _two_token_issues(host: Sent, root: Path) -> None:
     _token_issue(host, root)
-    _person(host, f"{CAUSE} again {CANARY}", f"@someone {CANARY}")
+    _person(host, f"{CAUSE} again {CANARY}", f"c-fixture @someone {CANARY}")
 
 
 def _running_comment(host: Sent, root: Path) -> None:
@@ -230,12 +231,13 @@ def test_pbd_ac7_a_token_candidate_is_listed_by_number_and_never_written_on(
     dry, real, dry_host, real_host, dry_root, real_root = _both(tmp_path, monkeypatch, name)
     assert [r["op"] for r in dry] == ["would_file"] and [r["op"] for r in real] == ["filed"]
     assert not dry_host.sent and not dry_host.comments and not real_host.comments
-    assert [w["op"] for w in real_host.sent] == ["create"] and real[0]["related"] == numbers
+    assert [w["op"] for w in real_host.sent] == ["create"] and [
+        (r["ref"], r["source"], r["fields"]) for r in real[0]["related"]] == [(f"#{n}", "open_issue", ["criterion"]) for n in numbers]
     (draft,) = _drafts(dry_root)
     logs = "".join(p.read_text(encoding="utf-8") for root in (dry_root, real_root) for p in root.rglob("loop.jsonl"))
     for body in (draft["body"], real_host.sent[0]["body"]):
         section = body.split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].strip().splitlines()
-        assert section == [f"- #{n}" for n in numbers]
+        assert section == [f"- #{n} (open_issue): criterion" for n in numbers]
         assert CANARY not in body and "@" not in body
     assert CANARY not in logs and "@someone" not in logs
     assert not any(r.get("op") in ("would_bind", "prebound") for r in [*rows_of(dry_root, 1), *rows_of(real_root, 1)])
