@@ -41,7 +41,8 @@ def build(root: Path, workflow: str, task_id: str, row: dict[str, Any]) -> dict[
     if newest is not None:
         entered = [r for r in recs if r.get("kind") == "unit_entered" and r.get("unit") == newest["unit"]]
         visit = entered[-1].get("visit") if entered else None
-    cost = row.get("cost") if isinstance(row.get("cost"), dict) else {}
+    held = row.get("cost")
+    cost: dict[str, Any] = held if isinstance(held, dict) else {}
     return {"schema_version": SCHEMA_VERSION, "thread_id": row.get("thread_id"), "state": row.get("state"),
             "exit_code": row.get("exit_code"), "exit_reason": row.get("exit_reason"),
             "cost": {"reported": cost.get("reported"), "estimated": cost.get("estimated")},

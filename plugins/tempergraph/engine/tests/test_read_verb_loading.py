@@ -95,6 +95,9 @@ FORBIDDEN = {
     ("events", THREAD): GRAPH_LIBRARY,
     ("logs", THREAD, "--kind", "run"): GRAPH_LIBRARY,
     ("events", "first"): GRAPH_LIBRARY,
+    ("status", "--turn"): GRAPH_LIBRARY,
+    ("attention",): GRAPH_LIBRARY,  # every thread here is finished with a current short record
+    ("status", "--short", THREAD): GRAPH_LIBRARY,
 }
 
 SCRIPT = textwrap.dedent("""
@@ -130,3 +133,15 @@ def test_a_read_without_a_checkpoint_imports_no_graph_library_module(  # RVL-AC2
     result = json.loads(done.stdout.strip().splitlines()[-1])
     assert result["code"] == 0
     assert result["imported"] == [], result["first"]
+
+
+def test_a_thread_read_in_full_imports_the_graph_library(world: dict[str, Path], repo: Path) -> None:  # RVL-AC2
+    """`status --detail` reads the checkpoint, so it is not in the table: it does import the graph library."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    argv = ("status", THREAD, "--detail")
+    done = subprocess.run([sys.executable, "-I", "-c", SCRIPT, json.dumps(list(argv)), str(repo),
+                           json.dumps(list(GRAPH_LIBRARY)), str(Path(tempergraph.__file__).resolve().parent.parent)],
+                          capture_output=True, text=True, env=env, cwd=repo, check=False)
+    assert done.returncode == 0, done.stderr
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    assert result["code"] == 0 and result["imported"]

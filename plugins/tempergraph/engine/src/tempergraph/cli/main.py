@@ -213,9 +213,16 @@ def _parser() -> _Parser:
     _caller_options(rr)
     rr.add_argument("--json", action="store_true", help="print the outcome as JSON")
     _settings_options(rr, resume=True)
-    st = sub.add_parser("status", help="the status document, or one thread's detail document")
-    st.add_argument("selector", nargs="?",
-                    help="a thread, alias or workflow; with none, every thread of this state root")
+    st = sub.add_parser("status", help="one line for each thread, the status document, or one thread's detail document")
+    st.add_argument("selectors", nargs="*", metavar="selector",
+                    help="threads, aliases or workflows, any number; with none, every thread of this state root. "
+                         "Several selectors, or a terminal, print one line for each thread")
+    st.add_argument("--short", action="store_true",
+                    help="one line for each thread (state, exit, cost, unit, visit, attempt, last record, age, what it waits for); "
+                         "with --json one small document")
+    st.add_argument("--full", action="store_true", help="the status document, one row for each thread, even on a terminal")
+    st.add_argument("--finished", action="store_true",
+                    help="with the line form: list finished threads too, which a list of a workflow or of every thread leaves out")
     st.add_argument("--detail", action="store_true", help="the run detail document of one thread")
     st.add_argument("--unit", help="with --detail: one unit in full")
     st.add_argument("--no-live", action="store_true", help="with --detail: leave out the live session blocks")
@@ -1144,9 +1151,12 @@ def cmd_handover(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_status(env: Env, a: argparse.Namespace) -> int:
+    selectors = list(a.selectors)
+    a.selector = selectors[0] if selectors else None  # the first selector, for readers of the namespace
     if a.turn:  # TRR-B1 to TRR-B5: the turn is read alone, before any other read
         for given, name in ((a.selector, "a thread"), (a.detail, "--detail"), (a.unit, "--unit"),
-                            (a.no_live, "--no-live"), (a.all_roots, "--all-roots")):
+                            (a.no_live, "--no-live"), (a.all_roots, "--all-roots"), (a.short, "--short"),
+                            (a.full, "--full"), (a.finished, "--finished")):
             if given:
                 raise UsageError(f"--turn is read alone: it cannot be given with {a.selector if name == 'a thread' else name}")
         from tempergraph.observe import turn_read
@@ -1158,8 +1168,31 @@ def cmd_status(env: Env, a: argparse.Namespace) -> int:
         else:
             env.out.write("\n".join(turn_read.text(turn)) + "\n")
         return 0
+    many = len(selectors) > 1
+    for clash, words in ((a.short and a.full, "--short and --full"),
+                         (a.detail and a.short, "--detail and --short"), (a.detail and a.full, "--detail and --full"),
+                         (a.detail and many, "--detail and more than one selector"),
+                         (a.all_roots and a.short, "--all-roots and --short"),
+                         (a.all_roots and many, "--all-roots and more than one selector")):
+        if clash:  # STL-B10: before any thread is read
+            raise UsageError(f"{words} cannot be given together")
     from tempergraph.durability.status import Selector, status
 
+    plain = not (a.full or a.detail or a.all_roots)
+    if a.short or (plain and (many or (not a.json and _stdout_is_terminal(env)))):  # STL-B1, STL-B2, STL-B3
+        from tempergraph.observe import status_lines
+
+        shown = status_lines.select_lines(_root(env), env.catalog.specs, selectors, bool(a.finished))  # STL-B1 to STL-B9
+        if a.json:
+            _emit(env, status_lines.document(shown.threads, shown.left_out))
+        else:
+            for f in shown.threads:
+                env.out.write(status_lines.text(f) + "\n")
+            if shown.left_out:
+                env.out.write(status_lines.left_out_line(shown.left_out) + "\n")
+        for missing in shown.unknown:  # STL-B7: the others are shown, each selector that selects none is named
+            env.err.write(f"tempergraph: {_no_thread(env, missing)}\n")
+        return int(ExitCode.USAGE) if shown.unknown else 0
     if a.detail:
         from tempergraph.observe.detail import detail
 
@@ -1194,7 +1227,18 @@ def cmd_status(env: Env, a: argparse.Namespace) -> int:
         _refuse_empty(env, a.selector, doc)
         _emit(env, doc)
         return 0
-    doc = status(_root(env), env.catalog.specs, Selector(value=a.selector))
+    if many:  # STL-B12: one row for each selected thread, in the order of the selectors, once each
+        from tempergraph.observe import status_lines
+        from tempergraph.store.layout import now_iso
+
+        got = status_lines.resolve(_root(env), env.catalog.specs, selectors)
+        doc = {"schema_version": SCHEMA["status"], "generated_at": now_iso(),
+               "threads": [r for tid in got.threads
+                           for r in status(_root(env), env.catalog.specs, Selector(value=tid))["threads"]]}
+        unknown = got.unknown
+    else:
+        doc = status(_root(env), env.catalog.specs, Selector(value=a.selector))
+        unknown = []
     from tempergraph.observe.sinks import warnings
     from tempergraph.store.layout import home_path
 
@@ -1207,9 +1251,18 @@ def cmd_status(env: Env, a: argparse.Namespace) -> int:
     stale = trigger_stale(home_path(), CLOCK().timestamp())  # TCK-B7: read-only, shown only when a heartbeat is old
     if stale:
         doc["trigger_stale"] = stale
-    _refuse_empty(env, a.selector, doc)
+    if not many:
+        _refuse_empty(env, a.selector, doc)
     _emit(env, doc)
-    return 0
+    for name in unknown:  # STL-B7: the others are shown, each selector that selects none is named
+        env.err.write(f"tempergraph: {_no_thread(env, name)}\n")
+    return int(ExitCode.USAGE) if unknown else 0
+
+
+def _stdout_is_terminal(env: Env) -> bool:
+    """STL-B2: whether standard output is a terminal."""
+    isatty = getattr(env.out, "isatty", None)
+    return bool(isatty()) if callable(isatty) else False
 
 
 def _refuse_empty(env: Env, selector: str | None, doc: Mapping[str, Any]) -> None:

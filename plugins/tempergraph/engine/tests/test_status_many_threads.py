@@ -144,6 +144,39 @@ def test_a_thread_without_a_current_record_is_read_in_full(store: Path) -> None:
     assert {i["thread_id"] for i in doc["items"]} == {"other/P-1"}
 
 
+def short(repo: Path, *argv: str) -> tuple[str, dict[str, list[str]]]:
+    with counted(repo) as seen:
+        code, text = run(repo, None, "status", *argv)
+    assert code == 0, text
+    return text, seen
+
+
+def test_status_short_leaves_finished_threads_closed(store: Path) -> None:  # LOS-AC10 (LOS-B24, LOS-B26), AC 2
+    text, seen = short(store, "--short")
+    lines = text.splitlines()
+    assert [ln.split()[0] for ln in lines[:1]] == ["other/P-1"] and "30 finished threads left out" in lines[1]
+    assert logs_of(seen, "demo") == []
+    assert len([c for c in seen["connect"] if "demo.sqlite" in c]) <= 1
+    assert logs_of(seen, "other")  # the paused thread is read in full
+
+
+def test_status_full_opens_no_run_log_of_a_finished_thread(store: Path) -> None:  # LOS-AC10 (LOS-B24), AC 2
+    _, seen = short(store, "--full")
+    assert logs_of(seen, "demo") == []
+
+
+def test_status_short_reads_a_thread_without_a_current_record_in_full(store: Path) -> None:  # LOS-AC10 (LOS-B25), AC 2
+    cases = damage_cases(store)
+    for damage in cases.values():
+        damage()
+    before = hash_tree(store / ".tempergraph")
+    text, seen = short(store, "--short")
+    assert hash_tree(store / ".tempergraph") == before
+    assert {Path(p).parent.name for p in logs_of(seen, "demo")} <= set(cases)
+    assert len([c for c in seen["connect"] if "demo.sqlite" in c]) >= len(cases)
+    assert "30 finished threads left out" in text  # the four read in full are finished too
+
+
 def test_a_record_equal_in_time_to_the_log_is_current(store: Path) -> None:  # LOS-AC10 (LOS-B24)
     log, record = folder(store, "F-05") / "run.jsonl", folder(store, "F-05") / "short-record.json"
     stamp = log.stat().st_mtime_ns

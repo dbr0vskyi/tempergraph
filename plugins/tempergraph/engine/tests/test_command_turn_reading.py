@@ -145,3 +145,20 @@ def test_trr_ac4_the_turn_is_read_alone_and_the_refusal_names_both(repo: Path, e
         assert _hashes(home_path(), root) == before
     assert code == 2
     assert "--turn" in err and extra[0] in err
+
+
+@pytest.mark.parametrize("option", ["--short", "--full", "--finished"])
+def test_trr_ac4_the_turn_is_refused_with_the_line_and_document_options(repo: Path, option: str) -> None:  # TRR-AC4
+    with _turn(repo) as root:
+        before = _hashes(home_path(), root)
+        code, text, err = cli(repo, None, "status", "--turn", option)
+        assert _hashes(home_path(), root) == before
+    assert code == 2 and not text
+    assert "--turn" in err and option in err
+
+
+def test_trr_ac4_the_turn_document_is_printed_with_json(repo: Path) -> None:  # TRR-AC4
+    with _turn(repo):
+        code, doc, err = cli(repo, None, "status", "--turn", "--json")
+    assert code == 0, err
+    assert next(iter(doc)) == "schema_version" and doc["holder"]["thread_id"] == "w/h"
