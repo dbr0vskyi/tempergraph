@@ -85,8 +85,8 @@ def test_the_guide_says_a_duplicate_close_mutes_for_mute_days() -> None:  # ISS-
 def test_the_guide_says_what_a_duplicate_close_with_a_target_does() -> None:  # AC 11 (BND-B1, BND-B3, BND-B5, BND-B11)
     text = " ".join(section().split())
     assert "`Duplicate of #<n>`" in text
-    assert "later sightings to that issue as comments, at most one a day" in text
-    assert "a duplicate with no such comment mutes" in text and "`mute.days`" in text
+    assert "later sightings to that issue as comments" in text and "at most one a day" not in text
+    assert "a close that names no target is read by its reason" in text and "`mute.days`" in text
     assert "reopening the loop issue ends the binding" in text
     assert "a closed target decides by its close reason" in text
     assert "waiting create of a bound cause is delivered as a comment" in text
@@ -114,9 +114,47 @@ def test_the_specs_of_the_change_name_no_workflow() -> None:  # FFD-AC1, ISS-AC1
             assert not re.search(rf"(?<![\w-]){re.escape(name)}(?![\w])", text), (spec, name)
 
 
-def test_every_parameter_has_a_source_and_the_comment_bound_is_one() -> None:  # ISS-AC12, FFD-AC1 (task AC 12)
+def test_every_parameter_has_a_source_and_no_comment_bound_remains() -> None:  # ISS-AC12, FFD-AC1 (task AC 12)
     assert params.PARAMS
     for name, param in params.PARAMS.items():
         assert param.source, name
-    bound = params.PARAMS["seen_again.max_per_issue_per_day"]
-    assert bound.value == 1 and "ISS-B13" in bound.source
+    assert "seen_again.max_per_issue_per_day" not in params.PARAMS
+
+
+CHANGE_SPECS = (
+    "loop-event-reports", "loop-cause-identity", "loop-issues", "cause-bindings", "cause-prebinding",
+    "loop-seen-again-comment", "loop-overlapping-filings", "loop-mute-listing", "loop-filing-preview",
+    "loop-own-proposals", "loop-filing-state", "loop-issue-cap", "loop-analysis-result", "loop-report-fields",
+    "loop-report-conditions", "loop-held-findings", "artifact-lens", "self-improvement", "judge-fault-findings",
+    "friction-filing-decisions", "runs-without-a-final-exit", "environment-causes",
+)
+
+
+def test_the_guide_states_the_new_rules_and_no_daily_bound(capsys: pytest.CaptureFixture[str]) -> None:  # AC 11 (ISS-B13, BND-B1, MUT-B2, PVW-B1)
+    text = " ".join(GUIDE.read_text(encoding="utf-8").split())
+    for words in ("One report for one event", "Key ids", "`Duplicate of #<n>` on any close reason",
+                  "one running comment", "`tempergraph improve mutes [--json]`", "`tempergraph improve preview [--json]`",
+                  "`comment_capped`", "`work_exists`", "`## Possibly related`"):
+        assert words in text, words
+    for gone in ("seen_again.max_per_issue_per_day", "at most one a day", "bound of one a UTC day",
+                 "within the one comment a day", "a comment over the day's bound"):
+        assert gone not in text, gone
+    for sub in ("mutes", "preview"):  # each verb the guide names answers `--help`
+        assert f"tempergraph improve {sub}" in text
+        capsys.readouterr()
+        try:
+            main(["improve", sub, "--help"])
+        except SystemExit as stop:
+            assert stop.code in (0, None)
+        assert "--json" in capsys.readouterr().out
+
+
+def test_the_specs_of_the_change_stay_within_budget_and_name_each_behaviour_in_a_criterion() -> None:  # AC 11
+    for stem in CHANGE_SPECS:
+        name = f"{stem}.spec.md"
+        data = (DOCS / "specs" / name).read_bytes()
+        assert len(data) <= 30720 and data.count(b"\n") <= 400, (name, len(data), data.count(b"\n"))
+        text = data.decode("utf-8")
+        behaviours = re.findall(r"^### ([A-Z]+-B\d+)\b", text, re.M)
+        criteria = "\n".join(ln for ln in text.splitlines() if re.match(r"- [A-Z]+-AC\d+ ", ln))
+        assert [b for b in behaviours if b not in criteria] == [], name
