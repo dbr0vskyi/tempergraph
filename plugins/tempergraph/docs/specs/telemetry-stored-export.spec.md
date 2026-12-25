@@ -40,11 +40,13 @@ WHEN `stats --drops [--since <date>] [--json]` runs THE engine SHALL print, from
 
 - GIVEN a run that dropped 952 spans for a full queue WHEN `stats --drops` runs THEN it shows 952 with the reason `full` for that run and sink
 - GIVEN runs with a sink in two repositories of one machine WHEN `stats --drops` runs in one of them THEN it shows the runs of both
+- GIVEN a thread whose process was killed before it exported and an outbox that holds spans of a sink that is no longer configured WHEN `stats --drops` runs THEN it names the thread in `unexported`, and the sink in `waiting` with `configured` false
+- GIVEN waiting spans of a state root whose folder is gone WHEN `stats forget` runs THEN it removes them and prints their number by sink, and with `--check` prints the number and removes nothing
 - GIVEN no `otlp` sink WHEN `stats --drops` runs THEN it says that no sink exports and exits 0
 
 ### TEL-B47 A stored thread is exported on request
 
-WHEN `stats export <thread> [--sink <name>]` runs THE engine SHALL send the stored thread to the named `otlp` sink, or the only one, as [TTM-B1](telemetry-trace-mapping.spec.md), [TEL-B3](telemetry-content-levels.spec.md) and the sink's refusals ([TEL-B6, TEL-B54, TEL-B62](telemetry-export.spec.md)) say, from the records the store still holds ([LOS-B16](local-observability-store.spec.md)), writing nothing to the state root and calling no model.
+WHEN `stats export <thread> [--sink <name>]` runs THE engine SHALL send the stored thread to the named `otlp` sink, or the only one, as [TTM-B1](telemetry-trace-mapping.spec.md), [TEL-B3](telemetry-content-levels.spec.md) and the sink's refusals ([TEL-B6, TEL-B54, TEL-B62](telemetry-export.spec.md)) say, from the records the store still holds ([LOS-B16](local-observability-store.spec.md)), also when the thread's workflow is no longer registered, writing nothing to the state root and calling no model.
 
 - GIVEN a thread that finished a week ago and a receiver started today WHEN `stats export` runs for it THEN the receiver shows the thread as one trace
 - GIVEN a paused thread WHEN `stats export` runs for it THEN the receiver shows its segments so far as one trace

@@ -456,11 +456,21 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
     paused = False
     live = None
     try:
-        from tempergraph.observe.telemetry import export
+        # TEL-B56: the `otlp` sinks alone start the segment's export; with none, no telemetry module is imported
+        from tempergraph.observe import sinks as sinkmod
 
-        # TEL-B56: the `otlp` sinks alone start the segment's export
-        live = export.start(run_dir(root, spec.name, task_id), settings.home or home_path(), root, log)
-        log.export = live
+        sink_home = settings.home or home_path()
+        try:
+            wanted = bool(sinkmod.otlp_entries(sink_home, root))
+        except sinkmod.SinkConfigError:
+            wanted = True  # the export says that the file is refused, if it names an `otlp` sink
+        except Exception:  # noqa: BLE001
+            wanted = False
+        if wanted:
+            from tempergraph.observe.telemetry import export
+
+            live = export.start(run_dir(root, spec.name, task_id), sink_home, root, log)
+            log.export = live
         cw = compile_workflow(spec, EngineNodes(ctx), saver)
         cfg = cw.config(tid)
         if before is not None:

@@ -374,3 +374,48 @@ def test_a_receiver_that_rejects_some_spans_is_not_sent_them_again(
     configure({})
     doc = export(repo, "demo/T-1")
     assert doc["spans_rejected"] == 2 and doc["spans_queued"] == 0 and doc["spans_sent"] == len(sent_spans(fake)) - 2
+
+
+def test_a_stored_thread_of_a_workflow_that_is_no_longer_registered_is_exported(
+        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-B47
+    assert go(repo, working()).exit_code is ExitCode.FINISHED
+    root = state_root_path(repo)
+    shutil.copytree(run_dir(root, "demo", "T-1"), run_dir(root, "gone", "T-9"))  # the catalog holds only `demo`
+    fake = recording(monkeypatch)
+    configure({})
+    doc = export(repo, "gone/T-9")
+    assert doc["spans_sent"] == len(sent_spans(fake)) > 5 and doc["unread"] == []
+
+
+def test_drops_names_a_killed_segment_and_the_spans_waiting_for_a_sink_that_is_gone(
+        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-B46, TEL-B36
+    assert go(repo, working()).exit_code is ExitCode.FINISHED
+    copy_thread(repo, "T-killed", cut="run_exit")  # the process died: no `run_exit`, no `export` record
+    refusing(monkeypatch)
+    configure({})
+    assert export(repo, "demo/T-1")["spans_queued"] > 5
+    configure({"name": "other"})  # the sink `obs` is not configured any more
+    code, doc, err = cli(repo, None, "stats", "--drops")
+    assert code == 0, err
+    assert doc["unexported"] == [{"state_root": str(state_root_path(repo).resolve()), "thread_id": "demo/T-killed"}] \
+        or [u["thread_id"] for u in doc["unexported"]] == ["demo/T-killed"]
+    [waiting] = doc["waiting"]
+    assert (waiting["sink"], waiting["configured"]) == ("obs", False) and waiting["spans"] > 5
+
+
+def test_forget_counts_and_removes_the_spans_of_a_gone_state_root_and_nothing_else(
+        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-B36
+    assert go(repo, working()).exit_code is ExitCode.FINISHED
+    refusing(monkeypatch)
+    configure({})
+    queued = export(repo, "demo/T-1")["spans_queued"]
+    box = delivery.outbox(home_path(), "obs")
+    (marker,) = box.glob("*.root")
+    code, doc, _ = cli(repo, None, "stats", "forget", "--check")
+    assert code == 0 and doc["span_outbox"] == []  # the root is there
+    marker.write_text(str(repo / "gone-root"), encoding="utf-8")
+    code, doc, _ = cli(repo, None, "stats", "forget", "--check")
+    assert doc["span_outbox"] == [{"sink": "obs", "state_root": str(repo / "gone-root"), "spans": queued}]
+    assert list(box.glob("*.json"))  # a check removes nothing
+    code, doc, _ = cli(repo, None, "stats", "forget")
+    assert doc["span_outbox"][0]["spans"] == queued and not list(box.glob("*.json")) and not list(box.glob("*.root"))

@@ -57,7 +57,7 @@ WHEN a run is preflighted with a sink whose `local_only` is `true` or whose `con
 
 - GIVEN a sink that sets only an `endpoint` on a public host WHEN a run is preflighted THEN it is refused with `not_local` and the run starts
 - GIVEN `content` `messages`, `local_only` `false` and a public endpoint WHEN a run is preflighted THEN the sink is refused with `not_local`
-- GIVEN `local_only` `false`, `content` `none` and a public endpoint WHEN a run is preflighted THEN the sink is accepted
+- GIVEN `local_only` `false`, `content` `none` and a public endpoint WHEN a run is preflighted THEN the sink is accepted once the local-receiver rule is built; until then [TEL-B62](telemetry-export.spec.md) refuses any endpoint beyond loopback with `not_in_release`
 
 ### TEL-B41 A local receiver
 
@@ -348,4 +348,4 @@ WHEN `tempergraph[otel]` is not installed THE engine SHALL behave in every verb 
 ## Open questions
 
 - Not built yet: metrics (TEL-B25 to TEL-B31, TEL-AC5, and TEL-AC4 for the metric names); a `signals` that lists `metrics` is refused `not_in_release` meanwhile. Owner: engine owner.
-- Not built yet: the local-receiver rule and the rules for its sends (TEL-B6, TEL-B41 to TEL-B43, TEL-B52, TEL-AC13, TEL-AC18, TEL-AC23); meanwhile only a loopback endpoint is accepted (TEL-B62) and every connection stays on loopback (TEL-B55), and both rules go when it is built. Owner: engine owner.
+- Not built yet: the local-receiver rule and the rules for its sends (TEL-B6, TEL-B41 to TEL-B43, TEL-B52, TEL-AC13, TEL-AC18, TEL-AC23); meanwhile only a loopback endpoint is accepted (TEL-B62) and every connection stays on loopback (TEL-B55), and both rules go when it is built. A sink may come from the repository's own `sinks.json`, which a step that runs in place can write: that has to be settled before an endpoint that is not loopback is allowed. Owner: engine owner.

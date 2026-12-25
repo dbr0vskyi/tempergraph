@@ -19,6 +19,7 @@ from tempergraph.store.layout import home_path, run_dir, state_root_path
 from .fixtures.workflows import two_step
 from .test_fallback_breakpoint import FAIL, PASS, WORK, wf
 from .test_fallback_breakpoint import go as go_breakpoint
+from .test_gate_back import _state_file  # noqa: F401  (the fixture of `test_gate_back`)
 from .test_map import THREE, item_ok, mapped, p2_fails_once, planner
 from .test_map_concurrent import FOUR, ByItem, concurrent
 from .test_run import NO_SLEEP, judge, records, registry
@@ -179,3 +180,20 @@ def test_a_gate_pause_that_is_stopped_and_then_continued(repo: Path, live: Any) 
     stored = same_live_and_stored(repo, live, "S-1")
     # the `retry` that reopens a stopped thread is in the ledger and not in `run.jsonl`: no span can be made of it
     assert sorted(decision(a) for a in named(stored, "answer")) == ["stop"]
+
+
+def test_a_script_unit_sent_back_is_one_trace_live_and_stored(repo: Path, live: Any) -> None:  # TSX-B1
+    from .test_gate_back import A_DONE, fail, finding, fixture, plan
+    from .test_gate_back import PASS as CHECK_PASS
+    from .test_run import go as run_go
+
+    plan(fail(finding("c-a", "first problem", "notes.md", "do it")), CHECK_PASS)
+    ex = standin("claude", steps=[A_DONE, A_DONE], judges=[judge(), judge()])
+    assert run_go(repo, ex, fixture(), task="B-1").exit_code is ExitCode.FINISHED
+    stored = same_live_and_stored(repo, live, "B-1")
+    by_id = {s["spanId"]: s for s in stored.values()}
+    for span in stored.values():  # every child lies inside its parent, as sent
+        parent = by_id.get(span.get("parentSpanId"))
+        if parent is not None:
+            assert parent["startTimeUnixNano"] <= span["startTimeUnixNano"], span["name"]
+            assert span["endTimeUnixNano"] <= parent["endTimeUnixNano"], span["name"]

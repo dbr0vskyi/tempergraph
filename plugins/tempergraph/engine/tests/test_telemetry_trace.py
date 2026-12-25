@@ -638,3 +638,75 @@ def test_the_resource_names_are_the_ones_the_spec_lists_and_no_other(tmp_path: P
     none = paused_thread(tmp_path / "other").build(tmp_path / "home", user="none")
     assert set(none.resource) == listed - {"tempergraph.user"}
     assert trace.resource["tempergraph.semconv"] == config.SEMCONV
+
+
+# -- no free text in any span, whatever field it is in (TCL-B1, TTM-B6) -------------------------------------------
+
+
+NAMES_KEPT = {"kind", "ts", "seq", "thread_id", "segment", "unit", "item", "attempt", "session_key", "child", "visit",
+              "id", "n", "model", "alias", "call_id", "ev", "t", "name", "duration_s", "confidence"}  # declared names
+
+
+def planted(value: Any) -> Any:
+    if isinstance(value, str):
+        return CANARY
+    if isinstance(value, list):
+        return [planted(x) for x in value]
+    if isinstance(value, dict):
+        return {k: (v if k in NAMES_KEPT or k == "by_model" else planted(v)) for k, v in value.items()}
+    return value
+
+
+def rich_thread(root: Path) -> Thread:
+    t = Thread(root)
+    t.started(0)
+    t.entered(1, "a")
+    t.session("a.1.step", 2, 5, usage={"by_model": {"claude-sonnet-x-20260101": {"output_tokens": 20}}},
+              requests=[{"input_tokens": 1, "output_tokens": 2, "finish_reasons": ["end_turn"],
+                         "start": iso(2), "end": iso(3)}], tools=["Read"], effort="high",
+              applied_options=["effort"], provider="bedrock")
+    t.journal("a.1.step", {"n": 1, "ev": "tool_started", "call_id": "c1", "name": "Read", "t": 1.0,
+                           "capability": "read"},
+              {"n": 2, "ev": "tool_finished", "call_id": "c1", "ok": True, "t": 2.0})
+    t.check(7, "a", failed=["c1", "free text of a check"])
+    t.session("a.1.judge", 8, 9, kind="judge")
+    t.judgement(10, "a")
+    t.gate(11, "a", "BACK", "b.step")
+    t.entered(12, "b", source="back:a")
+    t.gate(13, "b", "ESCALATE", "b.human")
+    t.rec("pause", 14, unit="b", pause_kind="input", decisions=["answer:<name>=<value>", "proceed", "back:<unit>"],
+          resume="run " + CANARY)
+    t.exit(15, 3, "escalation")
+    t.started(100, segment=1)
+    t.rec("human", 101, unit="b", decision=f"event:approved={CANARY}", caller={"kind": "agent"})
+    t.gate(103, "b", "PROCEED", "end")
+    t.rec("outcome", 104, verdict="met", criteria=[{"id": "c1", "status": "MET"}])
+    t.exit(105)
+    return t
+
+
+def test_a_canary_in_every_field_of_every_record_leaves_in_no_span(tmp_path: Path) -> None:  # TCL-B1, TTM-B6
+    t = rich_thread(tmp_path)
+    clean = json.dumps([wire.span_json(s) for s in t.build(tmp_path / "home").spans])
+    assert "event:approved" not in clean and CANARY not in clean
+    assert "approved" not in clean and '"event"' in clean  # the keyword is sent, the name and value are not
+    path = t.folder / "run.jsonl"
+    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    path.write_text("".join(json.dumps(r if r.get("kind") in ("schema",) else planted(r)) + "\n" for r in rows),
+                    encoding="utf-8")
+    spans_out = t.build(tmp_path / "home").spans
+    assert len(spans_out) > 10
+    sent = json.dumps([wire.span_json(s) for s in spans_out])
+    assert CANARY not in sent and "free text" not in sent
+    assert "withheld" in sent  # what is no declared name and no closed word is the fixed word
+
+
+def test_a_decision_leaves_as_a_closed_word_and_back_keeps_a_unit_of_the_thread(tmp_path: Path) -> None:  # TTM-B6
+    trace = rich_thread(tmp_path).build(tmp_path / "home")
+    answer = one(trace, "answer b")
+    assert answer.attributes["tempergraph.decision"] == "event"
+    pause = [e for s in trace.spans for e in s.events if e.name == "tempergraph.pause"][0]
+    assert pause.attributes["tempergraph.decisions"] == ["answer", "proceed", "back"]  # `<unit>` is no unit of it
+    check = one(trace, "check a")
+    assert check.attributes["tempergraph.check.failed"] == ["c1", "withheld"]
+    assert one(trace, "unit b").attributes["tempergraph.entered_from"] == "back:a"

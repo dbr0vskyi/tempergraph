@@ -103,6 +103,20 @@ class _Lane:
             return True
 
     def _send(self) -> None:
+        try:
+            self._send_loop()
+        except BaseException:  # nothing leaves this thread: no traceback on the run's error output (TEL-B4)
+            with self.cond:
+                self.reason = self.reason or "failed"
+                self.abandoned = True
+                left = [*self.flight, *self.queue]
+                self.flight = []
+                self.queue.clear()
+                if left:
+                    self._keep(left)
+                self.cond.notify_all()
+
+    def _send_loop(self) -> None:
         while True:
             with self.cond:
                 self.cond.wait_for(lambda: self.queue or self.closing or self.abandoned)

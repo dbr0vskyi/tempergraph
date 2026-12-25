@@ -255,3 +255,51 @@ def flush(home: Path) -> list[dict[str, Any]]:
     box = home / "outbox"
     folders = sorted(box.glob("*.otlp")) if box.is_dir() else []
     return [_flush_one(home, f.stem) for f in folders if any(f.glob("*.json"))]
+
+
+# -- what waits, and what a gone state root leaves ------------------------------------------------------------
+
+
+def waiting(home: Path) -> list[dict[str, Any]]:
+    """The spans that wait in each span outbox, by sink name, with whether the sink is configured anywhere in force
+    now (a state root's own file counts when its root is still there). Reads only."""
+    box = home / "outbox"
+    out: list[dict[str, Any]] = []
+    for folder in sorted(box.glob("*.otlp")) if box.is_dir() else []:
+        count = sum(wire.count(_read(p) or {}) for p in folder.glob("*.json"))
+        if not count:
+            continue
+        name = folder.stem
+        roots = {Path(r.read_text(encoding="utf-8")) for r in folder.glob("*.root") if r.is_file()}
+        configured = False
+        for root in (None, *sorted(r for r in roots if r.is_dir())):
+            with contextlib.suppress(Exception):
+                configured = configured or any(str(e.get("name")) == name for e in sinks.otlp_entries(home, root))
+        out.append({"sink": name, "spans": count, "configured": configured})
+    return out
+
+
+def forget_gone(home: Path, check: bool) -> list[dict[str, Any]]:
+    """The waiting requests of a state root whose folder is gone, counted by sink and, unless `check`, removed
+    with that root's mark. A request of the home folder's own, or of a root that is there, stays."""
+    box = home / "outbox"
+    out: list[dict[str, Any]] = []
+    for folder in sorted(box.glob("*.otlp")) if box.is_dir() else []:
+        gone: dict[str, int] = {}
+        for marker in folder.glob("*.root"):
+            try:
+                root = Path(marker.read_text(encoding="utf-8"))
+            except OSError:
+                continue
+            if root.is_dir():
+                continue
+            spans = 0
+            for path in folder.glob(f"*.{marker.stem}.json"):
+                spans += wire.count(_read(path) or {})
+                if not check:
+                    path.unlink(missing_ok=True)
+            if not check:
+                marker.unlink(missing_ok=True)
+            gone[str(root)] = spans
+        out += [{"sink": folder.stem, "state_root": r, "spans": n} for r, n in gone.items()]
+    return out

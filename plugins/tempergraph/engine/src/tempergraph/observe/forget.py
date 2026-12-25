@@ -109,20 +109,25 @@ def _rewrite(path: Path, gone: set[str], keep: set[str]) -> None:
             Path(tmp).unlink(missing_ok=True)
 
 
-def _result(check: bool, month: str, counts: dict[str, int]) -> dict[str, Any]:
-    return {"schema_version": 1, "check": check, "month": month,
-            "roots": [{"state_root": root, "rows": n} for root, n in counts.items()]}
+def _result(check: bool, month: str, counts: dict[str, int], spans: list[dict[str, Any]] | None = None
+            ) -> dict[str, Any]:
+    out: dict[str, Any] = {"schema_version": 1, "check": check, "month": month,
+                           "roots": [{"state_root": root, "rows": n} for root, n in counts.items()]}
+    out["span_outbox"] = spans or []  # the waiting spans of a gone root, by sink (TEL-B36)
+    return out
 
 
 def forget(home: Path, check: bool) -> dict[str, Any]:
     """Remove the gone entries of the machine index and their rows from this month's stats (UTC), or with `check`
     only count them. Raises :class:`IndexInUse` when the index lock is not had (never with `check`)."""
+    from tempergraph.observe.telemetry import delivery
+
     month = rows.month_now()
     gone = [str(r["path"]) for r in rows.index_roots(home) if r["missing"]]
     if check:
-        return _result(True, month, _counts(home, month, gone))
+        return _result(True, month, _counts(home, month, gone), delivery.forget_gone(home, True))
     if not gone:
-        return _result(False, month, {})
+        return _result(False, month, {}, delivery.forget_gone(home, False))
     with rows._locked(home / "index.json") as got:
         if not got:
             raise IndexInUse("the machine index is in use")
@@ -135,4 +140,4 @@ def forget(home: Path, check: bool) -> dict[str, Any]:
                 _rewrite(path, drop, keep)
             write_json(home / "index.json",
                        {"schema_version": 1, "roots": [r for r in rows.read_index(home) if str(r["path"]) not in drop]})
-    return _result(False, month, counts)
+    return _result(False, month, counts, delivery.forget_gone(home, False))

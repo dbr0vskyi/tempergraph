@@ -405,6 +405,18 @@ def report_text(doc: dict[str, Any]) -> str:
     return "\n".join(out) + "\n"
 
 
+def _stored_thread(env: Any, selector: str) -> str:
+    """The thread `stats export` sends: `<workflow>/<task id>` that the state root holds records of is read as it
+    is, whether or not its workflow is still registered (TEL-B47); an alias or a bare name goes the usual way."""
+    from tempergraph.cli.main import _one, _root
+    from tempergraph.store.layout import run_dir
+
+    workflow, _, task = selector.partition("/")
+    if task and (run_dir(_root(env), workflow, task) / "run.jsonl").is_file():
+        return selector
+    return _one(env, selector)[1]
+
+
 def cmd_stats(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli.main import UsageError, _emit
     from tempergraph.observe import rows, sinks
@@ -412,7 +424,7 @@ def cmd_stats(env: Any, a: argparse.Namespace) -> int:
 
     home = home_path()
     if a.action == "export" or a.drops or a.thread or a.sink:
-        from tempergraph.cli.main import _one, _root
+        from tempergraph.cli.main import _root
         from tempergraph.observe.telemetry import verbs
 
         if a.action != (None if a.drops else "export") or a.drops and (a.thread or a.sink):
@@ -421,7 +433,7 @@ def cmd_stats(env: Any, a: argparse.Namespace) -> int:
             if a.drops:
                 _emit(env, verbs.stats_drops(home, _here(env), since=a.since))
             else:
-                thread = _one(env, a.thread)[1] if a.thread else None
+                thread = _stored_thread(env, a.thread) if a.thread else None
                 _emit(env, verbs.stats_export(home, _root(env), thread=thread, since=a.since, sink_name=a.sink))
         except verbs.Refused as exc:
             raise UsageError(str(exc)) from exc

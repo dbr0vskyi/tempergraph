@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -392,3 +393,34 @@ def test_a_rerun_gives_the_install_command_first_and_exports_its_own_thread(monk
     assert out.warnings[0].startswith("no_extra: sink 'obs':") and out.warnings[0].endswith(INSTALL)
     assert out.warnings[1].startswith("plan_note:"), out.warnings  # the plan's own warnings follow the export's
     assert [(r["sink"], r["reason"]) for r in exports(repo, "T-2")] == [("obs", "no_extra")]
+
+
+def test_a_sender_that_crashes_changes_nothing_and_prints_no_traceback(
+        monkeypatch: pytest.MonkeyPatch, repo: Path, capfd: pytest.CaptureFixture[str]) -> None:  # TEL-B4
+    recording(monkeypatch)
+    configure({})
+    real = wire.request_json
+    calls: list[int] = []
+
+    def crash_once(resource: Any, encoded: Any) -> Any:
+        if not calls and threading.current_thread().name.startswith("export-"):
+            calls.append(1)
+            raise SystemExit(3)  # not an Exception: only the sender thread's own catch holds it
+        return real(resource, encoded)
+
+    monkeypatch.setattr(wire, "request_json", crash_once)
+    assert go(repo, happy()).exit_code is ExitCode.FINISHED
+    [row] = exports(repo)
+    assert row["reason"] == "failed" and calls
+    assert "Traceback" not in capfd.readouterr().err
+
+
+def test_a_run_with_no_otlp_sink_imports_no_telemetry_module(repo: Path) -> None:  # TEL-B56
+    import sys
+
+    held = {k: sys.modules.pop(k) for k in list(sys.modules) if k.startswith("tempergraph.observe.telemetry")}
+    try:
+        assert go(repo, happy()).exit_code is ExitCode.FINISHED
+        assert not [k for k in sys.modules if k.startswith("tempergraph.observe.telemetry")]
+    finally:
+        sys.modules.update(held)

@@ -125,6 +125,7 @@ def stats_drops(home: Path, root: Path | None, *, since: str | None) -> dict[str
     roots = [root] if root is not None else []
     roots += [Path(str(e["path"])) for e in read_index(home)]
     rows: dict[tuple[str, str, str], dict[str, Any]] = {}
+    unexported: list[dict[str, str]] = []
     configured = False
     for at in dict.fromkeys(r.resolve() for r in roots):
         with contextlib.suppress(sinks.SinkConfigError):
@@ -134,6 +135,10 @@ def stats_drops(home: Path, root: Path | None, *, since: str | None) -> dict[str
                 recs = _records(folder) or []
             except OSError:
                 continue
+            ended = {r.get("segment") for r in recs if r.get("kind") in ("run_exit", "export")}
+            if any(r.get("kind") == "run_started" and r.get("segment") not in ended for r in recs) \
+                    and not is_held(lock_path(at, folder.parent.name, folder.name)):
+                unexported.append({"state_root": str(at), "thread_id": _thread_id(folder)})
             for r in recs:
                 if r.get("kind") != "export" or since is not None and str(r.get("ts"))[:10] < since:
                     continue
@@ -147,6 +152,8 @@ def stats_drops(home: Path, root: Path | None, *, since: str | None) -> dict[str
                 if r.get("reason") and r["reason"] not in row["reasons"]:
                     row["reasons"].append(r["reason"])
     doc: dict[str, Any] = {"schema_version": 1, "since": since, "rows": [rows[k] for k in sorted(rows)]}
+    doc["waiting"] = delivery.waiting(home)  # spans in an outbox, and whether their sink is still configured
+    doc["unexported"] = unexported if configured else []  # a killed segment: `stats export` fills it in
     if not rows and not configured:
         with contextlib.suppress(sinks.SinkConfigError):
             configured = bool(sinks.otlp_entries(home))

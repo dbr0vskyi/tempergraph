@@ -8,6 +8,7 @@ missing list and never filled in. No record field that holds text is read into a
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -30,6 +31,49 @@ CLOUDS = {"bedrock": "aws.bedrock", "vertex": "gcp.vertex_ai", "foundry": "azure
 MET_STATUSES = frozenset({"MET", "N/A"})
 # kinds whose key names a reader, a member or a group and not an item of a map
 HELPERS = frozenset({"reader", "member", "member_reask", "chair", "grouping"})
+
+WITHHELD = "withheld"  # the fixed word for a value that is no declared name and no closed word (TCL-B1)
+_ENUM = re.compile(r"[A-Za-z][A-Za-z_/]{0,31}")  # an engine word: `PROCEED`, `met_with_open`, `N/A`
+_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:/+-]{0,127}")  # a name the author, a server or a vendor declared
+_HEX = re.compile(r"[0-9a-f]{8,64}")
+_VERSION = re.compile(r"[0-9][0-9A-Za-z.+_-]{0,63}")
+_FINAL = re.compile(r"[a-z][a-z_]{0,31}")
+BARE_DECISIONS = frozenset({"proceed", "retry", "stop", "deadline"})
+COMPOUND_DECISIONS = frozenset({"back", "rewind", "answer", "event"})  # `back:<unit>`; the others carry a person's text
+_ENUMS = {n.OPERATION, n.ORIGIN, n.EXIT_REASON, n.PAUSE_KIND, n.CHECK_RESULT, n.VERDICT, n.OUTCOME_VERDICT,
+          n.SCORE_LABEL, n.EFFORT_DECLARED, n.EFFORT_APPLIED, n.EXECUTOR, n.OUTCOME, n.CAPABILITY, n.OI_KIND,
+          n.FINISH_REASONS}
+_NAMES = {n.WORKFLOW_NAME, n.UNIT, n.ROUTE_TARGET, n.AGENT_NAME, n.TOOL_NAME, n.OI_TOOL_NAME, n.REQUEST_MODEL,
+          n.RESPONSE_MODEL, n.OI_MODEL, n.ALIAS, n.EVALUATION_NAME, n.PROVIDER, n.OI_PROVIDER, n.MISSING}
+_DIGESTS = {n.PROMPT_DIGEST, n.BRIEF_DIGEST, n.CRITERIA_DIGEST, n.THREAD_HASH}
+_VERSIONS = {n.CLI_VERSION, n.WORKFLOW_VERSION}
+_SETTLED = {n.DECISION, n.DECISIONS, n.ENTERED_FROM, n.CHECK_FAILED}  # made closed where the record is read
+
+
+def _shaped(attribute: str, value: Any) -> Any:
+    """A string attribute value as it may leave: of the shape of its kind, else the fixed word. An attribute no
+    table lists is withheld, so a field added later cannot send text before it is named here."""
+    if isinstance(value, list | tuple):
+        return [_shaped(attribute, x) for x in value]
+    if not isinstance(value, str) or attribute in _SETTLED:
+        return value
+    if attribute in _ENUMS:
+        ok = _ENUM.fullmatch(value) is not None
+    elif attribute in _NAMES:
+        ok = _NAME.fullmatch(value) is not None
+    elif attribute in _DIGESTS:
+        ok = _HEX.fullmatch(value) is not None
+    elif attribute in _VERSIONS:
+        ok = _VERSION.fullmatch(value) is not None
+    else:
+        ok = False
+    return value if ok else WITHHELD
+
+
+def _word(value: Any) -> str:
+    """An engine word of a record (a session kind, an entry word): of the shape of one, else the fixed word."""
+    return value if isinstance(value, str) and _FINAL.fullmatch(value) else WITHHELD
+
 
 
 @dataclass(kw_only=True)
@@ -150,6 +194,40 @@ class _Builder:
         self.early: dict[int, list[Mapping[str, Any]]] = {}
         self.breaks: list[tuple[int, str, float]] = []  # operator breakpoints not yet answered: segment, unit, time
         self.outcome: Mapping[str, Any] | None = None
+        self.known: set[str] = set()  # the unit names the records mention
+        self.criteria: set[str] = set()  # the criterion ids the records mention
+
+    def prepare(self, recs: list[dict[str, Any]]) -> None:
+        """The names the records declare, so that a decision or a failed list names only those."""
+        for r in recs:
+            for field_ in ("unit", "child"):
+                if isinstance(r.get(field_), str):
+                    self.known.add(route_unit(r[field_]) or "")
+            if isinstance(r.get("unit"), str):
+                self.known.add(_name(r, r["unit"]) or "")
+            for status in (*(r.get("statuses") or []), *(r.get("criteria") or [])):
+                if isinstance(status, Mapping) and isinstance(status.get("id"), str):
+                    self.criteria.add(status["id"])
+
+    def decision(self, text: Any) -> str:
+        """A decision as it may leave: a closed word, or the keyword of a compound one (`answer`, `event` carry a
+        person's text and keep nothing after the colon; `back` and `rewind` keep a unit the records mention)."""
+        head, colon, rest = str(text).partition(":")
+        if not colon:
+            return head if head in BARE_DECISIONS else WITHHELD
+        if head not in COMPOUND_DECISIONS:
+            return WITHHELD
+        unit = rest.partition("=")[0]
+        return f"{head}:{unit}" if head in ("back", "rewind") and unit in self.known else head
+
+    def entry(self, text: Any) -> str | None:
+        """Where a unit was entered from: `start`, a word, or `back:<unit>` of a unit the records mention."""
+        if text is None or text == "":
+            return None
+        head, colon, rest = str(text).partition(":")
+        if colon:
+            return f"{head}:{rest}" if head in ("back", "rewind") and rest in self.known else _word(head)
+        return _word(head)
 
     # -- spans ------------------------------------------------------------------------------------------------
 
@@ -177,7 +255,7 @@ class _Builder:
                          self.segments[segment], at)
         span.attributes[n.UNIT] = unit
         span.attributes[n.VISIT] = visit
-        _put(span, n.ENTERED_FROM, source)
+        _put(span, n.ENTERED_FROM, self.entry(source))
         self.units[(segment, unit)] = (visit, span)
         return visit, span
 
@@ -262,7 +340,7 @@ class _Builder:
 
     def on_attempt_start(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         key = str(r.get("session_key") or "")
-        kind = str(r.get("session_kind") or "step")
+        kind = _word(r.get("session_kind") or "step")
         parent = self.segments[segment]
         attempt: _Attempt | None = None
         _, item, number = split_session_key(key)
@@ -310,7 +388,9 @@ class _Builder:
                          start, at)
         _put(span, n.CHECK_RESULT, r.get("result"))
         _put(span, n.CHECK_ENVIRONMENTAL, r.get("environmental"))
-        _put(span, n.CHECK_FAILED, r.get("failed"))
+        failed = r.get("failed")
+        _put(span, n.CHECK_FAILED, None if not isinstance(failed, list) else
+             [x if isinstance(x, str) and x in self.criteria else WITHHELD for x in failed] or None)
 
     def on_judgement(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         if unit is None:
@@ -350,7 +430,9 @@ class _Builder:
         verdict = r.get("verdict") or r.get("token")
         _put(span, n.VERDICT, verdict)
         target = route_unit(r.get("route_target"))
-        _put(span, n.ROUTE_TARGET, target if target in ("human", "end") else _name(r, target))
+        named = _name(r, target)
+        _put(span, n.ROUTE_TARGET, target if target in ("human", "end") else named if named in self.known else
+             (WITHHELD if target else None))
         statuses = [s.get("status") for s in (judgement or {}).get("statuses") or [] if isinstance(s, Mapping)]
         _put(span, n.MET, None if judgement is None else sum(1 for s in statuses if s in MET_STATUSES))
         _put(span, n.TOTAL, None if judgement is None else len(statuses))
@@ -360,8 +442,9 @@ class _Builder:
         span.events.append(event)
         visit, parent = self.unit(segment, unit, start)
         token = r.get("token")
-        # the unit goes on after a retry and after a map's item (`NEXT`); an item's pause or stop leaves it to the others
-        if token not in ("RETRY", "NEXT") and (item is None or token == "PROCEED"):
+        # the unit goes on after a retry and after a map's item (`NEXT`); a script unit sent back runs again with no
+        # `unit_entered` of its own, so a `BACK` does not close it either; an item's pause or stop leaves it to the others
+        if token not in ("RETRY", "NEXT", "BACK") and (item is None or token == "PROCEED"):
             parent.closed = True
         attempt.span.closed = True
         self.gates[(unit, visit, item)] = self.gates.get((unit, visit, item), 0) + 1
@@ -371,7 +454,9 @@ class _Builder:
         span = self.segments[segment]
         event = Event(name=n.PAUSE_EVENT, time=at)
         _put(span, n.PAUSE_KIND, r.get("pause_kind"), event.attributes)
-        _put(span, n.DECISIONS, r.get("decisions"), event.attributes)
+        decided = r.get("decisions")
+        _put(span, n.DECISIONS, [self.decision(d) for d in decided] if isinstance(decided, list) else None,
+             event.attributes)
         span.events.append(event)
         if unit is not None:
             self.pauses[unit] = (at, self.last_gate.get(unit))
@@ -389,7 +474,7 @@ class _Builder:
                          parent.start, max(at, parent.start))
         span.closed = True
         word = str(r.get("decision") or "")
-        _put(span, n.DECISION, "answer" if word.startswith("answer:") else word)  # the value is a person's text
+        _put(span, n.DECISION, self.decision(word) if word else None)  # a value after a colon is a person's text
         paused = self.pauses.get(unit)
         _put(span, n.WAIT_S, round(at - paused[0], 3) if paused else None)
         if paused and paused[1] is not None:
@@ -465,6 +550,7 @@ class _Builder:
         start, end = _ts(request.get("start")), _ts(request.get("end"))
         start = low if start is None else min(max(start, low), high)
         end = high if end is None else min(max(end, start), high)
+        model = _shaped(n.REQUEST_MODEL, model) if model else model
         span = self.span("request", n.ROWS["request"].name.format(model=model or "").strip(),
                          ("request", str(s.seq), str(index)), s.span, start, end)
         _put(span, n.INPUT_TOKENS, request.get("input_tokens"))
@@ -506,6 +592,7 @@ class _Builder:
 
         start = when(started, low)
         name = str(started.get("name") or "")
+        name = name if _NAME.fullmatch(name) else (WITHHELD if name else "")
         span = self.span("tool", n.ROWS["tool"].name.format(name=name).strip(), ("tool", str(s.seq), str(index)),
                          s.span, start, when(finished, start))
         _put(span, n.TOOL_NAME, name)
@@ -545,9 +632,9 @@ class _Builder:
             if span.missing:
                 span.attributes[n.MISSING] = sorted(span.missing)
             span.name = str(_bounded(span.name))
-            span.attributes = {k: _bounded(v) for k, v in span.attributes.items()}
+            span.attributes = {k: _bounded(_shaped(k, v)) for k, v in span.attributes.items()}
             for event in span.events:
-                event.attributes = {k: _bounded(v) for k, v in event.attributes.items()}
+                event.attributes = {k: _bounded(_shaped(k, v)) for k, v in event.attributes.items()}
         return self.spans
 
 
@@ -595,6 +682,8 @@ def _resource(state_root: Path, key: bytes, sink: OtlpSink, home: Path) -> dict[
 def build(folder: Path, *, key: bytes, sink: OtlpSink, home: Path, dropped: Mapping[int, int] | None = None) -> Trace:
     """The trace of the thread whose run folder is `folder`; `dropped` holds the spans dropped by segment."""
     builder = _Builder(folder, key, sink, dropped)
-    builder.read(records(folder / "run.jsonl"))
+    recs = records(folder / "run.jsonl")
+    builder.prepare(recs)
+    builder.read(recs)
     found = builder.finish() if builder.segments else []
     return Trace(resource=_resource(folder.parents[2], key, sink, home), spans=found)
