@@ -699,7 +699,9 @@ def _run_rows(ctx: Mapping[str, Any], collector: Gate = None, others: Sequence[s
         elif isinstance(v, Mapping):  # a cost kept by kind (`reported`): its numbers are the field's values
             for word, n in v.items():
                 _emit(collector, "run", k, n)
-                if collector is not None:
+                if k == "run_cost_usd":  # LRF-B15: the word of a figure is `reported` or `estimated`
+                    _emit(collector, "run", "run_cost_word", str(word), allowed=frozenset({"reported", "estimated"}))
+                elif collector is not None:
                     collector.scan("run", k, str(word))
         else:
             _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
@@ -719,6 +721,8 @@ def _rule_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
         _emit(collector, "run", "loop_budget_used", used)
         _emit(collector, "run", "loop_budget_limit", limit)
         rows = [f"- Loop budget: used `{used}` of `{limit}`"]
+    if facts.get("no_failed_id"):  # LRF-B24
+        return rows
     failed = list(dict.fromkeys(i for part in facts.get("check_failed") or [] for i in part))
     judged = facts.get("judge_blocked")
     blocked = list(dict.fromkeys(i for part in judged or [] for i in part))

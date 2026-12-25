@@ -196,10 +196,10 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 9.1 | test | R11 | `plugins/tempergraph/engine/tests/test_defect_report_sentences.py` | LRF-AC13 | New file: the issue of a `defect:<kind>:<criterion>` finding with no judge block names the criterion as requirement, has no judge-block or failed-check line and shows costs in USD with their words | | |
-| 9.2 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/issue_context.py` | | The requirement takes the criterion the defect cause names; costs are formatted as figures in USD with words | | |
-| 9.3 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | No "Blocked by the judge" or failed-check line for a defect finding with no failed id | | |
-| 9.4 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Field table admits the cost figures and their words | | |
+| 9.1 | test | R11 | `plugins/tempergraph/engine/tests/test_defect_report_sentences.py` | LRF-AC13 | New file: the issue of a `defect:<kind>:<criterion>` finding with no judge block names the criterion as requirement, has no judge-block or failed-check line and shows costs in USD with their words | ✓ 2026-12-25 | |
+| 9.2 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/issue_context.py` | | The requirement takes the criterion the defect cause names; costs are formatted as figures in USD with words | ✓ 2026-12-25 | |
+| 9.3 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | No "Blocked by the judge" or failed-check line for a defect finding with no failed id | ✓ 2026-12-25 | |
+| 9.4 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Field table admits the cost figures and their words | ✓ 2026-12-25 | |
 
 ### Phase 10: The preview
 

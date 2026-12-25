@@ -560,8 +560,11 @@ def rule_facts(seg: Sequence[Mapping[str, Any]], finding: Mapping[str, Any], nam
     limit = _number_of(budgets[-1].get("limit")) if budgets else None
     checks = [_ids(r.get("failed"), names) for r in mine if r.get("kind") == "check" and r.get("result") == "FAIL"]
     judged = [_ids(r.get("blockers"), names) for r in mine if r.get("kind") == "judgement"]
-    return {"loop_budget_used": used, "loop_budget_limit": limit,
-            "check_failed": checks or None, "judge_blocked": judged or None}
+    out: dict[str, Any] = {"loop_budget_used": used, "loop_budget_limit": limit,
+                           "check_failed": checks or None, "judge_blocked": judged or None}
+    if str(finding.get("cause") or "").startswith("defect:") and not _ids(finding.get("failed"), names):
+        out["no_failed_id"] = True  # LRF-B24: a defect record's finding names no check or judge that failed it
+    return out
 
 
 def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode: str | None = None,
@@ -603,6 +606,15 @@ def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode
     return {k: v for k, v in out.items() if v not in (None, "", [])}
 
 
+def _run_cost(ended: Mapping[str, Any], typed: Any) -> Any:
+    """The run's cost: a number, or its reported and estimated figures each under its word (LRF-B15)."""
+    raw = ended.get("cost_so_far") if ended.get("cost_so_far") is not None else ended.get("cost")
+    if isinstance(raw, Mapping):
+        figures = {w: n for w in ("reported", "estimated") if (n := typed("number", raw.get(w))) is not None}
+        return figures or None
+    return typed("number", raw)
+
+
 def run_facts(records: Sequence[Mapping[str, Any]], finding: Mapping[str, Any],
               units: Sequence[str], *, segment_started: str | None = None,
               facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
@@ -627,8 +639,7 @@ def run_facts(records: Sequence[Mapping[str, Any]], finding: Mapping[str, Any],
         "started": typed("time", str(started.get("ts") or "")[:19]),
         "exit_code": typed("number", ended.get("exit_code", finding.get("segment_exit"))),
         "exit_reason": typed("enum", reason, report_sets.closed("exit_reason")),
-        "run_cost_usd": typed("number", ended.get("cost_so_far") if ended.get("cost_so_far") is not None
-                              else ended.get("cost")),
+        "run_cost_usd": _run_cost(ended, typed),
         "unit_cost_usd": round(cost, 4) if cost else None,
         "attempts": {u: n for u, n in attempts.items() if n} or None,
         "request_digest": typed("digest", finding.get("request_digest")),
@@ -809,6 +820,10 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
         ids += _ids(f.get("failed"), names)
     if base in prebinding.CRITERION_CAUSES and report_fields.admit("id", detail, names) is not None:
         ids.append(detail)
+    elif base == "defect":  # LRF-B13: `defect:<kind>:<criterion>` names its criterion in the last part
+        criterion = detail.partition(":")[2]
+        if report_fields.admit("id", criterion, names) is not None:
+            ids.append(criterion)
     ids = list(dict.fromkeys(ids))
     texts = declared_texts(declared)
     requirement = "; ".join(_text_part(i, own_repo, texts, names, emits) for i in ids) or nr
@@ -831,8 +846,12 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
         f"CLI {_quoted(executor_cli) if executor_cli else nr}",
         f"model {_quoted(env['models']) if env.get('models') else nr}"])
 
-    cost = f"run {one(run.get('run_cost_usd'))} USD; units {one(run.get('unit_cost_usd'))} USD".replace(
-        f"{nr} USD", nr)
+    run_cost = run.get("run_cost_usd")
+    if isinstance(run_cost, Mapping):  # LRF-B15: each figure with its word, never the raw structure
+        run_part = ", ".join(f"{w} `{v}` USD" for w, v in run_cost.items())
+    else:
+        run_part = f"{one(run_cost)} USD".replace(f"{nr} USD", nr)
+    cost = f"run {run_part}; units {one(run.get('unit_cost_usd'))} USD".replace(f"{nr} USD", nr)
 
     got = facts or {}
     decision = _fact_value(got.get("decision"), "decision", names) \

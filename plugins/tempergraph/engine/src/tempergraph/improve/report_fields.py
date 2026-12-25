@@ -157,7 +157,7 @@ def _table() -> dict[tuple[str, str], str]:
                 "fact_pause": "enum", "fact_unit": "id", "fact_decision": "enum", "fact_operator_reason": "enum",
                 "fact_caller": "enum", "fact_ruling": "enum", "fact_feedback": "enum", "fact_touch": "enum",
                 "fact_workspace": "enum", "fact_next_gate": "enum",
-                "run_cost_usd": "number", "unit_cost_usd": "number", "attempt_unit": "id", "attempt_count": "number",
+                "run_cost_usd": "number", "run_cost_word": "enum", "unit_cost_usd": "number", "attempt_unit": "id", "attempt_count": "number",
                 "request_digest": "digest", "rerun_of": "id", "machine": "id", "no_run_record": "engine text",
                 # the facts of a command ended at its limit (LRC-B4, LRC-B5)
                 "command_limit_s": "number", "command_ran_s": "number", "command_last_finished_s": "number",
