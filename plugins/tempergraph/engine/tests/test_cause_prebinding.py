@@ -253,6 +253,16 @@ def _ops(results: Sequence[dict[str, Any]]) -> list[str]:
     return [str(r["op"]) for r in results]
 
 
+def _refs(related: Sequence[dict[str, Any]]) -> list[str]:
+    """PBD-AC7: `related` is a list of reference, source kind and fields."""
+    assert all(set(r) == {"ref", "source", "fields"} for r in related)
+    return [str(r["ref"]) for r in related]
+
+
+def _lines(body: str) -> list[str]:
+    return body.split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].strip().splitlines()
+
+
 def test_pbd_ac4_one_candidate_by_line_gets_the_comment_and_no_issue_opens(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
@@ -322,7 +332,7 @@ def test_pbd_ac4_a_muted_cause_and_a_failed_loop_read_comment_on_no_candidate(
     held = len(host2.issues)
     results, _ = run_one(tmp_path / "f", monkeypatch, host2)
     assert _ops(results) == ["list_unreadable"] and results[0]["list"] == "open"  # ISS-AC6: the create is kept
-    assert not host2.comments and "open_issues" not in host2.calls and len(host2.issues) == held
+    assert not host2.comments and len(host2.issues) == held  # no comment on a candidate; the new issue names the loop's open issues as unread
 
 
 def test_pbd_ac6_a_prebind_leaves_one_record_with_ids_and_no_text(
@@ -357,7 +367,8 @@ def test_pbd_ac6_a_pre_bind_is_not_remembered_a_second_candidate_or_a_close_open
     assert _ops(first) == ["prebound", "commented"]
     _person(host, "slow_step too", bind)
     second, _ = run_one(tmp_path, monkeypatch, host, 2, day=DAY + timedelta(days=1))
-    assert _ops(second) == ["filed"] and second[0]["related"] == [1, 2] and len(host.comments) == 1
+    assert _ops(second) == ["filed"] and _refs(second[0]["related"]) == ["#1", "#2"] and len(host.comments) == 1
+    assert all(r["fields"] == ["bind"] and r["source"] == "open_issue" for r in second[0]["related"])
     host2 = MemoryCodeHost()
     _person(host2, "slow_step", bind)
     run_one(tmp_path / "b", monkeypatch, host2, 1)
@@ -406,25 +417,24 @@ def test_pbd_ac5_a_refused_comment_waits_in_the_outbox_and_is_sent_with_the_next
 def test_pbd_ac7_two_candidates_give_a_new_issue_that_lists_their_numbers_and_no_title_word(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
-    _person(host, f"slow_step {CANARY}")
-    _person(host, f"also {CANARY}", "slow_step")
+    _person(host, f"slow_step {CANARY}", "c-fixture")
+    _person(host, f"also {CANARY}", "c-fixture slow_step")
     results, root = run_one(tmp_path, monkeypatch, host)
-    assert _ops(results) == ["filed"] and results[0]["related"] == [1, 2]
+    assert _ops(results) == ["filed"] and _refs(results[0]["related"]) == ["#1", "#2"]
     text = host.issues[-1]["body"]
     assert text.index("## Summary") < text.index("## Possibly related") < text.index("## Environment")
-    section = text.split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].split()
-    assert section == ["-", "#1", "-", "#2"] and CANARY not in text
+    assert _lines(text) == ["- #1 (open_issue): criterion", "- #2 (open_issue): criterion"] and CANARY not in text
     (issue_filed,) = rows_of(root, 1, kind="issue_filed")
-    assert issue_filed["related"] == [1, 2]
+    assert issue_filed["related"] == results[0]["related"]
 
 
 def test_pbd_ac7_at_most_the_five_lowest_numbers_are_listed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
     for i in range(7):
-        _person(host, f"p{i}", "slow_step")
+        _person(host, f"p{i}", "c-fixture")
     results, _ = run_one(tmp_path, monkeypatch, host)
-    assert results[0]["related"] == [1, 2, 3, 4, 5]
-    assert "#6" not in host.issues[-1]["body"]
+    assert _refs(results[0]["related"]) == [f"#{n}" for n in range(1, 8)]  # all in `related`, five shown
+    assert len(_lines(host.issues[-1]["body"])) == 5 and "#6" not in host.issues[-1]["body"]
 
 
 def test_pbd_ac7_no_candidate_gives_no_section_and_an_empty_related(
@@ -451,17 +461,38 @@ def test_pbd_ac7_a_list_read_failing_once_is_retried(tmp_path: Path, monkeypatch
     assert _ops(results) == ["prebound", "commented"] and host.comments[0]["number"] == n
 
 
-def test_pbd_ac7_one_candidate_by_token_gets_no_comment_and_is_listed(
+def test_pbd_ac7_one_candidate_by_a_shared_field_gets_no_comment_and_is_listed(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
-    _person(host, "slow_step seen", "it is slow")
+    _person(host, "slow_step seen", "it is slow, c-fixture")
     results, root = run_one(tmp_path, monkeypatch, host)
-    assert _ops(results) == ["filed"] and results[0]["related"] == [1]
+    assert _ops(results) == ["filed"] and _refs(results[0]["related"]) == ["#1"]
     assert not host.comments and not rows_of(root, 1, "prebound")
     text = host.issues[-1]["body"]
-    assert text.split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].split() == ["-", "#1"]
+    assert _lines(text) == ["- #1 (open_issue): criterion"]
     (issue_filed,) = rows_of(root, 1, kind="issue_filed")
-    assert issue_filed["related"] == [1]
+    assert issue_filed["related"] == results[0]["related"]
+
+
+def test_pbd_ac7_an_issue_that_holds_only_the_cause_code_is_no_candidate_and_gets_no_comment(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    _person(host, "slow_step seen", "slow_step is slow")
+    results, _ = run_one(tmp_path, monkeypatch, host)
+    assert _ops(results) == ["filed"] and results[0]["related"] == [] and not host.comments
+    assert "Possibly related" not in host.issues[-1]["body"]
+
+
+def test_pbd_ac7_a_new_issue_after_a_closed_target_lists_the_candidates(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1")], closed_days_ago=31, reason="completed")
+    host.close(TEAM, 1, "completed", "2026-06-01T00:00:00Z")  # the target; the new issue links it as the regression
+    other = _person(host, "an older report", "c-fixture")
+    host.close(TEAM, other, "completed", "2026-05-01T00:00:00Z")
+    results, _ = run_one(tmp_path, monkeypatch, host)
+    (filed,) = [r for r in results if r["op"] == "filed"]
+    assert [(r["ref"], r["source"]) for r in filed["related"]] == [(f"#{other}", "closed_issue")]
 
 
 def test_pbd_ac7_a_comment_read_failing_twice_files_with_the_note(
@@ -543,17 +574,17 @@ def test_pbd_ac8_a_dry_run_reads_the_lists_and_comments_and_writes_nothing(
     assert not rows_of(root, 1, "prebound")
 
 
-def test_pbd_ac8_one_candidate_by_token_is_a_would_file_that_lists_it(
+def test_pbd_ac8_one_candidate_by_a_shared_field_is_a_would_file_that_lists_it(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = Recorder()
-    _person(host, "slow_step seen", "it is slow")
+    _person(host, "slow_step seen", "it is slow, c-fixture")
     host.calls.clear()
     results, root = run_one(tmp_path, monkeypatch, host, ticket=DRY)
     assert _ops(results) == ["would_file"] and "comment" not in host.calls and "create" not in host.calls
     (row,) = results
     draft = json.loads((run_dir(root, "demo", "F-1") / row["draft"]).read_text(encoding="utf-8"))
     assert draft["op"] == "create"
-    assert draft["body"].split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].split() == ["-", "#1"]
+    assert _lines(draft["body"]) == ["- #1 (open_issue): criterion"]
     assert len(host.issues) == 1 and not host.comments
 
 
@@ -627,6 +658,7 @@ def test_pbd_ac9_the_replay_over_four_issues_and_four_groups(tmp_path: Path, mon
     results, root = run_one(tmp_path, monkeypatch, host, causes=causes)
     assert _ops(results) == ["prebound", "commented", "prebound", "commented", "filed", "filed"]
     assert [r["number"] for r in results if r["op"] == "prebound"] == [one, two]
+    # PBD-AC9: an empty `related`; the issue that holds only the cause code is no candidate
     assert [r["related"] for r in results if r["op"] == "filed"] == [[], []]
     assert len(host.issues) == 6
 

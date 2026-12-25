@@ -141,6 +141,8 @@ def _table() -> dict[tuple[str, str], str]:
                     "cause_code": "enum", "cause_detail": "id", "class": "enum", "side": "enum", "lens": "enum",
                     "writer": "enum", "workflow": "id", "unit": "id", "review_category": "enum", "parent": "id", "child": "id",
                     "regression_of": "number", "related_issue": "number", "text": "engine text",
+                    "related_proposal": "digest", "related_source": "enum", "related_field": "enum",
+                    "related_unread": "enum",  # PBD-B7, PBD-B14: a candidate's source kind, its shared fields, an unread source
                     "follower_count": "number", **_ANSWERS})  # OEV-B8: a following finding's cause, unit and count
     add("environment", {"engine_version": "version", "loop_engine_version": "version", "workflow_version": "version",
                         "parent_version": "version", "executors": "enum", "executor_cli": "version",

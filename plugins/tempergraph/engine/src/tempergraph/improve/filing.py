@@ -1272,8 +1272,9 @@ def _answered(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
 CLOSING = "An issue is evidence, not an order: a person decides (SIL-B8)."
 
 
-def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = (),
-         collector: Gate = None, *, others: Sequence[str] | None = None, followers: Sequence[Decision] = ()) -> str:
+def body(d: Decision | Sequence[Decision], regression_of: int | None = None,
+         related: Sequence[Mapping[str, Any]] = (), collector: Gate = None, *, others: Sequence[str] | None = None,
+         followers: Sequence[Decision] = (), unread: Sequence[str] = ()) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
     one body for every unit of the cause in this filing. With a `collector` each field written is handed to the gate
@@ -1289,8 +1290,17 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     _emit(collector, "summary", "hidden_cause_key", key)
     hidden = [_marker_line(fps[0]), _cause_line(key), *(_marker_line(fp) for fp in fps[1:])]
     summary = _summary(ds, regression_of, ctx, collector, followers)
-    for n in related:
-        _emit(collector, "summary", "related_issue", int(n))
+    for r in related[:prebinding.RELATED_MAX]:  # PBD-B7: a reference, a source kind and field names, no word of a source
+        ref = str(r["ref"])
+        if ref.startswith("#"):
+            _emit(collector, "summary", "related_issue", int(ref[1:]))
+        else:
+            _emit(collector, "summary", "related_proposal", ref)
+        _emit(collector, "summary", "related_source", str(r["source"]))
+        for name in r["fields"]:
+            _emit(collector, "summary", "related_field", str(name))
+    for name in unread:  # PBD-B14
+        _emit(collector, "summary", "related_unread", name)
     env = _env_rows(ctx, f, collector)
     run = _run_rows(ctx, collector, others)
     steps = _steps(ds, collector)
@@ -1311,7 +1321,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
             _emit(collector, "remedy", "rule_field", name)
     _emit(collector, "remedy", "closing", CLOSING)
     rows = [first_line(), *hidden, "", "## Summary", *summary, "",
-            *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
+            *([*lines, ""] if (lines := prebinding.related_lines(related, unread)) else []),  # PBD-B7, PBD-B14
             "## Environment", *env, "",
             "## Run", *(run or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *steps, "", "## Run log", *log, "", "## Evidence",
@@ -1909,7 +1919,7 @@ def _refresh(listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bo
         listed.pop((repo, "open"), None)  # read again by the grouping
         return
     listed[(repo, "open")] = ([*opened, {"number": int(m.group(1)), "url": url, "body": str(p.get("body") or ""),
-                                         "state_reason": ""}], False)
+                                         "state_reason": "", "fresh": True}], False)  # PBD-B11: no candidate of a later cause
 
 
 class Drafts:
@@ -1965,7 +1975,9 @@ class _Verdict:
     kind: str
     p: dict[str, Any] = field(default_factory=dict)
     note: str | None = None
-    related: list[int] = field(default_factory=list)
+    related: list[dict[str, Any]] = field(default_factory=list)  # PBD-B7: reference, source kind and fields
+    searched: list[str] = field(default_factory=list)  # PBD-B14: the sources of candidates that were read
+    unread: list[str] = field(default_factory=list)  # PBD-B14: the sources that could not be read after two tries
     prebound: tuple[int, str] | None = None
     url: Any = None
     wait: bool = False
@@ -2007,11 +2019,89 @@ def _learn(host: CodeHost, repo: str, key: str, source: dict[str, Any], root: Pa
         return bindings.learn(host, repo, key, source, Path(scratch), now)
 
 
+def _row_issue(row: Mapping[str, Any]) -> tuple[str, int]:
+    """The repository and number of the issue a loop-log row of a report wrote to."""
+    m = re.search(r"/issues/(\d+)", str(row.get("url") or ""))
+    number = int(row["number"]) if isinstance(row.get("number"), int) else int(m.group(1)) if m else 0
+    return str(row.get("repository") or row.get("repo") or ""), number
+
+
+def _candidates(host: CodeHost, repo: str, ds: Sequence[Decision], listed: Listed,
+                others: list[dict[str, Any]] | None, ofailed: bool, bound: set[int], root: Path,
+                earlier: Sequence[Mapping[str, Any]], regression: int | None = None
+                ) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    """PBD-B11 to PBD-B16: what a new issue lists. The sources are the loop's open and closed issues, other open and
+    closed issues, open pull requests and earlier proposals; a candidate shares a criterion, check id, standard, unit,
+    event or recorded fix commit with the finding. Returns the candidates in order (reference, source kind and field
+    names), the sources read and the sources that could not be read after two tries. An event is tied to a source by
+    the loop's own records of the thread (`earlier`) and nothing in a source's text."""
+    f = ds[0].candidate.finding
+    thread = str(f.get("thread") or "")
+    mine = sorted({e for d in ds for e in _events_of(d)})
+    tied: dict[tuple[str, int], set[int]] = {}
+    by_fp: dict[str, set[int]] = {}
+    for row in earlier:
+        if str(row.get("thread") or "") != thread or not row.get("events"):
+            continue
+        tied.setdefault(_row_issue(row), set()).update(int(e) for e in row["events"])
+        by_fp.setdefault(str(row.get("fingerprint") or ""), set()).update(int(e) for e in row["events"])
+    sources: list[prebinding.Source] = []
+    searched: set[str] = set()
+    unread: set[str] = set()
+
+    def loop(state: str) -> None:
+        if state == "closed" and (repo, "closed") not in listed and "open_loop_issue" in unread:
+            unread.add("closed_loop_issue")  # ISS-B6: a failed open list is not followed by a closed read
+            return
+        if (repo, state) not in listed:
+            listed[(repo, state)] = _read(host, repo, state)
+        rows, failed = listed[(repo, state)]
+        name = f"{state}_loop_issue"
+        if failed:
+            unread.add(name)
+            return
+        searched.add(name)
+        for i in rows or []:
+            if i.get("fresh"):  # opened by this call: a dry run has no such issue, and the draft must equal the send
+                continue
+            n = int(i.get("number") or 0)
+            sources.append(prebinding.Source(f"#{n}", name, str(i.get("body") or ""),
+                                             events=tuple(sorted(tied.get((repo, n), ()))), units=()))
+
+    loop("open")
+    loop("closed")
+    if others is not None or ofailed:
+        if ofailed:
+            unread.add("open_issue")
+        else:
+            searched.add("open_issue")
+            sources += [prebinding.Source(f"#{i['number']}", "open_issue", f"{i.get('title') or ''}\n{i.get('body') or ''}",
+                                          bound=int(i["number"]) in bound) for i in others or []]
+    for name, what, kind in (("closed_issues", "closed_issues", "closed_issue"), ("pulls", "open_pulls", "pull_request")):
+        if (repo, name) not in listed:
+            listed[(repo, name)] = prebinding.read_more(host, repo, what)
+        rows, failed = listed[(repo, name)]
+        if failed:
+            unread.add(kind)
+        elif rows is not None:
+            searched.add(kind)
+            sources += [prebinding.Source(f"#{i['number']}", kind, f"{i.get('title') or ''}\n{i.get('body') or ''}")
+                        for i in rows]
+    props, bad = prebinding.proposal_sources(root, str(f.get("workflow") or ""), by_fp)
+    searched.add("proposal")
+    if bad:
+        unread.add("proposal")
+    sources += props
+    commits = prebinding.commits_for(root, {str(d.candidate.finding.get("fingerprint")) for d in ds})
+    got = [r for r in prebinding.related(f, sources, commits, mine) if r["ref"] != f"#{regression}"]  # ISS-B4: linked already
+    return got, [s for s in prebinding.SOURCES if s in searched], [s for s in prebinding.SOURCES if s in unread]
+
+
 def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Sequence[str], listed: Listed,
             outbox: Outbox, now: datetime, drafted: dict[tuple[str, int], dict[str, Any]],
             results: list[dict[str, Any]], dry_run: bool, *,
             other_causes: Sequence[str] | None = None, forced: Mapping[str, Any] | None = None,
-            followers: Sequence[Decision] = (), held: bool = True) -> _Verdict:
+            followers: Sequence[Decision] = (), held: bool = True, earlier: Sequence[Mapping[str, Any]] = ()) -> _Verdict:
     """OVL-B1: with `held` False the cause could not be held: no list is read, no candidate is looked for, and the
     verdict is its create with the note `cause_held`, to wait.
     LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
@@ -2070,14 +2160,21 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
                     regression = int(last["number"])  # ISS-B4
     f = ds[0].candidate.finding
     prebound: tuple[int, str] | None = None
-    related: list[int] = []
-    if match is None and not failed and not has_target and held:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
+    related: list[dict[str, Any]] = []
+    searched_srcs: list[str] = []
+    unread_srcs: list[str] = []
+    others: list[dict[str, Any]] | None = None
+    ofailed = False
+    bound_numbers: set[int] = set()
+    if match is None and held:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
         if (repo, "others") not in listed:
             listed[(repo, "others")] = prebinding.read_open(host, repo)
         others, ofailed = listed[(repo, "others")]
+        eligible = not failed and not has_target
         if ofailed:
-            note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
-        elif others:
+            if eligible:
+                note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
+        elif others and eligible:
             reader: Any = host
 
             def read_comments(n: int, r: str = repo, h: Any = reader) -> Any:
@@ -2089,8 +2186,11 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             elif len(found.issues) == 1 and found.rule == "line":  # PBD-B4: only a candidate by line is bound
                 prebound = (int(found.issues[0]["number"]), found.rule)
                 match = found.issues[0]
-            else:  # PBD-B7: candidates by token, or several by line, are listed in the new issue and written on never
-                related = found.numbers
+            elif found.rule == "line":  # PBD-B3: several by line share the bind line field
+                bound_numbers = {int(i["number"]) for i in found.issues}
+    if match is None and held:  # PBD-B11 to PBD-B16: the new issue lists what shares a field with its cause
+        related, searched_srcs, unread_srcs = _candidates(host, repo, ds, listed, others, ofailed, bound_numbers,
+                                                outbox.path.parent, earlier, regression)
     if prebound is not None and not dry_run:  # PBD-B5: one record, written also when the comment is queued
         results.append({"op": "prebound", "cause_key": key, "repo": repo, "number": prebound[0], "rule": prebound[1]})
     wait = False
@@ -2127,7 +2227,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # the title, the labels and the body, then the comment the create carries
         issue_title = title(f, names, collector=gate)
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
-        issue_body = body(ds, regression, related, collector=gate, others=other_causes, followers=followers)
+        issue_body = body(ds, regression, related, collector=gate, others=other_causes, followers=followers,
+                          unread=unread_srcs)
         sighting = _sighting(ds, gate, others=other_causes, now=now, followers=followers)  # ISS-B16: the comment's fields are read too
         issue_comment = running_comment.render(running_comment.merge([], {**sighting, "at": ""}), sighting)
         problem = report_gate.check(gate, {"title": issue_title, "labels": " ".join(map(str, issue_labels)),
@@ -2147,7 +2248,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         report = _stamp_fields([*ds, *followers])
         if report:  # OEV-B5, OEV-B10: a waiting create keeps what a later finding of its event needs
             p["report"] = {**report, "followers": [str(x.candidate.finding.get("fingerprint")) for x in followers]}
-    return _Verdict("send", p=p, note=note if held else "cause_held", related=related, prebound=prebound, wait=wait)
+    return _Verdict("send", p=p, note=note if held else "cause_held", related=related, prebound=prebound, wait=wait,
+                    searched=searched_srcs, unread=unread_srcs)
 
 
 def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[Decision], listed: Listed,
@@ -2195,7 +2297,8 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
         elif not capped:
             counts[repo] = today + 1
     where = named({"op": "create", "repo": repo, "title": p["title"], "labels": p["labels"], "body": p["body"]})
-    return would_file({**({"capped": True} if capped else {}), **extra_cap, **where}, note)
+    return would_file({**({"capped": True} if capped else {}), **extra_cap, **where, "related": v.related,
+                       "searched": v.searched, "unread": v.unread}, note)  # PBD-B14
 
 
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
@@ -2640,7 +2743,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
 
         v = _decide(host, repo, key, ds, fps, listed, outbox, now, drafted, results, dry_run,
                     other_causes=_other_causes(groups, repo, key, ds), forced=plan.forced.get((repo, key)),
-                    followers=fl, held=(repo, key) not in unheld)
+                    followers=fl, held=(repo, key) not in unheld, earlier=earlier or ())
         if v.kind == "stop":
             continue
         if v.note == "cause_held":  # OVL-B1: no read, no send; the create waits with the note
@@ -2695,7 +2798,8 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             if made is not None:
                 opened.append((repo, int(made.group(1)), ds))
         where = {"repo": repo, **({"number": int(p["number"])} if op != "filed" else {})}  # FFD-B5
-        results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
+        results.append({"op": op, "url": url, "fingerprint": fps[0], **where,
+                        **({"related": related, "searched": v.searched, "unread": v.unread} if op == "filed" else {}),
                         **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
         results += grouped(url)  # OEV-B10: the report's following findings, recorded with its URL

@@ -170,12 +170,12 @@ Weight: heavy (large-context)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 7.1 | test | R9 | `plugins/tempergraph/engine/tests/test_cause_candidates.py` | PBD-AC11, PBD-AC12, PBD-AC13 | New file: matches by field only (a symptom word lists nothing), sources open and closed, loop and others, pull requests, proposals, order, five shown and all in `related`, unread sources named, paged read-only REST reads | | |
-| 7.2 | test | R9 | `plugins/tempergraph/engine/tests/test_cause_prebinding.py` | PBD-AC7, PBD-AC9 | `related` is a list of reference, source kind and fields; token-only candidates are not listed; a new issue after a closed target lists candidates | | |
-| 7.3 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` | | Reads of closed issues without the loop's label and of open pull requests, on both hosts | | |
-| 7.4 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/prebinding.py` | | Field matching and order of PBD-B11 to PBD-B16 and the `## Possibly related` lines; token matches only choose whose comments are read | | |
-| 7.5 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Every new issue lists candidates; `related`, `searched` and `unread` join the result | | |
-| 7.6 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Declare each new published field of the candidate lines | | |
+| 7.1 | test | R9 | `plugins/tempergraph/engine/tests/test_cause_candidates.py` | PBD-AC11, PBD-AC12, PBD-AC13 | New file: matches by field only (a symptom word lists nothing), sources open and closed, loop and others, pull requests, proposals, order, five shown and all in `related`, unread sources named, paged read-only REST reads | ✓ 2026-12-25 | |
+| 7.2 | test | R9 | `plugins/tempergraph/engine/tests/test_cause_prebinding.py` | PBD-AC7, PBD-AC9 | `related` is a list of reference, source kind and fields; token-only candidates are not listed; a new issue after a closed target lists candidates | ✓ 2026-12-25 | |
+| 7.3 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` | | Reads of closed issues without the loop's label and of open pull requests, on both hosts | ✓ 2026-12-25 | |
+| 7.4 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/prebinding.py` | | Field matching and order of PBD-B11 to PBD-B16 and the `## Possibly related` lines; token matches only choose whose comments are read | ✓ 2026-12-25 | |
+| 7.5 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Every new issue lists candidates; `related`, `searched` and `unread` join the result | ✓ 2026-12-25 | |
+| 7.6 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Declare each new published field of the candidate lines | ✓ 2026-12-25 | |
 
 ### Phase 8: Proposals join existing work
 
