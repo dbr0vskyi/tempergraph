@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 3,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Rows 4.1–4.4, 4.8 and 1.2 have their tests, and rows 4.5–4.6 are in status_lines.py. For 4.1 to 4.4, the test files hold the named cases, for example test_status_lines.py:136 `test_stl_ac1_several_selectors_print_one_line_each_in_order_once` and test_command_turn_reading.py:160 `test_trr_ac4_the_turn_document_is_printed_with_json`. For 4.2 and 4.3, test_status_lines_waits.py:34 `test_stl…",
+      "fix": "Use `env.signals[1]` first, then `env.out.isatty()`, as row 4.7 says, or amend the row so the isatty rule is the plan. The existing `cli()` test helper passes signals of `({}, True)`, so those tests would need `signals` set to not-a-terminal.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/cli/main.py:1182, 1262-1265 (row 4.7)",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-change",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Rows 4.1–4.4, 4.8 and 1.2 have their tests, and rows 4.5–4.6 are in status_lines.py. For 4.1 to 4.4, the test files hold the named cases, for example test_status_lines.py:136 `test_stl_ac1_several_selectors_print_one_line_each_in_order_once` and test_command_turn_reading.py:160 `test_trr_ac4_the_turn_document_is_printed_with_json`. For 4.2 and 4.3, test_status_lines_waits.py:34 `test_stl_ac3_a_pa…",
+      "place": "plugins/tempergraph/engine/src/tempergraph/cli/main.py:1182, 1262-1265 (row 4.7)",
+      "fix": "Use `env.signals[1]` first, then `env.out.isatty()`, as row 4.7 says, or amend the row so the isatty rule is the plan. The existing `cli()` test helper passes signals of `({}, True)`, so those tests would need `signals` set to not-a-terminal.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/src/tempergraph/cli/main.py": "2de72b979cf200ac"
+      }
+    }
+  ]
+}

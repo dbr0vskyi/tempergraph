@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 3,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 4.7: main.py:217 `st.add_argument(\"selectors\", nargs=\"*\"...)`, :220-225 add --short/--full/--finished, :1155 `a.selector = selectors[0] if selectors else None`, :1172-1178 raise UsageError for the STL-B10 clashes, :1159 refuses --turn with --short/--full/--finished. The form choice at :1182 is `a.short or (plain and (many or (not a.json and _stdout_is_terminal(env))))`. _stdout_is_te…",
+      "fix": "Follow the plan's terminal rule (`env.signals[1]` alone when signals are given), or amend row 4.7 to state the added isatty requirement.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/cli/main.py:1262-1267 (row 4.7)",
+      "marks": {
+        "defect_in": "phases"
+      },
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-change",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Row 4.7: main.py:217 `st.add_argument(\"selectors\", nargs=\"*\"...)`, :220-225 add --short/--full/--finished, :1155 `a.selector = selectors[0] if selectors else None`, :1172-1178 raise UsageError for the STL-B10 clashes, :1159 refuses --turn with --short/--full/--finished. The form choice at :1182 is `a.short or (plain and (many or (not a.json and _stdout_is_terminal(env))))`. _stdout_is_terminal (m…",
+      "place": "plugins/tempergraph/engine/src/tempergraph/cli/main.py:1262-1267 (row 4.7)",
+      "fix": "Follow the plan's terminal rule (`env.signals[1]` alone when signals are given), or amend row 4.7 to state the added isatty requirement.",
+      "marks": {
+        "defect_in": "phases"
+      },
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/src/tempergraph/cli/main.py": "192131b4733dce04"
+      }
+    }
+  ]
+}
