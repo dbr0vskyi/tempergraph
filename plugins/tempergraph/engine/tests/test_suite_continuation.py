@@ -10,13 +10,16 @@ from typing import Any
 
 import pytest
 
+from tempergraph.api import Chair, Contest, Council, Gate, Judge, Map, Member, Slot, Step, Subworkflow, Switch
 from tempergraph.catalog import Catalog
 from tempergraph.contracts import OutcomeSpec, SessionRequest, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import suites
+from tempergraph.model import subworkflow
 from tempergraph.store.layout import state_root_path
 
 from .fixtures.packages import write
+from .fixtures.subworkflows import home_dir, register_workflow
 from .fixtures.workflows import crit, two_step
 from .test_cli import cli
 from .test_eval_suites import drafts, lf_only, package, reg, reviews, state, step_case, workflow_cases
@@ -165,6 +168,69 @@ def test_a_workflow_run_is_refused_after_its_outcome_judge_changed(tmp_path: Pat
     assert code in (0, 1), err
     (row,) = doc["results"]  # under a task id of its own: the killed thread is not met
     assert row["status"] != "invalid" and row["run_id"] == rid and len([c for c in ex.calls if c.kind != "judge"]) == 2
+
+
+def smallest(item: Any, values: Any) -> str:
+    return "small"
+
+
+def first_arm(ctx: Any) -> str:
+    return "x"
+
+
+def test_a_changed_model_or_prompt_in_any_unit_of_a_workflow_run_is_refused(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # LVM-AC3 (LVM-B11), AC 2: the units of a sub-workflow's child, a council and a contest are units of the run
+    register_workflow(home_dir(), tmp_path / "pkgs", "child")
+    child = subworkflow.read_child("child")
+    assert isinstance(child, subworkflow.Child)
+    pkg = tmp_path / "pkg"
+    workflow_cases(pkg, trials=1)
+    base = package(pkg)
+    decide = Council(question="Which way for {request}?", members=[Member(name="a"), Member(name="b")],
+                     chair=Chair(), gate=Gate(criteria=[crit("c-decide")],
+                                              judge=Judge(stance="Verify.", references=["positions"])))
+    pick = Contest(step=Step(prompt="Pick {request}", tools=["read"], produces={},
+                             gate=Gate(criteria=[crit("c-pick")], judge=Judge(stance="Verify."))),
+                   slots=[Slot("s1"), Slot("s2")])
+    each = Map(items_from=("draft", "notes"), models=["small", "large"], item_model=smallest,
+               step=Step(prompt="Do {item}", tools=["read"], produces={}, gate=Gate(criteria=[crit("c-each")],
+                                                                                    judge=Judge(stance="Verify."))))
+    route = Switch(predicate=first_arm, arms={"x": "tail", "y": "setup"}, default="x",
+                   arm_overrides={"x": {"tail": {"model": "large"}}})
+    tail = Step(prompt="Close {request}", tools=["read"], produces={},
+                gate=Gate(criteria=[crit("c-tail")], judge=Judge(stance="Verify.")))
+    spec = dataclasses.replace(base, units={**base.units, "decide": decide, "pick": pick, "each": each,
+                                            "route": route, "tail": tail,
+                                            "setup": Subworkflow(workflow="child", inputs={"request": "request"})},
+                               order=(*base.order, "decide", "pick", "each", "route", "tail", "setup"))
+    run(spec, repo, [killed], die=True, kind="workflow")
+    rid = str(only_suite(spec, repo)["run_id"])
+
+    def council(**change: Any) -> Any:
+        unit = dataclasses.replace(decide, council=dataclasses.replace(decide.council, **change))
+        return dataclasses.replace(spec, units={**spec.units, "decide": unit})
+
+    first, second = decide.council.members
+    refused(repo, council(question="Which road for {request}?"), rid, "prompt of decide")
+    refused(repo, council(members=(dataclasses.replace(first, stance="Doubt it"), second)), rid, "prompt of decide")
+    refused(repo, council(members=(dataclasses.replace(first, model="large"), second)), rid, "model of decide")
+    refused(repo, council(chair=Chair(prompt="Be brief")), rid, "prompt of decide")
+    slots = dataclasses.replace(pick.contest, slots=(Slot("s1", model="large"), Slot("s2")))
+    refused(repo, dataclasses.replace(spec, units={**spec.units, "pick": dataclasses.replace(pick, contest=slots)}),
+            rid, "model of pick")
+    items = dataclasses.replace(each, map=dataclasses.replace(each.map, models=("small",)))
+    refused(repo, dataclasses.replace(spec, units={**spec.units, "each": items}), rid, "model of each")
+    arms = dataclasses.replace(route, switch=dataclasses.replace(
+        route.switch, arm_overrides={"x": {"tail": {"model": "small"}}}))
+    refused(repo, dataclasses.replace(spec, units={**spec.units, "route": arms}), rid, "model of route")
+    for change, named in (({"step": {"prompt": "Work differently"}}, "prompt of setup/work"),
+                          ({"step": {"model": "large"}}, "model of setup/work"),
+                          ({"judged": {"brief": "Read it twice"}}, "judge of setup/work")):
+        other = dataclasses.replace(child, spec=edited(child.spec, "work", **change))
+        with monkeypatch.context() as m:
+            m.setattr(subworkflow, "read_child", lambda name, home=None, other=other: other)
+            refused(repo, spec, rid, named)
 
 
 def test_a_running_run_reads_running_and_is_not_continued(tmp_path: Path, repo: Path) -> None:

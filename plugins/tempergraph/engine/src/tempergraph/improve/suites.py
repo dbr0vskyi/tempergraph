@@ -703,10 +703,11 @@ def _plan(spec: WorkflowSpec, kind: str, executor: Any, role: str | None, unit: 
 _JUDGE_KEYS = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling")
 
 
-def _judge_subject(spec: WorkflowSpec, gate: str, level: str | None) -> dict[str, str]:
+def _judge_subject(spec: WorkflowSpec, gate: str, level: str | None, within: str = "") -> dict[str, str]:
+    """`within` names the sub-workflow units a child's gate is reached through."""
     from tempergraph.improve import calibration
 
-    name = f"judge of {gate}" + (f" at level {level}" if level else "")
+    name = f"judge of {within}{gate}" + (f" at level {level}" if level else "")
     try:
         bound = calibration.current_binding(spec, gate, level=level)
     except calibration.CalibrationError:
@@ -714,30 +715,84 @@ def _judge_subject(spec: WorkflowSpec, gate: str, level: str | None) -> dict[str
     return {name: _sha({k: bound.get(k) for k in _JUDGE_KEYS})}
 
 
-def _unit_subjects(spec: WorkflowSpec, unit: str) -> dict[str, str]:
-    """A model step's prompt and model; a script unit has neither."""
+def _model_of(spec: WorkflowSpec, executor: str | None, model: Any) -> list[Any]:
+    """An executor, an alias or a ladder of them, and the model each alias names."""
     from tempergraph.executors import binding as bindings
-    from tempergraph.model.text import TextUnreadable, load_text
 
-    u = spec.units.get(unit)
-    if u is None or u.step is None:
-        return {}
-    st = u.step
-    try:
-        prompt = load_text(spec, st.prompt)
-    except TextUnreadable:
-        prompt = ""
-    name = st.executor or spec.default_executor
-    aliases = st.model if isinstance(st.model, tuple) else (st.model or "inherit",)
+    name = executor or spec.default_executor
     slugs: list[str | None] = []
-    for alias in aliases:
+    for alias in model if isinstance(model, tuple) else (model or "inherit",):
         try:
             slugs.append(bindings.load(None).for_executor(str(name)).model(alias))
         except bindings.BindingError:
             slugs.append(None)
-    opts = st.session_options
-    return {f"prompt of {unit}": _sha(prompt),
-            f"model of {unit}": _sha([name, st.model, slugs, opts.effort if opts else None, list(st.effort_ladder)])}
+    return [name, model, slugs]
+
+
+def _unit_subjects(spec: WorkflowSpec, unit: str, within: str = "") -> dict[str, str]:
+    """The prompts and models a unit's sessions run on: a step's, with its contest slots and map models, a council's
+    members and chair, and what a switch's arms override. A script unit has none. `within` names the sub-workflow
+    units a child's unit is reached through."""
+    from tempergraph.model.text import TextUnreadable, load_text
+
+    def text(source: Any) -> str:
+        try:
+            return load_text(spec, source)
+        except TextUnreadable:
+            return ""
+
+    u = spec.units.get(unit)
+    if u is None:
+        return {}
+    prompts: list[Any] = []
+    models: list[Any] = []
+    if u.step is not None:
+        st = u.step
+        opts = st.session_options
+        prompts.append(text(st.prompt))
+        models.append([_model_of(spec, st.executor, st.model), opts.effort if opts else None, list(st.effort_ladder)])
+        if u.contest is not None and not isinstance(u.contest.slots, int):
+            for s in u.contest.slots:
+                prompts.append(s.prompt_variant)
+                models.append(_model_of(spec, s.executor or st.executor, s.model or st.model))
+        if u.map is not None:
+            models += [_model_of(spec, st.executor, m) for m in u.map.models]
+    if u.council is not None:
+        c = u.council
+        prompts += [text(c.question), [m.stance for m in c.members], c.chair.prompt if c.chair else None]
+        models += [_model_of(spec, m.executor, m.model) for m in c.members]
+        if c.chair is not None:
+            models.append(_model_of(spec, c.chair.executor, c.chair.model))
+    if u.switch is not None:
+        for arm, units in sorted(u.switch.arm_overrides.items()):
+            for target, values in sorted(units.items()):
+                mine = {k: v for k, v in values.items() if k in ("model", "effort", "effort_ladder")}
+                if mine:
+                    st_of = spec.units[target].step if target in spec.units else None
+                    named = _model_of(spec, st_of.executor if st_of else None, mine.get("model"))
+                    models.append([arm, target, mine, named[2]])
+    out = {f"prompt of {within}{unit}": _sha(prompts)} if prompts else {}
+    if models:
+        out[f"model of {within}{unit}"] = _sha(models)
+    return out
+
+
+def _within(spec: WorkflowSpec, prefix: str = "", seen: frozenset[str] = frozenset()
+            ) -> list[tuple[str, WorkflowSpec | None]]:
+    """The workflow and each sub-workflow child it runs, by the path of units that reaches it; None for one that
+    cannot be read."""
+    from tempergraph.model import subworkflow
+
+    found: list[tuple[str, WorkflowSpec | None]] = [(prefix, spec)]
+    for name, u in spec.units.items():
+        if u.subworkflow is None or u.subworkflow.workflow in seen:
+            continue
+        child = subworkflow.read_child(u.subworkflow.workflow)
+        if isinstance(child, subworkflow.Child):
+            found += _within(child.spec, f"{prefix}{name}/", seen | {u.subworkflow.workflow})
+        else:
+            found.append((f"{prefix}{name}/", None))
+    return found
 
 
 def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]]) -> dict[str, str]:
@@ -765,19 +820,25 @@ def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]
                for r in (doc.get("cases") if isinstance(doc, dict) else doc) or [] if isinstance(r, dict)}
         for p in planned:
             out[f"case {p['case']}"] = _sha(raw.get(p["case"])) if p["case"] in live else ""
-        units = list(spec.units)
     else:
-        gates = list(dict.fromkeys((str(p["subject"]), p.get("level")) for p in planned))
+        gates =list(dict.fromkeys((str(p["subject"]), p.get("level")) for p in planned))
         root = registered_root(spec) or Path(".")
         for p in planned:
             folder = calibration.calibration_dir(root, str(p["subject"])) / str(p["case"])
             out[f"case {p['subject']}/{p['case']}"] = calibration.tree_digest(folder)
-    for name in units:
-        out.update(_unit_subjects(spec, name))
-    if kind != "judge":
-        judged = calibration.judged_gates(spec)
+    measured: list[tuple[str, WorkflowSpec | None]] = [("", spec)]
+    if kind == "workflow":  # the units of each sub-workflow child are units of the run
+        measured = _within(spec)
+    for within, sub in measured:
+        if sub is None:
+            out[f"sub-workflow {within.rstrip('/')}"] = ""
+            continue
+        for name in sub.units if kind == "workflow" else units:
+            out.update(_unit_subjects(sub, name, within))
+        judged = [] if kind == "judge" else calibration.judged_gates(sub)
         for gate in judged if kind == "workflow" else [g for g in units if g in judged]:
-            gates += [(gate, level) for level in [None, *calibration.levels(spec, gate)[1:]]]
+            for level in [None, *calibration.levels(sub, gate)[1:]]:
+                out.update(_judge_subject(sub, gate, level, within))
     for gate, level in gates:
         out.update(_judge_subject(spec, gate, level))
     return out
