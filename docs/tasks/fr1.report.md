@@ -51,8 +51,18 @@ The visit after the review of the run-alone evidence:
 - `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
 - The gate's preview was started once and was stopped after one hour, its background time limit, with no output, so it gave no result for either suite.
 
+The visit after the review verdict (two blocking findings):
+
+- The four new `VCG-AC2` cases of `test_failing_test_second_run.py` failed first: the outcome check started a second run by name on an unchanged tree, and with the output files removed it ran the whole command at the base. With the fix of the kept second run, one case still failed (a test run alone at the base has no output left either) until that verdict was kept too.
+- The package's second-run, base-by-name, no-time, counts, comparison-run, comparison-outcome, comparison-answer, outside-answer, run-first, outcome-pause, verification-commands-run and repository-commands test files: 178 passed.
+- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
+- The gate's preview was started once and was stopped after 40 minutes, its background time limit, with no output, so it gave no result for either suite.
+
 ## Deviations
 
+- Review finding 1 is open, and the fault is upstream, in discovery: RCM-B19 (`failing-test-declarations.spec.md`) has a named run put the entry's command in place of `{command}`, and its first scenario and RCM-AC19 drop `-q tests`. An option of the verification command that changes a test's verdict (`-W error`, `--runxfail`, `--doctest-modules`, `-o`, `-p`) is therefore lost, and a test that always fails under it passes the second run and is counted as failed once and passed once (rows 1.8 and 2.21). Sending such a command to the whole comparison makes RCM-B19, RCM-AC19 and FTC-B7 false, so no code was changed for it.
+- Review finding 2, row 2.21 and section 0 of the plan: the second run is still asked for with no reuse, and the package keeps what it read in `.tempergraph/verification/second.json` (`verification.py`), by the identity of the gate run. The outcome gate, answered with that run, takes the kept reading and the kept verdicts of the runs alone at the base and starts none of them (VCG-B2). The hand-off's U5 says that each gate judges its own runs; on an unchanged tree the outcome gate now judges the code gate's.
+- Seen and not changed: with `observe.check_output = off`, a whole run at the base that is answered from an earlier run has no output file, so no failing test is read there and the command is not judged environmental.
 - Join: in `test_failing_test_base_by_name.py`, the `FTC-AC10` test of two tests that each fail twice now carries `FTC-AC5` and asserts the whole evidence line of the environmental result, with a long command and long test ids. A new `FTC-AC3` case there has 7 failures run alone at the base, with none and with 2 of them failing there; the seven-failure cases for those two base results ran the whole command only.
 - Phase 2: a failing command with tests that passed again also gets a pass finding that names them (FTC-B9). The second-run test helper has a `base_files` option. The phase had also dropped the new names from the message of a failure compared by a whole base run; the join put them back (below).
 - Phase 4: the per-command body of `_run_commands` moved into a helper `_run_one`. When a command is held back, `code_check` replaces the finding of the base runs for `ts-code-without` with a "not decided" one that names the failed run-first command, so it reads as the other two criteria do.

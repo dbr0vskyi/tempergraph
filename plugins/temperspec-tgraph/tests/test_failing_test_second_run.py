@@ -204,6 +204,30 @@ def test_ftc_ac9_the_findings_name_five_of_seven_long_test_ids_in_order_and_coun
     assert sorted((n for n in LONG if n in said), key=said.index) == LONG[:5] and "and 2 others" in said, said
 
 
+@pytest.mark.parametrize("output_kept", [True, False], ids=["output-kept", "check-output-off"])
+@pytest.mark.parametrize("failing, flaky, base", [
+    (["alpha"], ["alpha"], []),  # passes the second run
+    (["alpha", "bravo"], ["alpha"], ["bravo"]),  # one passes, one fails at the base too
+], ids=["all-passed", "one-environmental"])
+def test_vcg_ac2_the_outcome_gate_starts_no_process_for_a_command_the_code_gate_settled(
+        tmp_path: Path, failing: list[str], flaky: list[str], base: list[str], output_kept: bool) -> None:
+    # VCG-AC2, ts-verify: on an unchanged tree the code gate's run and what its second run read answer the command
+    root, base_commit = repository(tmp_path, failing, flaky=flaky, base=base)
+    store = tmp_path / "command_runs.jsonl"
+    run_check(tcb.GATE, tcb._ctx(root, base_commit, store=store))
+    before = starts(tmp_path)
+    later = tcb._ctx(root, base_commit, store=store)
+    later.unit = "outcome"
+    if not output_kept:  # `observe.check_output = off` removes each output file after its check
+        for out in later.out_dir.glob("*.out"):
+            out.unlink()
+    res = tcb.checks.outcome_check(later)
+    assert starts(tmp_path) == before, starts(tmp_path)
+    found = [f for f in res.findings if f.criterion == "ts-verify"]
+    assert res.environmental == bool(base), res.evidence
+    assert {f.status for f in found} == ({"fail", "pass"} if base else {"pass"}), res.evidence
+
+
 def test_ts_verify_the_outcome_check_passes_a_command_whose_tests_pass_the_second_run(tmp_path: Path) -> None:
     # ts-verify, AC 3
     root, base = repository(tmp_path, ["alpha"], flaky=["alpha"])

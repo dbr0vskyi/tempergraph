@@ -3390,26 +3390,42 @@ def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
     return None if getattr(ctx.resolve(text), "reason", None) else text
 
 
+def _kept_reading(ctx: Any, cmd: str, run: Any) -> verification.SecondRun | None:
+    """VCG-B2: at a later gate, what the second run of the reused gate run `run` read; the code gate runs its own."""
+    if ctx.unit == "code" or not run.reused:
+        return None
+    return verification.read_second(Path(ctx.workdir), verification.run_identity(cmd, run))
+
+
 def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: list[str],
-             text: str) -> CheckFinding | None:
+             text: str, kept: verification.SecondRun | None) -> CheckFinding | None:
     """FTC-B7 to FTC-B11, FTC-B17: the failing tests run a second time, and each that fails again run alone at the
-    base; `None` when the second run counts nothing, so the whole command is compared."""
+    base; `None` when the second run counts nothing, so the whole command is compared. What `kept` holds of the same
+    gate run is taken from it and not run again."""
     place = cmd[:80]
     label = f"`{cmd[:60]}`"
     head = f"{label} exit {run.exit_code} at the gate"
-    second = ctx.run(text, min_start_s=0, leave_out=_left_out(ctx))
-    _tally(ctx, cmd, second)
-    if _preview_left(ctx, second):
-        return _left_to_gate(criterion, place)
-    if second.not_started or second.timed_out or not second.finished:
-        how = "did not start" if second.not_started else "did not finish"
-        cause = f"{NO_TIME}; " if _no_time(second) else ""
-        return _Named(status="fail", criterion=criterion, place=place, detail=_names_line(cmd, gate),
-                      counts=f"{len(gate)}/0/none", fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
-                      message=f"{head}: {cause}not compared: the second run {how}")
-    named = set(traceability.failing_names(second, pattern))
-    if _ran_nothing(second.tail) or (second.exit_code != 0 and not named.intersection(gate)):
+    identity = verification.run_identity(cmd, run)
+    keep = not getattr(ctx, "preview", False)
+    if kept is None:
+        second = ctx.run(text, min_start_s=0, leave_out=_left_out(ctx))
+        _tally(ctx, cmd, second)
+        if _preview_left(ctx, second):
+            return _left_to_gate(criterion, place)
+        if second.not_started or second.timed_out or not second.finished:
+            how = "did not start" if second.not_started else "did not finish"
+            cause = f"{NO_TIME}; " if _no_time(second) else ""
+            return _Named(status="fail", criterion=criterion, place=place, detail=_names_line(cmd, gate),
+                          counts=f"{len(gate)}/0/none", fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
+                          message=f"{head}: {cause}not compared: the second run {how}")
+        found = set(traceability.failing_names(second, pattern))
+        counted_some = not _ran_nothing(second.tail) and (second.exit_code == 0 or bool(found.intersection(gate)))
+        kept = verification.SecondRun(gate, sorted(found), counted_some, {})
+        if keep:
+            verification.record_second(Path(ctx.workdir), identity, kept)
+    if not kept.counted:
         return None
+    named = set(kept.named)
     stays = [n for n in gate if n in named]
     passed = [n for n in gate if n not in named]
     again = f"{label} exit {run.exit_code}: failed once and passed once: {_new_names(passed)}" if passed else ""
@@ -3426,6 +3442,9 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
                       message=f"{head}: not compared: the run has no base commit")
     at_base, fresh, unmade, left = [], [], [], False
     for name in stays:
+        if name in kept.at_base:
+            (at_base if kept.at_base[name] else fresh).append(name)
+            continue
         alone = traceability.run_named(Path(ctx.workdir), cmd, [name])
         one = ctx.run(alone, at_base=True, reuse=True, min_start_s=0)
         _tally(ctx, cmd, one)
@@ -3437,6 +3456,9 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
             at_base.append(name)
         else:
             fresh.append(name)
+    if keep:
+        verdicts = {**{n: True for n in at_base}, **{n: False for n in fresh}}
+        verification.record_second(Path(ctx.workdir), identity, kept._replace(at_base=verdicts))
     shown = [n for n in stays if n not in at_base]
     counts = f"{counted}/{len(at_base) if at_base or fresh else 'none'}"
     if fresh:
@@ -3498,8 +3520,11 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
                      f"and {why}", FIX_NO_TIME if cause else FIX_COMMAND)
     pattern = traceability.names_pattern(Path(ctx.workdir), cmd)
     gate = traceability.failing_names(run, pattern) if pattern is not None else []
+    kept = _kept_reading(ctx, cmd, run) if pattern is not None else None
+    if kept is not None:  # the reused run may have no output file left, so its names are the kept ones
+        gate = kept.gate
     if pattern is not None and (text := _named_run(ctx, cmd, run, gate)) is not None:
-        settled = _by_name(ctx, cmd, run, criterion, pattern, gate, text)
+        settled = _by_name(ctx, cmd, run, criterion, pattern, gate, text, kept)
         if settled is not None:
             return settled
     there = "none"
