@@ -45,11 +45,11 @@ WHEN a verification command with a declared reading fails at the gate and a test
 
 ### FTC-B3 The evidence names the failing tests and counts the rest
 
-WHEN the code check fails a verification command with a declared reading at the gate, having read at least one failing test from its output, THE code check SHALL give evidence that names the tests that stay failing and are not found failing at the run's base commit, at most the first 5 in the order the output first gives them, each cut after 120 characters, then says how many other tests stay failing, if any do, and holds no other text of the command's output beside the names that FTC-B9 gives.
+WHEN the code check fails a verification command with a declared reading at the gate and has read a failing test of it, THE code check SHALL give evidence that names at most 5 of the tests that stay failing, in the order the output first gives them and each cut after 120 characters, leaving out first those found failing at the run's base commit, says which of the named tests fail there, counts the others and holds no other text of the command's output beside the names that FTC-B9 gives.
 
 - GIVEN 7 failing tests of which 2 also fail at the base WHEN the code check fails the command THEN the evidence names the other 5 and says that there are 2 others
-- GIVEN 7 failing tests and a base run that exits 0 WHEN the code check fails the command THEN the evidence names 5 of them and says that there are 2 others
-- GIVEN 7 failing tests and no time left for the run at the base WHEN the code check fails the command THEN the evidence names 5 of them, says that there are 2 others and holds no line of an assertion message the output printed
+- GIVEN 3 failing tests of which the first also fails at the base WHEN the code check fails the command THEN the evidence names the 3 and says that the first fails at the base
+- GIVEN 7 failing tests and a base run that exits 0, or no time left for that run, WHEN the code check fails the command THEN the evidence names the first 5, says that there are 2 others and holds no line of an assertion message the output printed
 
 ### FTC-B4 A reading that names no failing test at the gate decides nothing
 
@@ -179,3 +179,4 @@ WHEN the outcome check is answered with a failed run that an earlier check of th
 - FTC-AC17 (FTC-B17): In a stand-in run whose second run finds no time left, the code check fails the check, its evidence names the failing tests and says that no time was left, and nothing runs at the run's base commit
 - FTC-AC18 (FTC-B18): In a stand-in run, the outcome check of a tree unchanged since the code gate starts no process for a command that the code gate settled by its second run or by runs alone at the base, and judges it by what the code gate read, also when the run's output file is gone, and for a changed tree it runs the command and judges its own runs
 - FTC-AC19 (FTC-B7, FTC-B12): In a stand-in run of such a repository, a command that holds an option under which a test fails every time gets no run by name and fails the check when the same command exits 0 at the run's base commit
+- FTC-AC20 (FTC-B3): With 3 failing tests at the gate of which the run's base commit fails 1, the evidence of the failure names the 3 in the order the output gives them and says that the 1 fails at the base commit

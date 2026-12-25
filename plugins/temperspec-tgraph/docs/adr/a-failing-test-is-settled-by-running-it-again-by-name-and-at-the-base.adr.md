@@ -10,7 +10,7 @@ A failing verification command is compared with the run's base commit by running
 
 - A failing command runs once a visit as a whole at the base commit and, with a declared reading, is environmental only when every name failing at the gate also fails there (`plugins/temperspec-tgraph/workflow/temperspec/checks.py` on the base branch, lines 3324-3427).
 - Where that base run exits 0, does not start or does not finish, the finding ends with the last 120 characters of output and names no test (`checks.py` there, lines 3352-3393).
-- This repository declares no reading of failing test names (RCM-B16 of `plugins/temperspec-tgraph/docs/specs/failing-test-declarations.spec.md`; `tempergraph.commands.json`).
+- On the base branch `tempergraph.commands.json` declares no reading of failing test names (RCM-B16 of `plugins/temperspec-tgraph/docs/specs/failing-test-declarations.spec.md`).
 - The engine refuses a command word with a shell metacharacter, a parent path or an absolute path (CHK-B11 of `plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md`).
 - This repository's outside source answers a whole suite with CI job conclusions and no test name (`.github/ci-suite-source.py`, lines 313-334).
 
@@ -57,27 +57,26 @@ For: F4, F5. Against: F3, since an option's value can itself be a file or folder
 We will take option B. The code check runs every verification command itself, whatever the step reported, and judges one that finished at the gate with a non-zero exit as follows; the outcome gate does the same (`failing-test-comparison.spec.md`, `code.spec.md`, OGT-B16).
 
 - With a declared reading and named run, up to ten failing tests run once more by name; one that passes is named as failed once and passed once, and a command whose tests all pass passes. Each that fails twice runs alone at the base, and one that does not fail there is the change's own. A second run with no result fails the check with no base run.
-- The named run is built from the entry's command, so a verification command with a further word that names no file or folder, such as an option, has no named run (RCM-B22). A repository lists the command with its option to keep it.
+- The named run is built from the entry's command, so a command with a further word that names no file or folder, such as an option, has no named run (RCM-B22). A repository keeps an option by listing the command with it ahead of the one without.
 - The outcome gate takes what the code gate's runs of the tests read from a run it is given, and starts none of them again (VCG-B2, FTC-B18).
-- Otherwise, where a reading is declared, one run of the whole command at the base, once a visit, decides by names: environmental when every test failing at the gate fails there, whatever the exit codes, and otherwise a retry that names up to five of the tests not failing there and counts the others. A gate output that names no failing test is a retry that says so.
+- Otherwise, where a reading is declared, one run of the whole command at the base, once a visit, decides by names: environmental when every test failing at the gate fails there, whatever the exit codes, and otherwise a retry that names up to five of the tests that stay failing, leaving out first those that fail there, and counts the others. A gate output that names no failing test is a retry that says so.
 - With no declared reading a command is environmental when the base run exits non-zero and either the exit code is the gate's or no path the run changed appears in the gate's last lines; the evidence says that only exit codes were compared.
 - A command is retried when it exits 0 at the base or could not be compared; a comparison not made for lack of time says so and does not ask the step to change code. A command that ran no test is "verified nothing".
 - The check is environmental only when every failing finding is; otherwise it lists only what the code step can fix, and its evidence still names the environmental command.
 - A `proceed` answer stands at a later gate, for a command with a declared reading, only for tests that stayed failing when it was given.
-- A failing outside answer is settled by its names in the same way. One that names none is compared by the whole command at the base: the cheaper check, a run-first command of its folder, ran before the source was asked (VCG-B13).
+- A failing outside answer is settled by its names in the same way. One that names none is compared by the whole command at the base, after any run-first command of its folder (VCG-B13).
 
 ## Decision rationale
 
-- C1 is met: with no declared reading nothing changes. C2 is met: the test is named in a finding and the outcome evidence and counted. C3 is met: names are read by the repository's pattern, and the named run is its text.
+- C1, C2 and C3 are met: with no declared reading nothing changes, the test is named and counted up to the outcome, and names and named runs follow the repository's text.
 - C4 is met: a base run is of one test, or of the whole command only where names do not serve. C5 is met. C6 is met: the package asks the engine for runs it already makes.
-- F1 is met: a test failing at the gate and not at the base fails the check. F2 and F6 are met: finding, evidence and counts name what was compared. F3 is met. F4 and F5 are met where a command can be run by name; both are given up for a command with further words, such as `-q`, which is compared whole.
+- F1 is met: a test failing at the gate and not at the base fails the check. F2 and F6 are met: finding, evidence and counts name what was compared. F3 is met. F4 and F5 are met where tests run by name and given up elsewhere.
 - F7 is given up in part: an intermittent defect passes the gate that saw it, with its name shown. C is turned down against F4 and D against F3.
 
 ## Consequences
 
 - A command can pass a gate although its first run failed; the finding, the outcome evidence and the facts say so.
 - A second run that gives no result retries a failure the base may also show.
-- A verification command with an option is compared whole unless the repository lists it with that option.
 
 ## Risks
 

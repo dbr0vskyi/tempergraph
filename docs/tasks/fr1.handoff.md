@@ -2,7 +2,7 @@
 
 ## Problem
 
-A verification command that fails is settled by running the whole command again at the base commit, so one failure by load, chance or a forgotten generated file costs hours and decides a verdict, and the step is often told only the last 120 characters of the output. The task has the failing tests named, run again by name here and alone at the base, and a short command run before a long one, in `plugins/temperspec-tgraph` and `tempergraph.commands.json` only. The branch holds code for it, and the code step sent the run back because a run by name drops the options of the verification command, which RCM-B22 closes.
+A verification command that fails is settled by running the whole command again at the base commit, so one failure by load, chance or a forgotten generated file costs hours and decides a verdict, and the step is often told only the last 120 characters of the output. The task has the failing tests named, run again by name here and alone at the base, and a short command run before a long one, in `plugins/temperspec-tgraph` and `tempergraph.commands.json` only. The branch holds code for it, which the code step sent back because a run by name drops the options of the verification command (closed by RCM-B22); the code does not yet follow RCM-B22 or the choice of names in FTC-B3.
 
 ## Gaps closed
 
@@ -45,8 +45,8 @@ A verification command that fails is settled by running the whole command again 
 - A command whose failing tests all pass the second run is passed with a named finding (FTC-B10), not paused (option C of the record)
 - Tests are run by name only when the gate run ran tests and ended as declared for a failed test (RCM-B15), and an entry that declares no such end declares no named run (RCM-B19, RCM-B20). The failures of an interrupted or uncollected suite cannot all be read, which criterion 4 sends to the whole command (FTC-B7, FTC-B12)
 - A command that holds, after its entry's command, a word that is no file or folder, such as `-W error` or `-q`, is not run by name and is compared whole (RCM-B22). The send-back allows this or carrying the words into the named run; carrying them needs a parser for each tool, since an option's value can be a path (option D of the record)
-- A repository keeps an option in named runs by listing the command with it under `test_file_commands` (RCM-AC22)
-- Where the base also fails some of the tests, a failing command's evidence names those not found failing there and counts the others; an environmental result names all that stay failing (FTC-B3, FTC-B5)
+- A repository keeps an option in named runs by listing the command with it under `test_file_commands`, ahead of the command without it (RCM-B16, RCM-AC22)
+- A failing test is named whatever the base did, also one the base fails, which the evidence says (criterion 1). When more than 5 stay failing, those the base fails are left out first, so that a failure of the change is not crowded out (FTC-B3)
 - A failing outside answer with no names is compared by the whole command at the base, as today. The cheaper way on the machine, a run-first command of its folder where one is declared, runs before the source is asked (VCG-B13, FTC-B12)
 - Criterion 4 names the cases for a whole run at the base. A second run that runs none of the names, or fails naming none, is read as names that cannot be passed on (FTC-B12); one that does not start or finish runs nothing at the base (FTC-B17)
 
@@ -78,6 +78,7 @@ A verification command that fails is settled by running the whole command again 
 - Where the names read as failed once and passed once are kept for the outcome check (FTC-B14) without entering the facts
 - The seconds a run of one test at the base needs before it starts; ts-code-basetime is about the whole command only
 - How the words after the entry's command are checked for files and folders (RCM-B22), and the kept cases that run by name a command with such a word (`test_repository_commands.py`, lines 350-384: `-q tests`, `--watch=false`; their folders must exist)
+- How the names are chosen where the base fails some tests (FTC-B3), and the kept case that asserts such a test is not named (`test_failing_test_base_by_name.py`, lines 56-61)
 - `plugins/temperspec-tgraph/README.md` (line 84) says `{command}` stands for the command: it stands for the entry's command, and a command with other words is compared whole; the change note says the same
 - A listed command that itself holds a test selection makes a named run that runs that selection too (the record's risk of a named run that runs other tests)
 - A finding's message is clipped at 200 characters, so the names go in the evidence lines
@@ -103,13 +104,14 @@ A verification command that fails is settled by running the whole command again 
 ## Reading list
 
 - `plugins/temperspec-tgraph/docs/specs/failing-test-declarations.spec.md` (RCM-B16 to RCM-B22, RCM-AC19, RCM-AC22): how names are read, tests run by name, and which commands have no named run
-- `plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md` (FTC-B1 to FTC-B18, FTC-AC18, FTC-AC19): the judgements the plan implements
+- `plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md` (FTC-B1 to FTC-B18, FTC-AC18 to FTC-AC20): the judgements the plan implements
 - `plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md` (VCG-B2, VCG-B10 to VCG-B16): reuse at the outcome gate and run-first commands
 - `plugins/temperspec-tgraph/docs/specs/repository-commands.spec.md` (RCM-B15, RCM-B21): the runner's end and the run-first commands
 - `plugins/temperspec-tgraph/docs/specs/code.spec.md` (ts-code-verify, ts-code-signature, ts-code-nobase to ts-code-late, ts-code-previewed, ts-code-rerun, ts-code-leftrun): the changed rows
 - `plugins/temperspec-tgraph/workflow/temperspec/traceability.py` (lines 98-175): where the entry of a command is found and the named run is built
-- `plugins/temperspec-tgraph/workflow/temperspec/checks.py` (lines 3377-3480, 3499-3530): where a run by name is chosen and made
+- `plugins/temperspec-tgraph/workflow/temperspec/checks.py` (lines 3371-3530, 3594-3637): where a run by name is chosen and made, and which failing names the evidence gives
 - `plugins/temperspec-tgraph/tests/test_repository_commands.py` (lines 340-399): the RCM-AC19 and RCM-AC20 cases to adjust
+- `plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py` (lines 32-61): the FTC-AC3 case and the case that asserts a test the base fails is not named
 - `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` (lines 19-150, 207-228): the stand-in runner, the FTC-AC7 cases and the outcome gate cases
 - `plugins/temperspec-tgraph/README.md` (lines 82-86): the section on a command that fails at the gate
 - `plugins/temperspec-tgraph/changes/0.11.0.json` (lines 36-57): the change note's entries and highlights
