@@ -730,7 +730,7 @@ table.args td:first-child code { overflow-wrap: normal; }
 .squares figcaption { font-size: 16px; color: var(--ink-2); margin: 0 0 16px; }
 .squares figcaption b { color: var(--ink); }
 .squares-cols { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; align-items: end; }
-.squares-cols span { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; direction: ltr; transform: scaleY(-1); }
+.squares-cols span { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; direction: ltr; transform: scaleY(-1); }
 .squares-cols i { aspect-ratio: 1; background: var(--ember); }
 .squares-cols div:first-child i { background: var(--ink); }
 .squares-cols b { display: block; text-align: center; margin-top: 8px; padding-top: 6px; border-top: 2px solid var(--ink); font-variant-numeric: lining-nums; }

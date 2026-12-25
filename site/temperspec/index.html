@@ -189,25 +189,26 @@
   <div class="wrap h-improve">
     <div>
       <h2>About $20 a task, half of it spent before the plan.</h2>
-      <p>That’s the median of 111 tasks on this project, 25 November to 9 December, as Claude Code reports the cost. It includes retries, reviews and judges. The statistics page shows about $15, because it uses the engine’s own estimate and stops three days earlier.</p>
-      <p>Reading the code for gaps and writing the specs is the expensive part. Coding costs less but takes nearly two thirds of the working time, test suite included.</p>
+      <p>That’s the median of 203 tasks on this project, 25 November to 25 December, as Claude Code reports the cost. It includes retries, reviews and judges. The statistics page shows $15.52, because it uses the engine’s own estimate.</p>
+      <p>The 14 tasks that used the newer Sonnet 5.6, from 23 December on, cost far more: a median of $48. They were different tasks, so I can’t say how much of that is the model.</p>
+      <p>Reading the code for gaps and writing the specs is the expensive part. Coding costs less but takes about 60% of the working time, test suite included.</p>
       <p><strong>What the money buys.</strong> Specs that stay current, a test named for every criterion, and a record of what was checked. If you don’t need those, you don’t need this workflow.</p>
-      <p><strong>It still needs someone.</strong> 84 of the 111 tasks stopped at least once for something other than a planned question: tries used up, a spent budget, a problem with the machine. An agent I put in charge answered most of those.</p>
-      <p><strong>What isn’t shown yet.</strong> None of its judges has passed its bar yet. Only the review judge has been scored, on made-up cases whose labels I confirmed in bulk. All 111 tasks are from one project, which is this one. And I let most runs stop at a pushed branch, so only one of them opened its own pull request.</p>
+      <p><strong>It still needs someone.</strong> 137 of the 203 tasks stopped at least once for something other than a planned question: tries used up, a spent budget, a problem with the machine. An agent I put in charge answered most of those.</p>
+      <p><strong>What isn’t shown yet.</strong> None of its judges has passed its bar yet. Only the review judge has been scored, on made-up cases whose labels I confirmed in bulk. All 203 tasks are from one project, which is this one. And I let most runs stop at a pushed branch, so only one of them opened its own pull request.</p>
       <p><a href="../stats/index.html">See the run statistics</a></p>
     </div>
     <figure>
-      <figcaption class="fig-title"><b>Where $2,247 went, over 111 tasks</b></figcaption>
-      <ul class="bars" data-reveal aria-label="Reported spend by step over 111 tasks, in US dollars">
-        <li><span class="lab">Discovery</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">$826</span></li>
-        <li><span class="lab">Coding by phase</span><span class="track"><span class="fill" style="width:44.3%"></span></span><span class="val">$366</span></li>
-        <li><span class="lab">Reading for gaps</span><span class="track"><span class="fill" style="width:38%"></span></span><span class="val">$314</span></li>
-        <li><span class="lab">Planning</span><span class="track"><span class="fill" style="width:34.9%"></span></span><span class="val">$288</span></li>
-        <li><span class="lab">Coding</span><span class="track"><span class="fill" style="width:31.2%"></span></span><span class="val">$258</span></li>
-        <li><span class="lab">Review</span><span class="track"><span class="fill" style="width:15.1%"></span></span><span class="val">$125</span></li>
-        <li><span class="lab">Triage, final gate</span><span class="track"><span class="fill" style="width:8.7%"></span></span><span class="val">$72</span></li>
+      <figcaption class="fig-title"><b>Where $4,597 went, over 203 tasks</b></figcaption>
+      <ul class="bars" data-reveal aria-label="Reported spend by step over 203 tasks, in US dollars">
+        <li><span class="lab">Discovery</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">$1,571</span></li>
+        <li><span class="lab">Coding by phase</span><span class="track"><span class="fill" style="width:46.9%"></span></span><span class="val">$737</span></li>
+        <li><span class="lab">Reading for gaps</span><span class="track"><span class="fill" style="width:45%"></span></span><span class="val">$707</span></li>
+        <li><span class="lab">Planning</span><span class="track"><span class="fill" style="width:38.4%"></span></span><span class="val">$603</span></li>
+        <li><span class="lab">Coding</span><span class="track"><span class="fill" style="width:36.6%"></span></span><span class="val">$575</span></li>
+        <li><span class="lab">Review</span><span class="track"><span class="fill" style="width:15.6%"></span></span><span class="val">$245</span></li>
+        <li><span class="lab">Triage, final gate</span><span class="track"><span class="fill" style="width:10.2%"></span></span><span class="val">$160</span></li>
       </ul>
-      <p class="h-small">Each step’s sessions, retries and judges together. Counted from the <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats/accumulated">published run records</a>.</p>
+      <p class="h-small">Each step’s sessions, retries and judges together. Counted from the <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats/accumulated">published run records</a>. Three tasks have no full cost record, so the real total is a little higher.</p>
     </figure>
   </div>
 </section>
