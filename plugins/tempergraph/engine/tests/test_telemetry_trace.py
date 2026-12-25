@@ -76,7 +76,7 @@ class Thread:
 
     def started(self, at: float, *, segment: int = 0, **fields: Any) -> None:
         self.segment = segment
-        self.rec("run_started", at, **{"origin": "cli", "workflow_version": "v1", **fields})
+        self.rec("run_started", at, **{"origin": "cli", "workflow_version": "1.0.0", **fields})
 
     def exit(self, at: float, code: int = 0, reason: str | None = "finished") -> None:
         self.rec("run_exit", at, exit_code=code, reason=reason)
@@ -115,7 +115,7 @@ class Thread:
     def judgement(self, at: float, unit: str, attempt: int = 1, **fields: Any) -> None:
         self.rec("judgement", at, unit=unit, attempt=attempt, **{
             "statuses": [{"n": 1, "id": "c1", "status": "MET"}, {"n": 2, "id": "c2", "status": "UNMET"}],
-            "confidence": 0.85, "brief_digest": "bd", "criteria_digest": "cd", **fields})
+            "confidence": 0.85, "brief_digest": "bd0000aa", "criteria_digest": "cd0000bb", **fields})
 
     def gate(self, at: float, unit: str, token: str = "PROCEED", target: str = "end", **fields: Any) -> None:
         self.rec("gate", at, unit=unit, **{"verdict": token, "token": token, "route_target": target, **fields})
@@ -299,7 +299,7 @@ def test_sessions_of_every_kind_carry_their_values(tmp_path: Path) -> None:  # T
     assert (a["tempergraph.effort.declared"], a["tempergraph.effort.applied"]) == ("high", "high")
     assert (a["tempergraph.cost.estimated_usd"], a["tempergraph.cost.reported_usd"]) == (0.5, 0.75)
     assert (a["tempergraph.alias"], a["tempergraph.executor"], a["tempergraph.cli_version"],
-            a["tempergraph.outcome"], a["tempergraph.workflow.version"]) == ("sonnet", "claude", "1.2.3", "ok", "v1")
+            a["tempergraph.outcome"], a["tempergraph.workflow.version"]) == ("sonnet", "claude", "1.2.3", "ok", "1.0.0")
     assert refused.attributes["tempergraph.effort.declared"] == "low"
     assert "tempergraph.effort.applied" in missing(refused)
     g = judge.attributes
@@ -408,7 +408,7 @@ def test_check_gate_verdict_and_criteria(tmp_path: Path) -> None:  # TTM-AC4, AC
     reread = one(trace, "invoke_agent judge_reread")
     assert [e.attributes["gen_ai.evaluation.name"] for e in reread.events] == ["c2", "3"]
     for s in (judge, reread):
-        assert (s.attributes["tempergraph.brief_digest"], s.attributes["tempergraph.criteria_digest"]) == ("bd", "cd")
+        assert (s.attributes["tempergraph.brief_digest"], s.attributes["tempergraph.criteria_digest"]) == ("bd0000aa", "cd0000bb")
     step = one(trace, "invoke_agent step")
     assert not step.events and "tempergraph.brief_digest" not in missing(step)
 
@@ -418,7 +418,7 @@ def test_a_gate_with_no_judge_lists_its_score_as_missing(tmp_path: Path) -> None
     t.started(0)
     t.entered(1, "s")
     t.gate(2, "s", "PROCEED")
-    t.entered(3, "s", 2, "back:z")
+    t.entered(3, "s", 2, "back:s")
     t.gate(4, "s", "RETRY", verdict=None)
     t.gate(5, "s", "PROCEED")
     t.exit(6)
@@ -427,7 +427,7 @@ def test_a_gate_with_no_judge_lists_its_score_as_missing(tmp_path: Path) -> None
     assert second.attributes["tempergraph.verdict"] == "RETRY"
     assert "gen_ai.evaluation.score.value" in missing(first) and "tempergraph.criteria.met" in missing(first)
     assert [s.attributes["tempergraph.visit"] for s in named(trace, "unit s")] == [1, 2]
-    assert named(trace, "unit s")[1].attributes["tempergraph.entered_from"] == "back:z"
+    assert named(trace, "unit s")[1].attributes["tempergraph.entered_from"] == "back:s"
     assert len(named(trace, "attempt 2")) == 1  # a unit with no session counts its gates
 
 
@@ -451,8 +451,8 @@ def test_pause_answer_and_outcome(tmp_path: Path) -> None:  # TTM-AC5, AC 1
                                   "tempergraph.criteria.total": 3}
 
 
-@pytest.mark.parametrize(("word", "shown"), [("answer:" + CANARY, "answer"), ("rewind:a", "rewind:a"),
-                                             ("back:a", "back:a")])
+@pytest.mark.parametrize(("word", "shown"), [("answer:" + CANARY, "answer"), ("rewind:a", "rewind"),
+                                             ("back:a", "back")])  # `a` is no unit of this thread
 def test_the_decision_word_of_an_answer(tmp_path: Path, word: str, shown: str) -> None:  # TTM-AC5, AC 1
     t = Thread(tmp_path)
     t.started(0)
@@ -593,7 +593,7 @@ def test_credentials_are_replaced_and_long_values_cut(tmp_path: Path) -> None:  
     session = one(trace, "invoke_agent step")
     assert session.attributes["tempergraph.alias"] == "[redacted]"
     assert session.attributes["gen_ai.agent.name"] == "flow.[redacted].step"
-    assert len(session.attributes["tempergraph.cli_version"]) == 256
+    assert session.attributes["tempergraph.cli_version"] == "withheld"  # a long free string is no version
     assert re.fullmatch(r"[0-9a-f]{16}", session.span_id) and re.fullmatch(r"[0-9a-f]{32}", session.trace_id)
 
 
@@ -644,7 +644,7 @@ def test_the_resource_names_are_the_ones_the_spec_lists_and_no_other(tmp_path: P
 
 
 NAMES_KEPT = {"kind", "ts", "seq", "thread_id", "segment", "unit", "item", "attempt", "session_key", "child", "visit",
-              "id", "n", "model", "alias", "call_id", "ev", "t", "name", "duration_s", "confidence"}  # declared names
+              "id", "n", "model", "alias", "call_id", "ev", "t", "name", "duration_s", "confidence", "route_target"}  # declared names
 
 
 def planted(value: Any) -> Any:
@@ -709,4 +709,4 @@ def test_a_decision_leaves_as_a_closed_word_and_back_keeps_a_unit_of_the_thread(
     assert pause.attributes["tempergraph.decisions"] == ["answer", "proceed", "back"]  # `<unit>` is no unit of it
     check = one(trace, "check a")
     assert check.attributes["tempergraph.check.failed"] == ["c1", "withheld"]
-    assert one(trace, "unit b").attributes["tempergraph.entered_from"] == "back:a"
+    assert named(trace, "unit b")[0].attributes["tempergraph.entered_from"] == "back:a"

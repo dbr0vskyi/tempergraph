@@ -195,7 +195,8 @@ class _Builder:
         self.breaks: list[tuple[int, str, float]] = []  # operator breakpoints not yet answered: segment, unit, time
         self.outcome: Mapping[str, Any] | None = None
         self.known: set[str] = set()  # the unit names the records mention
-        self.criteria: set[str] = set()  # the criterion ids the records mention
+        self.criteria: set[str] = set()  # the criterion ids the records so far mention (a build is a replay)
+        self.failing: list[tuple[Span, str, list[Any]]] = []  # checks whose failed list waits for a gate
 
     def prepare(self, recs: list[dict[str, Any]]) -> None:
         """The names the records declare, so that a decision or a failed list names only those."""
@@ -205,9 +206,6 @@ class _Builder:
                     self.known.add(route_unit(r[field_]) or "")
             if isinstance(r.get("unit"), str):
                 self.known.add(_name(r, r["unit"]) or "")
-            for status in (*(r.get("statuses") or []), *(r.get("criteria") or [])):
-                if isinstance(status, Mapping) and isinstance(status.get("id"), str):
-                    self.criteria.add(status["id"])
 
     def decision(self, text: Any) -> str:
         """A decision as it may leave: a closed word, or the keyword of a compound one (`answer`, `event` carry a
@@ -388,15 +386,17 @@ class _Builder:
                          start, at)
         _put(span, n.CHECK_RESULT, r.get("result"))
         _put(span, n.CHECK_ENVIRONMENTAL, r.get("environmental"))
-        failed = r.get("failed")
-        _put(span, n.CHECK_FAILED, None if not isinstance(failed, list) else
-             [x if isinstance(x, str) and x in self.criteria else WITHHELD for x in failed] or None)
+        if isinstance(r.get("failed"), list):  # free strings: only the criterion ids known by the gate
+            span.attributes[n.CHECK_FAILED] = []
+            if r["failed"]:
+                self.failing.append((span, unit, list(r["failed"])))
 
     def on_judgement(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         if unit is None:
             return
         item, number = r.get("item"), r.get("attempt")
         self.judged[(unit, item)] = r
+        self.criteria.update(str(s["id"]) for s in r.get("statuses") or [] if isinstance(s, Mapping) and s.get("id"))
         visit = self.visits.get(unit, (1, None))[0]
         attempt = self.attempts.get((segment, unit, visit, item, int(number or 0)))
         if attempt is None:
@@ -417,9 +417,16 @@ class _Builder:
                 _put(session.span, n.SCORE_LABEL, status, event.attributes)
                 session.span.events.append(event)
 
+    def settle_failed(self, unit: str | None = None) -> None:
+        for held in [h for h in self.failing if unit is None or h[1] == unit]:
+            self.failing.remove(held)
+            held[0].attributes[n.CHECK_FAILED] = [x if isinstance(x, str) and x in self.criteria else WITHHELD
+                                                  for x in held[2]]
+
     def on_gate(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         if unit is None:
             return
+        self.settle_failed(unit)
         item = r.get("item")
         judgement = self.judged.pop((unit, item), None)
         judged_at = _ts(judgement.get("ts")) if judgement is not None else None
@@ -430,9 +437,7 @@ class _Builder:
         verdict = r.get("verdict") or r.get("token")
         _put(span, n.VERDICT, verdict)
         target = route_unit(r.get("route_target"))
-        named = _name(r, target)
-        _put(span, n.ROUTE_TARGET, target if target in ("human", "end") else named if named in self.known else
-             (WITHHELD if target else None))
+        _put(span, n.ROUTE_TARGET, target if target in ("human", "end") else _name(r, target))  # the plan's own name
         statuses = [s.get("status") for s in (judgement or {}).get("statuses") or [] if isinstance(s, Mapping)]
         _put(span, n.MET, None if judgement is None else sum(1 for s in statuses if s in MET_STATUSES))
         _put(span, n.TOTAL, None if judgement is None else len(statuses))
@@ -496,6 +501,7 @@ class _Builder:
 
     def on_outcome(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         self.outcome = r
+        self.criteria.update(str(c["id"]) for c in r.get("criteria") or [] if isinstance(c, Mapping) and c.get("id"))
 
     # -- sessions, requests, tools ----------------------------------------------------------------------------
 
@@ -605,6 +611,7 @@ class _Builder:
 
     def finish(self) -> list[Span]:
         self.answered_breakpoints()
+        self.settle_failed()
         for key, sessions in self.sessions.items():
             for session in sessions:
                 self.finish_session(session)
