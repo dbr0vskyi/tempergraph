@@ -30,6 +30,7 @@
   --ch-1: var(--a-blue); --ch-2: var(--a-straw); --ch-3: var(--a-purple); --ch-4: var(--a-ember); --ch-5: var(--ink-3);
 
   /* Tints for diagram boxes. */
+  --c-program: #6c3f98; --c-action: #0b6464; --c-name: #2f661f; --c-option: #96480f; --c-shell: #565f6b;  /* parts of a command */
   --t-straw: #fbf1db;
   --t-bronze: #f8e7da;
   --t-purple: #eee5f6;
@@ -72,6 +73,7 @@
     --a-ember: #f0875a;
     --hm-0: #1c2330; --hm-1: #243a57; --hm-2: #2f5f95; --hm-3: #6fa3dc; --hm-4: #a9cbf0;
     --hm-0-ink: #eceef2; --hm-1-ink: #eceef2; --hm-2-ink: #eceef2; --hm-3-ink: #171a20; --hm-4-ink: #171a20;
+    --c-program: #c9a0f0; --c-action: #5cc8c0; --c-name: #93cf7e; --c-option: #f0a56f; --c-shell: #a3adbb;
     --t-straw: #2a2316;
     --t-bronze: #2b1f17;
     --t-purple: #241d2e;
@@ -100,6 +102,7 @@
   --a-ember: #f0875a;
   --hm-0: #1c2330; --hm-1: #243a57; --hm-2: #2f5f95; --hm-3: #6fa3dc; --hm-4: #a9cbf0;
   --hm-0-ink: #eceef2; --hm-1-ink: #eceef2; --hm-2-ink: #eceef2; --hm-3-ink: #171a20; --hm-4-ink: #171a20;
+  --c-program: #c9a0f0; --c-action: #5cc8c0; --c-name: #93cf7e; --c-option: #f0a56f; --c-shell: #a3adbb;
   --t-straw: #2a2316;
   --t-bronze: #2b1f17;
   --t-purple: #241d2e;
@@ -373,6 +376,14 @@ figcaption { font-size: 14px; color: var(--ink-3); margin-top: 14px; }
 .code .p { color: #79b0ec; }
 .code .n { color: #f09a6a; }
 
+/* The parts of a command, colored by kind. The kind is also written in words wherever a guide explains it. */
+.code { --c-program: #c9a0f0; --c-action: #5cc8c0; --c-name: #93cf7e; --c-option: #f0a56f; --c-shell: #a3adbb; }
+.part-program { color: var(--c-program); }
+.part-action { color: var(--c-action); }
+.part-name { color: var(--c-name); }
+.part-option { color: var(--c-option); }
+.part-shell { color: var(--c-shell); }
+
 .steps { counter-reset: s; display: grid; gap: 18px; }
 .step-row { display: grid; grid-template-columns: 52px 1fr; gap: 18px; align-items: start; }
 .step-row::before { counter-increment: s; content: counter(s); width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #1a1208; background: var(--straw); }
@@ -481,6 +492,11 @@ figcaption { font-size: 14px; color: var(--ink-3); margin-top: 14px; }
 .prose .bars { margin: 18px 0; padding: 0; }
 .prose .note, .note { font-size: 14.5px; color: var(--ink-3); }
 .prose code { overflow-wrap: anywhere; }
+.prose .code { margin: 14px 0 18px; }
+.prose .table-scroll td:first-child { min-width: 8.5em; }
+.prose .table-scroll td:last-child code { overflow-wrap: break-word; }
+.prose .code.say pre { white-space: pre-wrap; }
+@media (max-width: 560px) { .prose .table-scroll td, .prose .table-scroll th { padding: 8px 9px; } .prose .table-scroll td:first-child { min-width: 6.5em; } }
 
 /* Promo band (to the temperspec section and back). */
 .promo { position: relative; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line-2); color: var(--hero-ink); padding: clamp(28px, 5vw, 56px); display: grid; grid-template-columns: 1.3fr .7fr; gap: 28px; align-items: center; isolation: isolate; }
