@@ -17,7 +17,7 @@
 
 ## Verification
 
-The plan's three commands were not run by the phases. In the last visit the gate's preview was started once and was stopped at the session shell's background time limit, after about 20 minutes, with no output, so it gave no result for either suite. The gate runs the three commands itself.
+The plan's three commands were not run by the phases. In one visit the gate's preview was started once and was stopped at the session shell's background time limit, after about 20 minutes, with no output, so it gave no result for either suite. The gate runs the three commands itself.
 
 The phases' own runs, as their notes give them:
 
@@ -45,8 +45,15 @@ The visit after the review of the passed-again findings:
 - After the added `RCM-AC19` case, the repository-commands and second-run test files: 39 passed.
 - `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
 
+The visit after the review of the run-alone evidence:
+
+- The package's base-by-name test file: 13 passed, with no source change.
+- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
+- The gate's preview was started once and was stopped after one hour, its background time limit, with no output, so it gave no result for either suite.
+
 ## Deviations
 
+- Join: in `test_failing_test_base_by_name.py`, the `FTC-AC10` test of two tests that each fail twice now carries `FTC-AC5` and asserts the whole evidence line of the environmental result, with a long command and long test ids. A new `FTC-AC3` case there has 7 failures run alone at the base, with none and with 2 of them failing there; the seven-failure cases for those two base results ran the whole command only.
 - Phase 2: a failing command with tests that passed again also gets a pass finding that names them (FTC-B9). The second-run test helper has a `base_files` option. The phase had also dropped the new names from the message of a failure compared by a whole base run; the join put them back (below).
 - Phase 4: the per-command body of `_run_commands` moved into a helper `_run_one`. When a command is held back, `code_check` replaces the finding of the base runs for `ts-code-without` with a "not decided" one that names the failed run-first command, so it reads as the other two criteria do.
 - Phase 5: the README section heading is now "A command that fails at the gate". `stamp.json` was not regenerated, because no row names it.

@@ -19,10 +19,31 @@ def base_names(tmp_path: Path) -> list[list[str]]:
 
 
 def test_ftc_ac10_each_test_that_failed_twice_is_run_alone_at_the_base(tmp_path: Path) -> None:
-    # FTC-AC10, FTC-AC1, AC 4, AC 9
-    res = sr.gate(tmp_path, ["alpha", "bravo"], base=["alpha", "bravo"])
-    assert sorted(base_names(tmp_path)) == [["alpha"], ["bravo"]], sr.starts(tmp_path)
+    # FTC-AC10, FTC-AC1, FTC-AC5, AC 4, AC 9: a command and test ids as long as a repository's own, so a clip shows
+    names = [f"plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py::test_that_fails_twice_{n}"
+             for n in ("alpha", "bravo")]
+    res = sr.gate(tmp_path, names, base=names, command=sr.LONG_CMD)
+    assert sorted(base_names(tmp_path)) == [[n] for n in names], sr.starts(tmp_path)
     assert res.environmental, res.evidence
+    assert (f"`{sr.LONG_CMD[:60]}`: failing at the gate: {names[0]}, {names[1]}; each fails at the base commit"
+            in res.evidence.splitlines()), res.evidence
+
+
+@pytest.mark.parametrize("at_base, named", [
+    ([], [0, 1, 2, 3, 4]),  # no test fails alone at the base
+    ([0, 1], [2, 3, 4, 5, 6]),  # 2 of the 7 do
+], ids=["none", "two"])
+def test_ftc_ac3_seven_failures_run_alone_name_five_and_count_two(
+        tmp_path: Path, at_base: list[int], named: list[int]) -> None:
+    # FTC-AC3, AC 1: the names that do not fail at the base, the count of the others and no other line of the output
+    seven = [f"zq{i}" for i in range(7)]
+    res = sr.gate(tmp_path, seven, base=[seven[i] for i in at_base], base_tests=seven,
+                  extra={"extra.txt": "AssertionError: SECRETTEXT"})
+    assert sorted(base_names(tmp_path)) == [[n] for n in seven], sr.starts(tmp_path)
+    assert not res.environmental and "fail" in sr.verdicts(res), res.evidence
+    line = next(ln for ln in res.evidence.splitlines() if "failing at the gate:" in ln)
+    assert [n for n in seven if n in line] == [seven[i] for i in named] and "and 2 others" in line, res.evidence
+    assert "SECRETTEXT" not in res.evidence, res.evidence
 
 
 def test_ftc_ac10_a_test_the_base_does_not_hold_fails_the_check(tmp_path: Path) -> None:
