@@ -181,6 +181,11 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
                 if no_live_command(home_path()):
                     pending["holder_no_live_command"] = True
             r["turn_wait"] = pending
+        from tempergraph.run import outside_read
+
+        calling = outside_read.open_asked(run_dir(state_root, spec.name, split_thread(tid)[1]) / "run.jsonl")
+        if calling is not None:  # ORD-B3: a call to an outside source that has not ended
+            r["outside_wait"] = calling
     if state is ThreadState.UNFINISHED:  # DUR-B15: an unfinished thread continues with the plain command
         r["resume"] = resume_command(spec.name, tid)
         if not held:  # LRH-B5: a lost runner that awaits hand-over names the verb; read-only

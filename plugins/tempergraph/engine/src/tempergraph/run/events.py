@@ -176,6 +176,11 @@ def narrate(r: Mapping[str, Any]) -> str:
         text = f"segment {r.get('segment')} started ({r.get('origin')})"
     elif kind == "run_exit":
         text = f"segment {r.get('segment')} exited {r.get('exit_code')} ({r.get('reason')})"
+    elif kind == "outside_wait":
+        if r.get("state") == "asked":
+            text = f"asked {r.get('source')} for {r.get('prefix')} {where}".rstrip()
+        else:
+            text = f"outside call ended {where}: {r.get('outside_result')}".replace(" :", ":")
     else:
         text = f"{kind} {where}".rstrip()
     return f"{r.get('seq')} {r.get('ts')} {text}"

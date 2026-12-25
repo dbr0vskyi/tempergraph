@@ -2170,7 +2170,8 @@ class EngineNodes:
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
         try:
-            got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att), stop=self.ctx.stop)
+            got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att), stop=self.ctx.stop,
+                                on_outside=self._outside_writer(unit, att))
         except WorkerStopped:  # RCT-B2, RCT-B12: no `check` record, no judgement, no gate; a resume runs the attempt again
             raise Drain(self.ctx.drain_requested() or "stopped_by_request") from None
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
@@ -2186,6 +2187,16 @@ class EngineNodes:
                                                             "waiting_seq", "place", "ahead", "holder",
                                                             "holder_prefix", "cut_short")}
             return self.ctx.log.write("turn_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
+                                      **fields)
+        return write
+
+    def _outside_writer(self, unit: str, att: Mapping[str, Any]) -> Callable[[dict[str, Any]], int]:
+        """ORD-B1, ORD-B2: writes an `outside_wait` record for a call to an outside source; `waiting_seq` pairs an end
+        with its start."""
+        def write(rec: dict[str, Any]) -> int:
+            fields = {k: v for k, v in rec.items() if k in ("state", "source", "prefix", "bound_s", "waiting_seq",
+                                                            "outside_result")}
+            return self.ctx.log.write("outside_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
                                       **fields)
         return write
 

@@ -221,6 +221,8 @@ def _parser() -> _Parser:
     st.add_argument("--no-live", action="store_true", help="with --detail: leave out the live session blocks")
     st.add_argument("--json", action="store_true", help="machine output (the default for status)")
     st.add_argument("--all-roots", action="store_true", help="every state root on this machine, not only the current one")
+    st.add_argument("--turn", action="store_true",
+                    help="who holds the machine's turn for long commands and which runs wait for it, in order (with --json: one document)")
     ev = sub.add_parser("events", help="a thread's run-log records in order")
     ev.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     ev.add_argument("--since", type=int, metavar="SEQ", help="only records after this sequence number")
@@ -1142,6 +1144,20 @@ def cmd_handover(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_status(env: Env, a: argparse.Namespace) -> int:
+    if a.turn:  # TRR-B1 to TRR-B5: the turn is read alone, before any other read
+        for given, name in ((a.selector, "a thread"), (a.detail, "--detail"), (a.unit, "--unit"),
+                            (a.no_live, "--no-live"), (a.all_roots, "--all-roots")):
+            if given:
+                raise UsageError(f"--turn is read alone: it cannot be given with {a.selector if name == 'a thread' else name}")
+        from tempergraph.observe import turn_read
+        from tempergraph.store.layout import home_path
+
+        turn = turn_read.document(home_path())
+        if a.json:
+            _emit(env, turn)
+        else:
+            env.out.write("\n".join(turn_read.text(turn)) + "\n")
+        return 0
     from tempergraph.durability.status import Selector, status
 
     if a.detail:
