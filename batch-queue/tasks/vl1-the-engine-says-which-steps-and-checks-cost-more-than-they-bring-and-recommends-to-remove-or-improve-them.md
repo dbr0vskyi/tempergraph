@@ -34,6 +34,8 @@ Version and notes: one note in the open engine version's change notes, next free
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 
+After the landing (the operator, no task of the run): the report is run on the operator's store, where three low-value checks are known from the count by hand above and are left in place on purpose until then (the owner, 2026-12-25). The report has to find them by itself and rank them by their small cost, below the trips back.
+
 ## Proposed design (not binding)
 
 - One pass over the stored records that gives each session the cause that began it; the report, the cost lens and the backlog read the same result.
