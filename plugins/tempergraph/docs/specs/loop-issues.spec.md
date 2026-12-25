@@ -7,7 +7,7 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 ## Depends on
 
 - `cause-bindings.spec.md`: the close that decides a cause whose closing comment names a closed issue (BND-B5)
-- `loop-cause-identity.spec.md`: the issue of a finding with a failing thing (CID-B3)
+- `loop-cause-identity.spec.md`: the issue of a finding with key ids (CID-B3)
 - `loop-event-reports.spec.md`: the order of the questions that route a finding, what a muted report records and the lines a body holds (OEV-B9, OEV-B13, OEV-B15)
 - `cause-prebinding.spec.md`: the candidates a new issue lists (PBD-B7)
 - `judge-fault-findings.spec.md`: the named and the catch-all finding of a pause (JFF-B11)
@@ -78,7 +78,7 @@ WHEN a read of the loop's issues (ISS-B9) that a question of OEV-B15 needs fails
 
 ### ISS-B7 One issue per cause
 
-WHEN reports of one cause key (it holds no unit), waiting creates included, would file THE loop SHALL give them at most one issue between them: an issue, open or closed, is a cause's by a finding's fingerprint line or the cause line `<!-- tempergraph:cause=<key> -->`, the pair of JFF-B11 counting each other's lines and a failing thing matched as CID-B3 says, and the oldest open one, a fingerprint's first, takes their sighting (SAC-B2).
+WHEN reports of one cause key (it holds no unit), waiting creates included, would file THE loop SHALL give them at most one issue between them: an issue, open or closed, is a cause's by a finding's fingerprint line or the cause line `<!-- tempergraph:cause=<key> -->`, the pair of JFF-B11 counting each other's lines and key ids matched as CID-B3 says, and the oldest open one, a fingerprint's first, takes their sighting (SAC-B2).
 
 - GIVEN one cause with findings at three units that pass the hold WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three hidden lines, two findings are recorded `grouped` with its URL, and a fourth unit filed later is named in its one comment
 - GIVEN an open issue that holds only a fingerprint's hidden line and no cause line WHEN that fingerprint files THEN it gets the comment, and WHEN another unit of its cause files THEN one new issue opens with a cause line
@@ -146,7 +146,7 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding of a s
 
 WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue and that ISS-B18 does not drop THE loop SHALL decide it by the questions of OEV-B15 that come before the new issue, and open the issue as it was queued when none of them takes it.
 
-- GIVEN an entry of a cause with no failing thing, and an open loop issue that holds its fingerprint line, or only its cause line, WHEN the next filing delivers the entry THEN that issue gets one comment, no issue opens and the entry has left the outbox
+- GIVEN an entry of a cause with no key id, and an open loop issue that holds its fingerprint line, or only its cause line, WHEN the next filing delivers the entry THEN that issue gets one comment, no issue opens and the entry has left the outbox
 - GIVEN an entry of failed `b` and only an open issue of failed `a`, which holds the entry's fingerprint line WHEN the next filing delivers it THEN that issue gets no comment and a new issue opens ([CID-B3](loop-cause-identity.spec.md))
 
 ### ISS-B17 A muted waiting create is dropped

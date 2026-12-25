@@ -11,7 +11,6 @@ When the findings of a cause would open a new issue and exactly one open issue t
 - `loop-issue-text.spec.md`: the line every text of the loop begins with (LIT-B1)
 - `loop-issues.spec.md`: the loop's label (ISS-B1), the body sections (ISS-B2), the mute (ISS-B3), the label list (ISS-B9), the run-log excerpt with no free text (ISS-B10)
 - `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B1, SAC-B2)
-- `loop-cause-identity.spec.md`: the failing thing of a finding (CID-B1)
 - `loop-event-reports.spec.md`: the events of a finding (OEV-B1); the questions that route a finding, in their order (OEV-B15)
 - `filed-finding-recurrence.spec.md`: the fix recorded for a fingerprint (FFR-B1)
 - `post-pass-defect-records.spec.md`: the fix commit of a defect record (PPD-B1)
@@ -74,7 +73,7 @@ WHEN a cause that went to an open issue by its line files at a later filing THE 
 
 ### PBD-B7 A new issue lists the candidates it leaves
 
-WHEN a report reaches the new-issue question (OEV-B15) THE loop SHALL list under `## Possibly related` in its new issue (ISS-B2) the first five of its candidates (PBD-B3, PBD-B11) in the order of PBD-B13, each as `#<n>` or a proposal id with its kind of source and the names of the shared fields and no other word of it, and record all of them in `related` of its `issue_filed` record.
+WHEN a report reaches the new-issue question (OEV-B15) THE loop SHALL list under `## Possibly related` in its new issue (ISS-B2) the first five of its candidates (PBD-B3, PBD-B11) in the order of PBD-B13, each as `#<n>` or a proposal id with its kind of source and the names of the shared fields and no other word of it, and record all of them, with those names, in `related` of its `issue_filed` record.
 
 - GIVEN two issues whose titles hold a canary word and whose bodies hold the failing criterion WHEN the cause files THEN `## Possibly related` lists the two numbers with the shared field, the canary is in no part of the issue, and `related` holds the two
 - GIVEN one open issue that holds only the cause code and no bind line WHEN the cause files THEN a new issue opens with no `## Possibly related` and that issue gets no comment
@@ -102,23 +101,24 @@ WHEN the loop runs dry THE loop SHALL read the open loop issues (ISS-B9), the cl
 
 ### PBD-B11 Candidates share a field with the cause
 
-WHEN a new issue would be opened for a cause THE loop SHALL take as a candidate each open or closed issue of the repository, the loop's own and others, each open pull request and each earlier proposal that shares a failing thing ([CID-B1](loop-cause-identity.spec.md)), the unit, an event, the thread or the commit of a recorded fix with the finding, and none that shares only the cause code or a word of it.
+WHEN a new issue would be opened for a cause THE loop SHALL take as a candidate each open or closed issue of the repository, the loop's own and others, each open pull request and each earlier proposal that shares a criterion, check id or standard that the finding holds or its cause names, the unit, an event, the thread or the commit of a recorded fix with the finding, and none that shares only the cause code or a word of it.
 
 - GIVEN a closed issue that a person wrote holding the failing criterion, and an open pull request that holds the commit of a recorded fix of the fingerprint WHEN the cause would open an issue THEN both are candidates
+- GIVEN an open issue a person wrote that holds `c1` and no other field WHEN a cause `judge_blocked:c1` would open an issue THEN it is a candidate
 - GIVEN an open issue whose only match is the cause code or a word of it WHEN the cause would open an issue THEN it is not a candidate
 
 ### PBD-B12 How a shared field is read
 
-WHEN the loop compares a field with a source THE loop SHALL count a failing thing, or the file of a standard, as a whole token of its id, a unit as the token `<workflow>/<unit>`, a thread as the token of the finding's thread and a fix commit ([FFR-B1](filed-finding-recurrence.spec.md), [PPD-B1](post-pass-defect-records.spec.md)) as a token of at least 7 characters that starts it, a loop issue and a proposal also naming the units and thread their sections and records hold.
+WHEN the loop compares a field with a source THE loop SHALL count it as shared when the source holds it as a whole token (PBD-B2): a criterion or check id, the file of a standard, a unit written `<workflow>/<unit>`, the thread, or the first 7 or more characters of a fix commit ([FFR-B1](filed-finding-recurrence.spec.md), [PPD-B1](post-pass-defect-records.spec.md)); a loop issue and a proposal also share the units and thread that their sections and records hold.
 
-- GIVEN an issue text that holds `c10` and a finding whose failing thing is `c1` WHEN the fields are compared THEN no field is shared
+- GIVEN an issue text that holds `c10` and a finding whose failing criterion is `c1` WHEN the fields are compared THEN no field is shared
 - GIVEN an issue a person wrote that names the finding's thread WHEN the fields are compared THEN the thread is shared and no event
 
 ### PBD-B13 The order of candidates
 
-WHEN the loop orders candidates THE loop SHALL put first those whose strongest shared field is a failing thing or a bind line, then a fix commit, then an event, then the unit, then the thread, and among equals those that share more fields, then open before closed, a live proposal counting as open, then the lowest number, a proposal after an issue or pull request that ties and proposals by id.
+WHEN the loop orders candidates THE loop SHALL put first those whose strongest shared field is a criterion, check id, standard or bind line, then a fix commit, then an event, then the unit, then the thread, and among equals those that share more fields, then open before closed, a live proposal counting as open, then the lowest number, a proposal after an issue or pull request that ties and proposals by id.
 
-- GIVEN a closed issue that shares the failing thing and an open one that shares the unit WHEN they are listed THEN the first is listed first
+- GIVEN a closed issue that shares the failing criterion and an open one that shares the unit WHEN they are listed THEN the first is listed first
 
 ### PBD-B16 An event is shared through the loop's own records
 
@@ -151,6 +151,6 @@ WHEN the loop needs the closed issues without the loop's label or the open pull 
 - PBD-AC8 (PBD-B9, PBD-B10): Against a fake code host that records every request, a dry run reads the open loop issues, the closed loop issues, the other open issues and the comments of the candidates and leaves the host holding no new issue, comment, label or reopen; a cause that would be pre-bound leaves one `would_bind` record that holds the cause key, the issue's number, the rule `line` and the path of its draft and no `would_file` record, every other cause that a filing would open an issue for or mute leaves its `would_file` records, and with a read that fails twice they carry the note `prebind_search_failed`
 - PBD-AC9 (PBD-B2, PBD-B3, PBD-B4, PBD-B7): Against a fake code host that holds an open issue with a criterion id and a bind line, one with a cause code and a bind line, one with neither and one that lists three cause codes, a filing of three groups gives `prebound` for the first two and a new issue with an empty `related` for the third, and a fourth group whose cause code only the listing issue holds opens a new issue
 - PBD-AC10 (PBD-B2, PBD-B3): Against a fake code host, for a finding `review_repeat:<category>` or `artifact_observation:<category>` an open issue that holds the category as a token is a candidate by token and one that holds only `review_repeat` is not, and an open issue whose body holds `tempergraph:bind=<workflow>/review_repeat:<category>` is a candidate by line while one that holds the line for another category is not
-- PBD-AC11 (PBD-B11, PBD-B12, PBD-B16): Against a fake code host, open and closed loop issues, issues a person and an agent wrote, an open pull request and a proposal record that share a failing thing, the unit, an event, the thread or a recorded fix commit are candidates with those fields named, only a source that the machine's records tie to an event of the finding shares one, a longer word than an id is no match, and a source that shares only the cause code is none
+- PBD-AC11 (PBD-B11, PBD-B12, PBD-B16): Against a fake code host, open and closed loop issues, issues a person and an agent wrote, an open pull request and a proposal record that share a criterion, check id or standard that the finding holds or its cause names, the unit, an event, the thread or a recorded fix commit are candidates with those fields named, a person's issue that names only the criterion of a `judge_blocked` cause is one, only a source that the machine's records tie to an event of the finding shares one, a longer word than an id is no match, and a source that shares only the cause code is none
 - PBD-AC12 (PBD-B13, PBD-B14): Against a fake code host, candidates are listed by strongest shared field, then number of fields, then open before closed, then number, the first five in the issue and all in `related`, and a read that fails twice leaves a new issue that names the unread source, whose `issue_filed` record holds the sources searched and those not read
 - PBD-AC13 (PBD-B15, PBD-B10): A GitHub client with a replaced `gh` reads the closed issues without the loop's label and the open pull requests through read-only paged REST requests once per repository, with no search and no GraphQL request, and the fake code host answers the same reads in a filing and a dry run

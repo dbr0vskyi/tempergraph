@@ -77,18 +77,19 @@ The engine's loop can file several reports for one event, keys a cause without w
 - OEV-B15: one order of the questions (event, open issue, named duplicate, mute, person's issue, new issue); from criteria 1 and 3 and the order the filing has today, an open issue before a closed one and a binding or mute before a pre-bind (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 1927-2070)
 - OEV-B5: a later finding of a reported event follows that report, on an open issue or waiting, whatever its own cause's issue, target or mute; from criterion 1 read across filings (today each filing groups its own findings only, `filing.py` line 2265 on)
 - OEV-B14: a follower and a member of a muted group are routed by no question of their own cause; from criterion 1
-- OEV-B7: the tie between equal leaders goes to a cause with an open issue, else text order; from ISS-B7
+- OEV-B7: among equal leaders, the first in text order of those whose cause has an open issue leads, else the first of all; from ISS-B7
+- SAC-B2: the findings of one report add one to the running comment's count; from criteria 1 and 5 and today's filing, which counts one sighting for each cause group (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 2025-2028 and 2298)
 - OEV-B9: only the leading cause's hidden lines are written; from ISS-B7's matching on those lines
 - OEV-B10: a follower is recorded `muted` when a report of its cause alone would be; from ISS-B3
 - OEV-B11, OEV-B12, OEV-B13: a group goes where its leading cause goes, a muted leader gives way when the report is made (a waiting create keeps its leader) and a muted group is recorded whole; from criterion 1, ISS-B3 and JFF-B11
 - ISS-B7: a waiting create and a new report of one cause make one issue between them; tested (`plugins/tempergraph/engine/tests/test_outbox_delivery.py`, lines 111-128)
 - ISS-B16: a waiting create is also asked the person's-issue question, so that it and a new report of its cause end on one issue; from OEV-B15 and ISS-B7. Today no waiting create is pre-bound (`filing.py`, lines 1726-1835)
-- CID-B3: the fingerprint line stays ahead of the cause line, as ISS-B7 orders them and as the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` restates (line 70); only an issue of another failing thing is passed over, being another cause's
+- CID-B3: the fingerprint line stays ahead of the cause line, as ISS-B7 orders them and as the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` restates (line 70); only an issue of other key ids is passed over, being another cause's
 - OVL-B1: a cause of a waiting create that cannot be held waits too; read (`filing.py`, lines 2153-2162)
 - PBD-B7: every new issue lists candidates, also one opened after a closed target, which today lists none (`filing.py`, line 1981); from criterion 7
 - PBD-B11, PBD-B12, PBD-B16: the thread is a shared field of its own, and an event is shared only through the machine's records, since a free text holds no event; from criterion 7 and OEV-B1
-- MUT-B1: a waiting create dropped as `muted` counts among the sightings held back, and a member of a muted group with no mute of its own counts under the leading cause; from ISS-B17 and OEV-B13
-- CID-B7: a proposal made for a cause without a failing thing counts as the latest for its failing things; from LOP-B15 (a finished proposal is not drafted again with nothing new)
+- MUT-B1: a report counts one sighting for each muting cause, a waiting create dropped as `muted` counts, and a member of a muted group with no mute of its own counts under the leading cause; from SAC-B2, ISS-B17 and OEV-B13
+- CID-B7: a proposal made for a cause without key ids counts as the latest for its key ids; from LOP-B15 (a finished proposal is not drafted again with nothing new)
 - SAC-B11: a sighting that waits is counted by the next; from SAC-B5 and SAC-B10
 - LOP-B18: a defect record's cluster is open to every final exit; tested, existing behaviour that LOP-AC22 named and the spec did not state (`plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py`, lines 144-148; `plugins/tempergraph/engine/tests/test_loop_own_proposals.py::test_lop_ac22_the_cause_of_a_defect_record_is_proposed_for_by_the_next_ordinary_run`)
 - LOP-B21: a failed look stops the draft; from ISS-B6 (a failed read keeps a create waiting)
@@ -125,6 +126,7 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 ## Open questions
 
 - Is the "write access" of criterion 3 the standing the loop trusts, or the host's write permission? a) Standing, as written (BND-B17): an owner, member or collaborator, also one with read only, can name a duplicate; no read is added. b) Write or admin permission only (option D of the new record): the loop reads each naming account's permission, which the host may refuse where the machine has no push access. Until answered: a. Owner: owner, when accepting the record
+- Should the loop-reports record be replaced? Its restated rules (`plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md`, line 70) key a cause by side, workflow and cause and send a finding to the open issue that holds its fingerprint line, else its cause line. The specs now send a follower to its event's report (OEV-B5, OEV-B15) and key a cause by its key ids too (CID-B2, CID-B3). a) Keep it: its rule is read for a finding no report of its event covers, the key ids being part of the cause; its new pointer line names only the comment bound. b) Replace it whole with a record that restates its rules with these two, and name that record in each spec that names this one. Until answered: a. Owner: owner, when accepting the new record
 
 ## Left to the plan
 
@@ -147,6 +149,7 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 - The guide `plugins/tempergraph/docs/guides/improving-workflows.guide.md` (lines 42-72) and its test `plugins/tempergraph/engine/tests/test_hold_filing_guide.py` (lines 85-92, and lines 117-122 that pin the parameter `seen_again.max_per_issue_per_day` and its source) tell of the bound and of the duplicate close
 - Tests that assert the bound change with it: `test_loop_issues.py` (lines 471-472), `test_cause_bindings_run.py` (lines 248-281), `test_cause_prebinding.py` (lines 377-379), `test_dry_run_drafts.py` (lines 334-372), `test_friction_replay.py` (lines 52-62), `test_loop_issue_cap_lock.py` (lines 122-163), all in `plugins/tempergraph/engine/tests/`
 - `filing.py` line 1657 names the day bound in its docstring for BND-B11, which now states only when a waiting create's target is read
+- `plugins/tempergraph/engine/tests/test_loop_reporting_record.py` (lines 131-142) pins the decision records that name the loop-reports record; the new record names it, so the list gains it
 
 ## Reach
 
@@ -169,7 +172,7 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 - `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B3 to ISS-B7, ISS-B13, ISS-B16, ISS-B17): the answers the open issue, the mute and a new issue give, and waiting creates
 - `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1, BND-B3 to BND-B6, BND-B11, BND-B15, BND-B17): the named duplicate
 - `plugins/tempergraph/docs/specs/cause-prebinding.spec.md` (PBD-B3, PBD-B4, PBD-B7, PBD-B8, PBD-B10 to PBD-B16): the person's issue and the candidates
-- `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B1 to CID-B7): the failing thing in the cause and the older issues
+- `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B1 to CID-B7): the key ids of a cause and how older issues meet them
 - `plugins/tempergraph/docs/specs/loop-seen-again-comment.spec.md` (SAC-B1 to SAC-B11): the running comment
 - `plugins/tempergraph/docs/specs/loop-overlapping-filings.spec.md` (ICAP-B17, OVL-B1, OVL-B2): overlapping filings
 - `plugins/tempergraph/docs/specs/loop-mute-listing.spec.md` (MUT-B1 to MUT-B4): the listing

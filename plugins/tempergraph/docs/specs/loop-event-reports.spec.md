@@ -8,7 +8,7 @@ Several findings of one run often record one event: a check fails, the step is s
 
 - `run-events.spec.md`: the records of the run log and their order (EVT-B8, EVT-B9)
 - `loop-issues.spec.md`: the issue of a cause, the mute and the new issue (ISS-B3, ISS-B4, ISS-B5, ISS-B7)
-- `loop-cause-identity.spec.md`: the failing thing of a finding (CID-B1)
+- `loop-cause-identity.spec.md`: the key ids of a finding (CID-B1)
 - `cause-bindings.spec.md`: the duplicate that a closed issue names and where it sends a cause (BND-B1, BND-B3, BND-B5)
 - `cause-prebinding.spec.md`: the person's issue that a cause is sent to (PBD-B4)
 - `friction-causes.spec.md`: the trip back (FRC-B1)
@@ -54,7 +54,7 @@ WHEN the loop decides where a finding that would file goes THE loop SHALL take t
 
 ### OEV-B4 One report for one event
 
-WHEN findings of one filing that would file and follow no earlier report (OEV-B5) share an event, directly or through other such findings, and have one side, one workflow and one target repository THE loop SHALL take them as one report, which makes at most one issue or one comment.
+WHEN findings of one filing that would file and follow no earlier report (OEV-B5) share an event, directly or through other such findings, and have the same side, workflow and target repository THE loop SHALL take them as one report, which makes at most one issue or one comment.
 
 - GIVEN a unit that paused on its spent retry budget after its check failed, with findings of the failure, of the spent budget and of the pause that would each file, WHEN the loop files THEN one report is made
 - GIVEN an engine-side and a workflow-side finding of one pause WHEN they file THEN two reports are made, one in each repository, and a finding of the pause that is held or recorded only keeps its own result and is named in neither
@@ -78,10 +78,11 @@ WHEN a group of findings is filed THE loop SHALL file it under its leading findi
 
 ### OEV-B7 Equals are led by a tracked cause
 
-WHEN two findings of a group share its first rank (OEV-B6) THE loop SHALL lead with one whose cause has an open issue, else with the first in the text order of cause, failing thing (CID-B1) and unit.
+WHEN two or more findings of a group share its first rank (OEV-B6) THE loop SHALL lead with the first, in the text order of cause, key ids (CID-B1) and unit, of those whose cause has an open issue (ISS-B7), and of all of them when none has one.
 
 - GIVEN two failing checks of one pause, one with an open issue WHEN filed THEN that one leads
 - GIVEN two failing checks of one pause with no issue WHEN filed THEN the first in text order leads
+- GIVEN two failing checks of one pause that each have an open issue WHEN filed THEN the first in text order leads and the report goes to its issue
 
 ### OEV-B8 The others are named as what followed
 
@@ -137,7 +138,7 @@ WHEN a finding that would file neither follows in a report (OEV-B10) nor belongs
 - OEV-AC2 (OEV-B4, OEV-B6, OEV-B10): Against a fake code host, a fixture run with one pause and four findings (a failing check, a trip back, a spent budget and one more finding of the pause) opens one issue under the check's cause, records the other three `grouped` with its URL, and leaves the four fingerprints and counts as they are
 - OEV-AC3 (OEV-B4): Against a fake code host, an engine-side and a workflow-side finding of one pause open one issue each in their repositories, a held finding of the pause is named in neither, and a finding made from no attempt, pause or exit is filed alone
 - OEV-AC4 (OEV-B5): Against a fake code host, a finding of a pause that files at the thread's later exit adds its sighting to the open issue of the pause's report and opens none, also when its cause has another open issue or an open target; one whose report's create waits is named on the issue once that opens, with no second issue; an engine-side finding does not follow a workflow-side report; one whose report's issue is closed is routed on its own; one of a muted cause is recorded `muted`; and one whose events two reports covered follows the earlier one
-- OEV-AC5 (OEV-B7, OEV-B11): Against a fake code host, of two failing checks of one pause the one with an open issue leads, with no issue the first in text order leads, a group takes the issue of its leading cause over one of a following cause, and opens a new issue when the leading check's issue was closed as completed
+- OEV-AC5 (OEV-B7, OEV-B11): Against a fake code host, of two failing checks of one pause the one with an open issue leads, with no issue the first in text order leads, with an open issue for each the first in text order leads, a group takes the issue of its leading cause over one of a following cause, and opens a new issue when the leading check's issue was closed as completed
 - OEV-AC6 (OEV-B8, OEV-B9): Against a fake code host, the report of a failing check with a trip back and a pause finding names both as followed from it under `## Summary` with their units and counts and holds no hidden line of either, no canary of the run's free text is in those lines, and a later sighting of the trip back alone goes to another issue
 - OEV-AC7 (OEV-B10, OEV-B12, OEV-B13): Against a fake code host, a muted leading check gives way to a second failing check that is not muted and is recorded `muted`, as a muted blocking criterion gives way to a second one, with no second one the whole group is recorded `muted` and nothing is published, and a muted following cause is recorded `muted` and not named
 - OEV-AC8 (OEV-B6): Over fixture groups, a failing check leads a trip back, a spent budget and a pause finding, a refused tool leads a spent budget and `check_repeat`, and a trip back leads a spent budget and `check_repeat`

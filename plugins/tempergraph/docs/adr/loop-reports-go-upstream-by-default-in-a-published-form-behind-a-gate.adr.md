@@ -4,7 +4,7 @@ Narrowed by [`a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding
 
 Narrowed by [`a-loop-finding-files-on-a-second-run-or-a-remedy-rule`](a-loop-finding-files-on-a-second-run-or-a-remedy-rule.adr.md): that record narrows point 6 for a finding that one run saw, which files only when a remedy rule names its remedy, and names the causes that are never filed; the rest of this record stands.
 
-Stands beside [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md): the limit on comments a day that this record names among its risks is gone; its decision is not changed.
+Stands beside [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md): the limit on comments a day that this record names among its risks is gone.
 
 ## Context
 

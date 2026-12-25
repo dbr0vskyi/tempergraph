@@ -4,7 +4,7 @@ Stands beside [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a
 
 ## Context
 
-This record replaces [`a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression`](a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md) whole, replaces [`a-close-as-a-duplicate-mutes-a-loop-issues-cause`](a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md) whole and replaces [`a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names`](a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names.adr.md) whole. All three decide what follows a closed loop issue; three rules change: the loop reads a named duplicate only on a close as a duplicate, never from an agent's comment, and it adds at most one comment a day to an issue. A person or an agent who closes an issue as not planned or completed and writes which issue it repeats is not heard, so later sightings are muted or open a second issue; a bound of comments hides how often a fault returns. The owner asks for matching by cause and for no numeric limit (`batch-queue/tasks/dc1-one-event-is-reported-once-a-cause-is-named-by-what-failed-and-no-sighting-is-held-back-by-a-count.md`).
+This record replaces [`a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression`](a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md) whole, replaces [`a-close-as-a-duplicate-mutes-a-loop-issues-cause`](a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md) whole and replaces [`a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names`](a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names.adr.md) whole. All three decide what follows a closed loop issue; three rules change: the loop reads a named duplicate only on a close as a duplicate, never from an agent's comment, and it adds at most one comment a day to an issue. A person or an agent who closes an issue as not planned or completed and writes which issue it repeats is not heard, so later sightings are muted or open a second issue; a bound of comments hides how often a fault returns. The owner asks for matching by cause and for no numeric limit (task `dc1`).
 
 ## Current state
 
@@ -71,6 +71,7 @@ We will take option A.
 - F6: given up in part: a read-only account can name a target; closing this costs option D's read.
 - F7: met, no read is added.
 - The regression link and the mute of a close that names a target are given up, since the person said where the fault is tracked.
+- Item 4: a record saves reading an unchanged closed issue's comments and marks the first learning, which the results report.
 
 Item 2 keeps the replaced records' reasons:
 

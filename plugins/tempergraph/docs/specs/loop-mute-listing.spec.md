@@ -7,7 +7,7 @@ A mute keeps a declined or repeated fault from opening an issue again, and a new
 ## Depends on
 
 - `loop-issues.spec.md`: the mute of a closed issue (ISS-B3) and the waiting create it drops (ISS-B17)
-- `loop-event-reports.spec.md`: the findings of one event that are recorded muted (OEV-B10, OEV-B12, OEV-B13)
+- `loop-event-reports.spec.md`: one report (OEV-B4) and the findings of one event that are recorded muted (OEV-B10, OEV-B12, OEV-B13)
 - `improvement-data.spec.md`: the loop report (IMD-B22)
 
 ## Does not own
@@ -20,11 +20,11 @@ A mute keeps a declined or repeated fault from opening an issue again, and a new
 
 ### MUT-B1 A held-back sighting is kept
 
-WHEN the loop records a sighting `muted` ([ISS-B3](loop-issues.spec.md), [OEV-B10](loop-event-reports.spec.md), OEV-B12, OEV-B13), or drops a waiting create as `muted` (ISS-B17), THE loop SHALL keep on the machine the cause whose mute holds it back, the issue, the time that issue was closed, the workflow version, the unit and the time of the sighting, as ids, words and times only.
+WHEN the loop records findings `muted` ([ISS-B3](loop-issues.spec.md), [OEV-B10](loop-event-reports.spec.md), OEV-B12, OEV-B13), or drops a waiting create as `muted` (ISS-B17), THE loop SHALL keep on the machine one sighting for each report (OEV-B4) and each cause whose mute holds its findings back, with that cause, its issue, the issue's close time, the workflow version, the units and the time of the sighting, as ids, words and times only.
 
-- GIVEN a cause muted by an issue closed 5 days ago WHEN it files at three later exits THEN the machine holds three sightings, each with the cause, the issue's number, the close time, the workflow version, unit and time of the sighting and no text of the run
+- GIVEN a cause muted by an issue closed 5 days ago WHEN it files at three later exits THEN the machine holds three sightings, each with the cause, the issue's number, the close time, the workflow version, units and time and no text of the run
 - GIVEN a waiting create of a cause muted since it was queued WHEN a later filing drops it THEN the machine holds its sighting
-- GIVEN a muted report led by a failing check, with a trip back that no mute of its own holds (OEV-B13) WHEN the filing ends THEN the machine holds both sightings under the check's cause and its issue
+- GIVEN a muted report led by a failing check, with a trip back that no mute of its own holds (OEV-B13) WHEN the filing ends THEN the machine holds one sighting under the check's cause and its issue, with both units
 
 ### MUT-B2 A verb lists each mute
 
@@ -48,7 +48,7 @@ WHEN a sighting held back is in a workflow version that no record of the machine
 
 ## Acceptance criteria
 
-- MUT-AC1 (MUT-B1): Against a fake code host, fixture muted findings, and a waiting create dropped as muted, leave on the machine the cause, issue, close time, version, unit and time of each sighting and no canary of the run's free text, and the findings of a muted group with no mute of their own are held under the leading cause
+- MUT-AC1 (MUT-B1): Against a fake code host, fixture muted findings, and a waiting create dropped as muted, leave on the machine the cause, issue, close time, version, units and time of each sighting and no canary of the run's free text, and a muted group whose following findings have no mute of their own leaves one sighting under the leading cause with every unit
 - MUT-AC2 (MUT-B2): The verb that lists the mutes, over a fixture state root, shows each running mute with its issue, close time, count of held-back sightings and versions, omits an ended mute, prints an empty list for none, and a code host that records its calls receives none
 - MUT-AC3 (MUT-B3): `report --loop` over the same state root shows the same rows under their workflow, in text and in JSON
 - MUT-AC4 (MUT-B4): A fixture mute with a later sighting in a version that no record holds before the close is marked and names the version, and one whose versions all precede the close is not

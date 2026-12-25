@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A finding often records which check, criterion or standard failed, and two such failures at one place are two faults. This spec states what a finding's failing thing is, how it joins the finding's cause, and how issues, mutes and bindings made without it meet the new causes, so that no fault that is already tracked gets a second issue. Maintainers who triage and close the loop's issues depend on it.
+A finding often records which check, criterion or standard failed, and two such failures at one place are two faults. This spec states which of those ids join a finding's cause, its key ids, what that does to the cause, and how issues, mutes and bindings made without key ids meet the new causes, so that no fault that is already tracked gets a second issue. Maintainers who triage and close the loop's issues depend on it.
 
 ## Depends on
 
@@ -15,65 +15,66 @@ A finding often records which check, criterion or standard failed, and two such 
 ## Does not own
 
 - What a finding records of a failed check: `friction-filing-decisions.spec.md`
+- Whether a finding names a failing thing and so may file: `friction-filing-decisions.spec.md`
 - One finding for each failed criterion of a check: `check-failure-findings.spec.md`
 - Which findings of one event make one report: `loop-event-reports.spec.md`
 - The comment an issue keeps of its sightings: `loop-seen-again-comment.spec.md`
 
 ## Behaviours
 
-### CID-B1 The failing thing of a finding
+### CID-B1 The key ids of a finding
 
-WHEN a finding holds ids of what failed, as a failed check, a criterion that a decision or a pause names, or the criterion or standard an artifact observation cites ([ALN-B34](artifact-lens.spec.md)), THE loop SHALL take those ids, in text order, as its failing thing, and none when no such id is held or the cause code already names each.
+WHEN the loop takes the cause of a finding THE loop SHALL take as its key ids, in text order, the ids of criteria, checks and standards it holds as failed by a check, named by a decision or a pause or cited by an artifact observation ([ALN-B34](artifact-lens.spec.md)), and none when there is no such id or its cause already names each.
 
-- GIVEN a `check_fail:<unit>` finding whose failed id is `a` WHEN its failing thing is taken THEN it is `a`, and a finding of a cause `judge_blocked:c1` that holds `c1` has none
-- GIVEN observations of one category citing two lines of one standard file that differ in text WHEN their failing things are taken THEN they differ, and the same line moved to another line number keeps its failing thing
+- GIVEN a `check_fail:<unit>` finding whose failed id is `a` WHEN its key ids are taken THEN they are `a`, and a finding of a cause `judge_blocked:c1` that holds `c1` has none
+- GIVEN observations of one category citing two lines of one standard file that differ in text WHEN their key ids are taken THEN they differ, and the same line moved to another line number keeps its key id
 
-### CID-B2 Different failing things are different causes
+### CID-B2 Different key ids are different causes
 
-WHEN a finding has a failing thing THE loop SHALL treat it as a cause of its own, keyed by side, workflow, cause code and failing thing, with its own count, mute and binding, its fingerprint staying as SIL-B2 makes it.
+WHEN a finding has key ids THE loop SHALL take its cause key from side, workflow, cause and key ids, so that it has its own count, mute and binding, its fingerprint staying as SIL-B2 makes it.
 
 - GIVEN `check_fail:<unit>` findings of failed `a` in one run and of failed `b` in another, with no issue of either WHEN they file THEN two issues open
 - GIVEN the issue of failed `a` closed as not planned 5 days ago WHEN a finding of failed `b` files THEN it is not muted
-- GIVEN a finding with no failing thing WHEN it files THEN its cause and its issue are those of its side, workflow and cause code
+- GIVEN a finding with no key id WHEN it files THEN its cause and its issue are those of its side, workflow and cause
 
-### CID-B3 The issue of a finding with a failing thing
+### CID-B3 The issue of a finding with key ids
 
-WHEN the loop looks for the open issue, or else the closed one, of a finding with a failing thing ([ISS-B7](loop-issues.spec.md)) THE loop SHALL take the first of these: one that holds its fingerprint line and no cause line but its own or that of its cause code alone; one that holds its cause line; one that holds that line of its cause code alone.
+WHEN the loop looks for the open issue, or else the closed one, of a finding with key ids ([ISS-B7](loop-issues.spec.md)) THE loop SHALL take the first of these: one that holds its fingerprint line and no cause line but its own or that of its cause without key ids; one that holds its cause line; one that holds that line of its cause without key ids.
 
-- GIVEN an open issue that holds only the line of the cause code WHEN a finding of that code with a failing thing files at another unit THEN that issue takes the sighting and no issue opens
+- GIVEN an open issue that holds only the line of a cause WHEN a finding of that cause with key ids files at another unit THEN that issue takes the sighting and no issue opens
 - GIVEN an open issue of failed `a` and a finding of the same unit with failed `b` WHEN it files THEN it does not go to that issue, although the issue holds the finding's fingerprint line
-- GIVEN the issue of the cause code alone closed as not planned 10 days ago, or as a duplicate naming an open issue WHEN the finding files THEN it is recorded `muted`, or the named issue takes the sighting (BND-B1)
+- GIVEN the issue of the cause without key ids closed as not planned 10 days ago, or as a duplicate naming an open issue WHEN the finding files THEN it is recorded `muted`, or the named issue takes the sighting (BND-B1)
 
-### CID-B4 Runs are counted for one failing thing
+### CID-B4 Runs are counted for the same key ids
 
-WHEN a finding would file by a rule that counts the runs, requests or machines of its fingerprint (SIL-B3) THE loop SHALL count the records of that fingerprint that name the same failing thing or name none.
+WHEN a finding would file by a rule that counts the runs, requests or machines of its fingerprint (SIL-B3) THE loop SHALL count the records of that fingerprint that hold the same key ids or none.
 
-- GIVEN three runs whose records of one fingerprint name `a`, `b` and `b` WHEN a finding of `a` is counted THEN one run is counted
-- GIVEN two runs of records with no failing thing and one that names `a` WHEN a finding of `a` is counted THEN three runs are counted
+- GIVEN three runs whose records of one fingerprint hold the key ids `a`, `b` and `b` WHEN a finding of `a` is counted THEN one run is counted
+- GIVEN two runs of records with no key id and one that holds `a` WHEN a finding of `a` is counted THEN three runs are counted
 
 ### CID-B5 No issue is closed or rewritten
 
-WHEN a finding with a failing thing files THE loop SHALL close, reopen and rewrite no issue body that was made without a failing thing.
+WHEN a finding with key ids files THE loop SHALL leave the body and the state of an issue made without key ids unchanged.
 
-- GIVEN an open issue of a cause code alone WHEN findings of two failing things file into it THEN its body and state are unchanged and its running comment holds the sighting
+- GIVEN an open issue made for a cause without key ids WHEN findings of that cause with two different key ids file into it THEN its body and state are unchanged and its running comment holds the sightings
 
-### CID-B6 Clusters keep failing things apart
+### CID-B6 Clusters keep key ids apart
 
-WHEN the loop clusters findings (PRP-B12) THE loop SHALL take a finding's failing thing as part of its leading cause.
+WHEN the loop clusters findings (PRP-B12) THE loop SHALL take a finding's key ids as part of its leading cause.
 
-- GIVEN findings of failed `a` and failed `b` of one cause code at one unit WHEN clusters are listed THEN there are two clusters
+- GIVEN findings of failed `a` and failed `b` of one cause at one unit WHEN clusters are listed THEN there are two clusters
 
-### CID-B7 A proposal of the cause code counts for its failing things
+### CID-B7 A proposal made without key ids counts
 
-WHEN the loop looks for the latest proposal of a cluster that has a failing thing and none of its own exists THE loop SHALL take the latest proposal of the same side, workflow, unit and cause code without a failing thing as its latest one.
+WHEN the loop looks for the latest proposal of a cluster that has key ids and none of its own exists THE loop SHALL take the latest proposal of the same side, workflow, unit and cause without key ids as its latest one.
 
-- GIVEN a proposal rejected for a cluster without a failing thing WHEN the cluster of the same cause code with a failing thing is looked at THEN that rejected proposal is its latest one
+- GIVEN a proposal rejected for a cluster without key ids WHEN the cluster of the same cause with key ids is looked at THEN that rejected proposal is its latest one
 
 ## Acceptance criteria
 
-- CID-AC1 (CID-B1, CID-B2): Against a fake code host, findings of one cause code and unit with failed `a` and failed `b`, of separate runs, open two issues and each mutes alone, a finding whose cause code names its criterion keeps the key of its code, observations citing two standard lines open two issues, and a finding with no failing thing keeps the key and issue it had
-- CID-AC2 (CID-B3): Against a fake code host, an open issue of the cause code alone takes the sighting of a finding with a failing thing at any unit and no issue opens, an issue of another failing thing does not take it although it holds the fingerprint line, and an issue that holds the fingerprint line is taken before one that holds only the finding's cause line
-- CID-AC3 (CID-B3): Against a fake code host, a finding with a failing thing is `muted` when the issue of its cause code alone was closed as not planned 10 days ago, and, when that issue was closed as a duplicate that names an open issue, goes to the named issue although a binding kept under the older key names another, its own binding kept under its own cause key
-- CID-AC4 (CID-B4): Over fixture ledger rows, a rule that counts runs counts those of the same failing thing and those that name none, and not those of another
-- CID-AC5 (CID-B5): Against a fake code host that records its calls, filing findings with failing things makes no close, reopen or body edit of an issue made without one
-- CID-AC6 (CID-B6, CID-B7): `improve backlog` over fixture findings of failed `a` and `b` lists two clusters, and a rejected proposal of the cluster without a failing thing counts as the latest proposal of each
+- CID-AC1 (CID-B1, CID-B2): Against a fake code host, findings of one cause and unit with failed `a` and failed `b`, of separate runs, open two issues and each mutes alone, a finding whose cause names its criterion has no key id, observations citing two standard lines open two issues, and a finding with no key id files under its side, workflow and cause alone
+- CID-AC2 (CID-B3): Against a fake code host, an open issue of a cause without key ids takes the sighting of a finding of that cause with key ids at any unit and no issue opens, an issue of other key ids does not take it although it holds the fingerprint line, and an issue that holds the fingerprint line is taken before one that holds only the finding's cause line
+- CID-AC3 (CID-B3): Against a fake code host, a finding with key ids is `muted` when the issue of its cause without key ids was closed as not planned 10 days ago, and, when that issue was closed as a duplicate that names an open issue, goes to the named issue although a binding kept for the cause without key ids names another, its own binding kept under its own cause key
+- CID-AC4 (CID-B4): Over fixture ledger rows, a rule that counts runs counts those with the same key ids and those with none, and not those with others
+- CID-AC5 (CID-B5): Against a fake code host that records its calls, filing findings with key ids makes no close, reopen or body edit of an issue made without them
+- CID-AC6 (CID-B6, CID-B7): `improve backlog` over fixture findings of failed `a` and `b` lists two clusters, and a rejected proposal of the cluster without key ids counts as the latest proposal of each

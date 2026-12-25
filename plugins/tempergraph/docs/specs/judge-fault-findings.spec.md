@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A judge's repeatable faults become findings of the loop that name the gate and the criterion: a pause for an unread place, a grade that could not be verified, a blocker that repeats across visits and a flip. Each has a cause made of a fault word and a criterion id, so that one fingerprint serves every thread of a workflow, and each is decided by the program: no model answer is asked and none can set the finding aside. A repeated block's finding holds what the records show of the repeat and no verdict on whose fault it is, and its cluster shows the counts. A finding made under a catch-all cause of the same pause still matches its issue, and the named finding comments on that issue and opens no second one. No text a judge wrote reaches any of them. Workflow owners, who read the findings and the issues of the loop, and the improvement loop depend on it.
+A judge's repeatable faults become findings of the loop that name the gate and the criterion: a pause for an unread place, a grade that could not be verified, a blocker that repeats across visits and a flip. Each has a cause made of a fault word and a criterion id, so that one fingerprint serves every thread of a workflow, and each is decided by the program: no model answer is asked and none can set the finding aside. A repeated block's finding holds what the records show of the repeat and no verdict on whose fault it is, and its cluster shows the counts. A named finding and the finding of its pause's catch-all cause are of one event, so that the two are reported as one. No text a judge wrote reaches any of them. Workflow owners, who read the findings and the issues of the loop, and the improvement loop depend on it.
 
 ## Depends on
 
@@ -14,7 +14,7 @@ A judge's repeatable faults become findings of the loop that name the gate and t
 - `judge-behaviour-counts.spec.md`: a flip (JBC-B6)
 - `judge-unopened-places.spec.md`: the files a grade cites (JUO-B1); the pause for an unread place (JUO-B5)
 - `loop-issue-cap.spec.md`: the daily cap on new issues (ICAP-B3)
-- `loop-event-reports.spec.md`: the events of a finding (OEV-B1)
+- `loop-event-reports.spec.md`: the events of a finding (OEV-B1); the order of the leading finding (OEV-B6)
 - `repeated-block-pause.spec.md`: the pause for a repeated block and what it names (RBP-B1, RBP-B5)
 - `security.spec.md`: what leaves the state root (SEC-B9)
 - `self-improvement.spec.md`: the fingerprint (SIL-B2); the pattern rule (SIL-B3); class and side (SIL-B11)
@@ -126,7 +126,7 @@ WHEN the loop makes a finding of a cause of JFF-B1 or JFF-B2, or writes an issue
 - JFF-AC3 (JFF-B4): Against a fake code host, fixture `judge_unread_place:c1` findings at one gate of three runs under three distinct requests file one issue with no friction judge session asked about them, the same findings of two runs file none and are recorded `below_count`, a friction judge that would answer not attributed changes neither, and findings of five criteria that pass the rule file no more issues in a day than the cap of ICAP-B3 allows
 - JFF-AC4 (JFF-B5, JFF-B6, JFF-B7, JFF-B8): The `repeat_facts` of fixture `judge_repeated_block:c1` findings hold the counts of `same`, `different` and `not recorded` for the evidence digest, of `changed`, `unchanged` and `not recorded` for the cited files and of each operator reason, `not given` and `not answered` for the answers, and hold no other member
 - JFF-AC5 (JFF-B9): `improve backlog --json` over fixture findings of one cluster holds `repeat_facts` with the sums of their counts, and holds none for a cluster of another cause
-- JFF-AC6 (JFF-B10, JFF-B11): Fixture pauses with the reasons `unresolved_gap`, `unread_place` and `block_repeat` make `gap_escalation`, `escalation:unread_place` and `escalation:block_repeat` beside the named findings, and against a fake code host a named finding comments on an open issue that holds the fingerprint of its catch-all finding and opens no second issue, is recorded `muted` when that issue was closed as not planned 10 days before, and opens one issue with its own lines when none exists
+- JFF-AC6 (JFF-B10, JFF-B11): Fixture pauses with the reasons `unresolved_gap`, `unread_place` and `block_repeat` make `gap_escalation`, `escalation:unread_place` and `escalation:block_repeat` beside the named findings, and against a fake code host, with no finding of the pause ranking above the named one ([OEV-B6](loop-event-reports.spec.md)), a named finding comments on an open issue that holds the fingerprint of its catch-all finding and opens no second issue, is recorded `muted` when that issue was closed as not planned 10 days before, and opens one issue with its own lines when none exists
 - JFF-AC7 (JFF-B12): Against a fake code host, a fixture run whose judge's evidence, fix, summary and free-form place hold a canary word and whose gate pauses for an unread place, and one whose repeat cites a file named by a canary word, leave no canary in any finding, issue body, comment, `report --loop` output or `improve backlog` output, filed to the run's own repository and to another; a path held by `places` shows in the issue to the run's own repository only
 
 ## Open questions
