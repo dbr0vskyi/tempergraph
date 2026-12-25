@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: Two tests assert less than their criterion. (a) LOS-AC8 ends 'every kept file is owner-only on POSIX' (local-observability-store.spec.md:187). Its only test (test_measurement_reasons.py:177-195) asserts removal, survival and usage, never a mode; its files come from the test's own `aged()`. Line 118 checks modes for judge records under LVM-AC6, and no test I searched checks trial material…",
+      "fix": "Make prune's LOS-AC8 test create records through the engine and assert no group/other mode bits; add a two-criteria seed with one graded wrong to the LVM-AC10 test.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_measurement_reasons.py:177-195; plugins/tempergraph/engine/tests/test_seed_passes.py:157-161",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

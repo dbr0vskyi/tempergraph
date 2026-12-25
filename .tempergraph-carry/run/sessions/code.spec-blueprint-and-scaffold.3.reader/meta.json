@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-blueprint-and-scaffold.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/es1/sessions/code.spec-blueprint-and-scaffold.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T04:55:46.570Z",
+  "ended_at": "2026-12-25T04:56:04.147Z",
+  "session_id": "a0c941c9-8e95-45f0-a530-cef00f7bc1e8",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3904808,
+  "cli_version": "2.1.357"
+}

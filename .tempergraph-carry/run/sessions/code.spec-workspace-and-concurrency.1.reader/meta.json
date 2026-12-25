@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-workspace-and-concurrency.1.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/es1/sessions/code.spec-workspace-and-concurrency.1.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T02:06:57.379Z",
+  "ended_at": "2026-12-25T02:07:11.772Z",
+  "session_id": "7475d176-7ccd-41a8-84a5-e0fa24c53e1b",
+  "model": "claude-sonnet-5-6",
+  "pgid": 2557024,
+  "cli_version": "2.1.357"
+}

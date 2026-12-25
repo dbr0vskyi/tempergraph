@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: Behaviours hold in their main scenarios: LVM-B1 suites.py:1052 take(row) per trial; B2 calibration.py:686-694 keeper before the next session; B4 measurements.py:243-264; B5-B8 suites.py:1234-1248; B9/B10/B12 suites.py:962-978; B13 suites.py:1053-1055, calibration.py:697-701, trial.py:224-227; B14 suites.py:536-542; B15/B16 trial.py:187-191,245-246; B17-B19 suites.py:553-559,1273-1277; CW…",
+      "fix": "For a `judge` run pass the run's executor name into `_subjects`/`_judge_subject` (current_binding(spec, gate, name, level=level)) at start and continuation; test a rebound alias with --executor.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py:764-773,900-901",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

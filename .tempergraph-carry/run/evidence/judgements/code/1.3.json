@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: Main scenarios hold. LVM-B1 suites.py:1024-1029,1056; B2 calibration.py:686-694, author/trial.py:217-223; B3 kept text goes only to the state root (measurements.py:45-125); B4 measurements.py:216-264; B5-B7 suites.py:1203,1238-1247, cli/improve.py:282-288; B8 main scenario suites.py:1092-1094,1246-1247; B9/B10/B12 suites.py:954-984; B11 suites.py:764-775,904-905,973 (previous blocker fix…",
+      "fix": "Keep a workflow trial's changed files when cleanup removes the worktree (hold cleanup until hooks.keep, or read the run branch), and test it.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py:555-559,690-693",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

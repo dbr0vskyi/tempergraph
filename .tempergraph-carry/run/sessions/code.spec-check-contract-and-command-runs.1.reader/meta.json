@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-check-contract-and-command-runs.1.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/es1/sessions/code.spec-check-contract-and-command-runs.1.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T02:03:43.870Z",
+  "ended_at": "2026-12-25T02:03:58.543Z",
+  "session_id": "241b8850-c890-49f9-a8a8-f15fd0d2bd2c",
+  "model": "claude-sonnet-5-6",
+  "pgid": 2512002,
+  "cli_version": "2.1.357"
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "UNMET: (1) R1, graduation. docs/plans/es1.plan.md:55: 'a run in which the suite is unfinished is not one of the three'; :92: '`graduation` skips unfinished runs'. EVS-B8 (eval-suites.spec.md:34) lists 'a capability case that passed in each of its last three recorded runs on the current binding'. The unfinished run's rows are recorded (LVM-B1). So a case that failed in it, before it was interrupte…",
+      "fix": "Count an unfinished run for graduation when the case has a non-passed trial in it; print a `reordered` pair whose exact status differs; mark a score stale when its `files_digest` has no current counterpart, or have the spec say otherwise.",
+      "status": "UNMET",
+      "place": "docs/plans/es1.plan.md:55 and :92 (graduation), :87 (Phase 2 `evals reasons` rule), :51 (dropped declaration)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

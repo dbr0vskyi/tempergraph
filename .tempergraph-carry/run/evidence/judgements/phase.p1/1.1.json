@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p1",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 1.1 is only partly in its file. It requires that the first of two entries giving one target wins. The colliding target is conventions/a.md (test_case_workspaces.py:27-28), and both placing tests give the case its own conventions/a.md (:32, :99-101), which is kept. Neither 'package a' nor 'other a' is ever asserted, so ':91 assert seen.files == {**CASE_FILES, \"conventions/b.md\": \"pack…",
+      "fix": "Add a colliding target the case does not hold (e.g. a second source for conventions/b.md) and assert the first entry's content; in the 1.4 test also assert the prompt holds nothing of a run.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_case_workspaces.py:27-32, 87-118 (row 1.1); :154-171 (row 1.4)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

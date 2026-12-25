@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p3",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Rows 3.1-3.7 and 3.9-3.11 are in their files: tests/test_suite_continuation.py:81, :108, :165, :229, :250, :275, :310, :341; improve/suites.py:831, :762, :931; improve/calibration.py:668, :696; cli/improve.py:319, :314. Row 3.8 is partial: improve/measurements.py:116 `write_json(run.folder / \"run.json\", run.doc)`, :100 spend.jsonl, :106 sessions.jsonl and :97 running are there, but the r…",
+      "fix": "Move the finished-trials reading (`_progress` and `_row_key`) into improve/measurements.py and call it from suites.py.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/improve/measurements.py:77-132 (row 3.8); the reading is at plugins/tempergraph/engine/src/tempergraph/improve/suites.py:847-865",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

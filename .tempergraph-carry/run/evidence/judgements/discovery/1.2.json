@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: (a) live-measurements.spec.md:114 'WHEN both gradings of a seed pair give it its expected status (SCF-B19) THE engine SHALL record the pass'. No spec defines 'seed pair'. It can mean a seed and one criterion (as :37 'pair of a case and a criterion' suggests) or the two seeds a criterion needs (blueprint-and-scaffold.spec.md:144 'two seeds for each ... criterion'). SCF-B19 on the same line …",
+      "fix": "Name one unit: in LVM-B13 'a trial or a judge session' (or the intended unit), and in LVM-B15/B16 the pass SCF-B19 keeps, per seed with every criterion expected on it graded right in both sessions; define 'pair' once and use it consistently.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/live-measurements.spec.md:99-122 (LVM-B13, LVM-B15, LVM-B16)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

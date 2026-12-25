@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-gaps",
+      "evidence": "UNMET: G1-G8 and G10-G13 have settling text: G1 live-measurements.spec.md:18 (LVM-B1), :45 LVM-B5 'show the suite as `interrupted`, with its finished trials', :52 LVM-B6; G2 :71-:92 (LVM-B9 to B12); G3 :98 LVM-B13 'write one line on the error output'; G4 :24, :31, :37 (LVM-B2 to B4); G5 :124, :130, :136 (LVM-B17 to B19); G6 local-observability-store.spec.md:172 LOS-B22; G7 executor-interface.spec…",
+      "fix": "Answer F5 and C2 separately for workflow trials (thread kept) and step trials (records removed with the scratch folder), and re-weigh the loop-off option on what is then true.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/adr/review-depth-follows-mode-and-signals-outside-eval-trials.adr.md:42, :71, :76, :78",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: (a) LVM-B11 can be read two ways. live-measurements.spec.md:85 refuses after 'a planned case, the step's prompt, the model ... or the judge ... changed'. It applies to every suite run, but a `workflow` run has many steps and judges and a `judge` run has no step prompt. (b) AVR-B5 and AVR-B8 give two statuses for one event. author-verify-report.spec.md:53 'or with no seed pair graded or car…",
+      "fix": "Say in LVM-B11 which prompts and judges count for each suite kind, give AVR-B5 and B8 non-overlapping conditions, and keep the no-loop rule in one spec with the other only linking it.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/live-measurements.spec.md:85; plugins/tempergraph/docs/specs/author-verify-report.spec.md:53 and :72; plugins/tempergraph/docs/specs/eval-suites.spec.md:181 with self-improvement.spec.md:40",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-durability-and-resume.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/es1/sessions/code.spec-durability-and-resume.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T04:57:24.561Z",
+  "ended_at": "2026-12-25T04:57:41.479Z",
+  "session_id": "ce11c260-64e5-4c22-acee-f0a8a2b84939",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3912055,
+  "cli_version": "2.1.357"
+}

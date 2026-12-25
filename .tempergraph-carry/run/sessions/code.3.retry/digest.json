@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "session_key": "code.3.retry",
+  "kind": "retry",
+  "unit": "code",
+  "attempt": 3,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 59,
+  "peak_context": 141151,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 126956,
+  "files_reread": 2,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 13,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.244
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 8,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 670.384
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 8,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.156
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 9,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.292
+    }
+  },
+  "declared_unused": [
+    "list",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "2bff8b5e11a90e9b",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 36,
+      "last_turn": 40
+    }
+  ],
+  "idle_spans": [
+    {
+      "first_turn": 44,
+      "last_turn": 57,
+      "minutes": 65.2,
+      "tokens": 25
+    }
+  ],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 2,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": {
+    "turn": 32,
+    "capability": "shell",
+    "tool": "Bash",
+    "target": "788caf9166060474",
+    "error_class": "test_failure",
+    "acted_after": true,
+    "recovered": false,
+    "last_ok": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "_commands": [
+    "3010751f86242daa",
+    "49f63a6a72ee7567",
+    "8330930958f6db10",
+    "992b4b4a7377a60e",
+    "cbf06f3c2e6e5001",
+    "d062606cdf226318"
+  ],
+  "_wrote": [
+    "06e6689b04202860",
+    "9d13b30e190b4569",
+    "ad6488cb9da2fca0"
+  ],
+  "prior_overlap": 0.143
+}
