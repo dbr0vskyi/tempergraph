@@ -217,14 +217,16 @@ def test_ovl_ac2_a_waiting_create_whose_cause_cannot_be_held_waits(
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and links")
 def test_icap_ac17_hold_files_are_readable_by_all_and_not_followed_through_a_link(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC17
+    monkeypatch.setattr(filing, "CAUSE_HOLD_FOLDER", tmp_path / "holds")  # the machine's folder holds other runs' files
     host = MemoryCodeHost()
     filing.file(same_cause(REPO_A, "a"), host, Outbox.at(tmp_path / "a"), issue_cap=None)
-    [path] = list(filing.CAUSE_HOLD_FOLDER.glob("*.lock"))
-    assert path.stat().st_mode & 0o444 == 0o444
+    paths = sorted(filing.CAUSE_HOLD_FOLDER.glob("*.lock"))  # the cause's hold, and that of its cause without key ids
+    assert paths and all(p.stat().st_mode & 0o444 == 0o444 for p in paths)
     target = tmp_path / "elsewhere"
     target.write_text("keep", encoding="utf-8")
-    path.unlink()
-    path.symlink_to(target)
+    for path in paths:
+        path.unlink()
+        path.symlink_to(target)
     got = filing.file(same_cause(REPO_A, "b"), host, Outbox.at(tmp_path / "b"), issue_cap=None)
     assert len(host.issues) == 1 and target.read_text(encoding="utf-8") == "keep"  # nothing sent through the link
     assert any(r.get("note") == "cause_held" for r in got) and len(Outbox.at(tmp_path / "b").entries()) == 1
