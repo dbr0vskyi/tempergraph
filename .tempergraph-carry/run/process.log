@@ -1332,3 +1332,308 @@ continue with: tempergraph run temperspec <request> --continues temperspec/dc1 -
 left out: units 2
   next: tempergraph status temperspec/dc1 --detail --unit phase
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/dc1",
+  "message": "temperspec/dc1 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "phase",
+    "item": "p4",
+    "reason": "retry_budget",
+    "artifacts": [
+      "phase_note",
+      "phase_note[p1]",
+      "phase_note[p2]",
+      "phase_note[p3]",
+      "phase_note[p4]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-phs-rows",
+        "text": "Every row of the phase is marked completed with its date",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-phs-changed",
+        "text": "The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-phs-proof",
+        "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-phs-order",
+        "text": "A source file of the phase is not changed before the phase's test files are first written (SRC-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-phs-commit",
+        "text": "Every file the phase changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-phs-change",
+        "text": "Each row of the phase has its change in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-phs-scope",
+        "text": "No file changed since the phase step was entered is a file that no row of the phase or of an earlier phase names, apart from the plan's marks and status (PHC-B9)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-phs-scope",
+        "place": "plugins/tempergraph/docs/specs/*.spec.md (changed-path list, omitted middle)",
+        "problem": "PARTIAL: Visible source/test files in the first list match rows (events.py 4.4, child.py 4.9, filing.py 4.7, running_comment.py 4.8, artifact.py/held.py/autonomy.py earlier phases). The docs/specs/*.spec.md paths sit after the omitted part of the evidence, so which list they are in is unknown. No plan row names them (spec paths appear only in plan front matter, dc1.plan.md:5).",
+        "fix": "Show the full 'Changed since the phase step was entered' list, or add a plan row naming the spec edits."
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:expand",
+      "back:plan",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--dc1",
+    "resume": "tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/dc1 --detail --unit phase",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/dc1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "budget",
+    "unit": "phase",
+    "item": "p4",
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "budget",
+      "reason": "retry_budget",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:expand",
+        "back:plan",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-phs-scope] plugins/tempergraph/docs/specs/*.spec.md (changed-path list, omitted middle): PARTIAL: Visible source/test files in the first list match rows (events.py 4.4, child.py 4.9, filing.py 4.\u2026"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 3,
+      "check": {
+        "result": "PASS",
+        "environmental": false,
+        "failed": [],
+        "evidence": "5 checked 5 checked Changed since the phase step was entered: docs/plans/dc1.plan.md, plugins/tempergraph/engine/src/tempergraph/improve/artifact.py, plugins/tempergraph/engine/src/tempergraph/improv\u2026",
+        "output": null,
+        "commands": {
+          "count": 2,
+          "run": 1,
+          "reused": 1,
+          "killed": 0,
+          "not_started": 0
+        }
+      },
+      "judge": {
+        "met": 6,
+        "total": 7,
+        "not_applicable": 0,
+        "unmet": [
+          {
+            "id": "ts-phs-scope",
+            "status": "PARTIAL"
+          }
+        ],
+        "gap_statement": "Phase 4 rows 4.1-4.10 have their change in their files. Scope is partly confirmed because the evidence list is cut off, so I could not tell whether the spec files are in the first list."
+      },
+      "gate": {
+        "verdict": "RETRY",
+        "route_target": "human"
+      },
+      "repeat_cause": "blocker:ts-phs-scope",
+      "earlier": [
+        {
+          "number": 2,
+          "check": "PASS",
+          "failed": [],
+          "met": 6,
+          "total": 7,
+          "gate": "RETRY"
+        },
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-phs-order"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 95.727001,
+      "estimated": 75.539252,
+      "incomplete": true,
+      "sessions": 91
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "expand.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "phase.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 55.45287,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 15.585802,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 14.437327,
+        "completeness": "complete"
+      },
+      {
+        "name": "plan",
+        "figure": 5.221401,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 6,
+      "last_seq": 582
+    },
+    "events": [
+      "579 2026-12-25T10:03:27.016Z paused at phase[p4] (budget): tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan\u2026",
+      "578 2026-12-25T10:03:27.015Z gate phase[p4]: RETRY -> human",
+      "573 2026-12-25T10:02:55.570Z check phase[p4]#3: PASS",
+      "567 2026-12-25T10:02:34.571Z budget retries: 2/2 (blockers)",
+      "566 2026-12-25T10:02:34.570Z gate phase[p4]: RETRY -> phase",
+      "561 2026-12-25T10:02:04.012Z check phase[p4]#2: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/dc1 --since 560",
+    "resume": [
+      "tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 2
+    }
+  }
+}
+temperspec/dc1: temperspec/dc1 is waiting for a person
+  tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/dc1 (temperspec)
+state: paused
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 3 reason: budget
+stopped at: phase item p4
+pause: budget, reason retry_budget
+decisions: proceed, retry, back:expand, back:plan, stop
+blockers:
+  1. [ts-phs-scope] plugins/tempergraph/docs/specs/*.spec.md (changed-path list, omitted middle): PARTIAL: Visible source/test files in the first list match rows (events.py 4.4, child.py 4.9, filing.py 4.…
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 3
+check: PASS, environmental False
+commands: 2 (1 run, 1 reused)
+evidence: 5 checked 5 checked Changed since the phase step was entered: docs/plans/dc1.plan.md, plugins/tempergraph/engine/src/tempergraph/improve/artifact.py, plugins/tempergraph/engine/src/tempergraph/improv…
+judged: 6 of 7 met, 0 not applicable
+unmet criteria:
+  ts-phs-scope PARTIAL
+gap statement: Phase 4 rows 4.1-4.10 have their change in their files. Scope is partly confirmed because the evidence list is cut off, so I could not tell whether the spec files are in the first list.
+gate: RETRY -> human
+repeat cause: blocker:ts-phs-scope
+earlier attempts:
+  attempt 2: check PASS, failed none, 6 of 7 met, gate RETRY
+  attempt 1: check FAIL, failed ts-phs-order, judged not recorded, gate RETRY
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause blockers
+  expand.retries: used 2 of 2, cause blockers
+  phase.retries: used 2 of 2, cause blockers
+units by cost:
+  discovery: 55.45287 (complete)
+  read_gap: 15.585802 (complete)
+  phase: 14.437327 (complete)
+  plan: 5.221401 (complete)
+cost: reported 95.727001, estimated 75.539252, incomplete True, sessions 91
+run: engine 0.14.0, segment 6, last seq 582
+last records:
+  579 2026-12-25T10:03:27.016Z paused at phase[p4] (budget): tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan…
+  578 2026-12-25T10:03:27.015Z gate phase[p4]: RETRY -> human
+  573 2026-12-25T10:02:55.570Z check phase[p4]#3: PASS
+  567 2026-12-25T10:02:34.571Z budget retries: 2/2 (blockers)
+  566 2026-12-25T10:02:34.570Z gate phase[p4]: RETRY -> phase
+  561 2026-12-25T10:02:04.012Z check phase[p4]#2: PASS
+read on with: tempergraph events temperspec/dc1 --since 560
+resume:
+  tempergraph resume temperspec dc1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 2
+  next: tempergraph status temperspec/dc1 --detail --unit phase
+        tempergraph attention
