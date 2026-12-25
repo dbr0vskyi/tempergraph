@@ -11,7 +11,7 @@ from __future__ import annotations
 import contextlib
 import json
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -301,6 +301,17 @@ def select(state_root: Path, specs: Mapping[str, WorkflowSpec], sel: Selector) -
     if tid and split_thread(tid)[0] in specs:
         return [(specs[split_thread(tid)[0]], tid)]
     return []
+
+
+def listed(state_root: Path, specs: Mapping[str, WorkflowSpec], sel: Selector | None = None,
+           ) -> Iterator[tuple[WorkflowSpec, str, dict[str, Any] | None]]:
+    """LOS-B24, LOS-B26: each selected thread with its current short record, or None when it has none (missing,
+    unreadable, of a later schema, not finished or older than its run log). A thread with a record is read from no
+    checkpoint here; the caller reads the others in full."""
+    from tempergraph.store import short_record
+
+    for spec, tid in select(state_root, specs, sel or Selector()):
+        yield spec, tid, short_record.read_current(state_root, spec.name, split_thread(tid)[1])
 
 
 def status(state_root: Path, specs: Mapping[str, WorkflowSpec], sel: Selector | None = None) -> dict[str, Any]:

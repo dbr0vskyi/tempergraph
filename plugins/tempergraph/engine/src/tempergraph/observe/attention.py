@@ -14,7 +14,8 @@ from typing import Any
 
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.durability import carry as carrymod
-from tempergraph.durability.status import status
+from tempergraph.durability.status import listed, split_thread
+from tempergraph.durability.status import row as status_row
 from tempergraph.run.events import records
 from tempergraph.store.layout import run_dir
 
@@ -26,10 +27,26 @@ def _since(text: Any) -> float | None:
         return None
 
 
+def _rows(state_root: Path, specs: Mapping[str, WorkflowSpec]) -> list[dict[str, Any]]:
+    """The status rows `attention` reads. A finished thread whose short record is current (LOS-B24, LOS-B26) has none:
+    nothing of it waits, so neither its checkpoint nor its run log is read, unless the carry marker, read now, says
+    the remote refused the deletion of its branch (CAR-B11). Every other thread is read in full."""
+    rows: list[dict[str, Any]] = []
+    for spec, tid, record in listed(state_root, specs):
+        task = split_thread(tid)[1]
+        if record is not None and carrymod.marker(state_root, spec.name, task).get("state") != "delete_failed":
+            continue
+        try:
+            rows.append(status_row(state_root, spec, tid))
+        except Exception as exc:  # noqa: BLE001 - one unreadable thread marks only its row (DUR-B10, DUR-B3, DUR-B11)
+            rows.append({"thread_id": tid, "workflow": spec.name, "state": "unreadable", "error": type(exc).__name__})
+    return rows
+
+
 def items(state_root: Path, specs: Mapping[str, WorkflowSpec], now: float | None = None) -> list[dict[str, Any]]:
     now = datetime.now(UTC).timestamp() if now is None else now
     out: list[dict[str, Any]] = []
-    for row in status(state_root, specs)["threads"]:
+    for row in _rows(state_root, specs):
         gates = row.get("pending_gates") or []
         if row.get("state") == "paused" and gates:
             wf, _, task = str(row["thread_id"]).partition("/")

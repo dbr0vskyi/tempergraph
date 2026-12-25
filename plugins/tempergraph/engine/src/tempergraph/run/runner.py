@@ -1015,6 +1015,7 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
         lock.acquire()
     except LockHeld:
         return _refuse("running", f"{tid} is running", tid=tid)
+    ended = False
     try:
         if settings.alias:
             try:
@@ -1050,12 +1051,32 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
         with subworkflow.holding(kept):
             out = _drive(spec, task_id, root, registry, settings, rep.judges, initial, settled,
                          executors=rep.step_executors, workspace=rec.to_json())
+        ended = True
         fetch = ([f"base_fetch: failed; the worktree starts from the local copy of {rec.base_branch}"]
                  if rec.base_fetch == "failed" else [])  # WTR-B21, WTR-B7
         out.warnings = out.warnings + list(plan.warnings) + fetch + [f"{w.code}: {w.message}" for w in rep.warnings]
         return _carry_exit(root, spec, task_id, settings, out)
     finally:
         lock.release()
+        if ended:
+            _short_record(root, spec, task_id)
+
+
+def _short_record(root: Path, spec: WorkflowSpec, task_id: str) -> None:
+    """LOS-B23: the thread's short record, the last file of a process's end. It is written once the run lock is
+    released, so the status row it records is the thread's own state; a failure is one `engine_error` record at most
+    and never changes the exit."""
+    from tempergraph.durability.status import row
+    from tempergraph.store import short_record
+
+    try:
+        written = short_record.write(root, spec.name, task_id, row(root, spec, thread_id(spec.name, task_id)))
+    except Exception:  # noqa: BLE001
+        written = False
+    if not written:
+        with contextlib.suppress(Exception):
+            RunLog(run_dir(root, spec.name, task_id) / "run.jsonl").write("engine_error", scope="short_record",
+                                                                         error="write_failed")
 
 
 def _carry_exit(root: Path, spec: WorkflowSpec, task_id: str, settings: RunSettings, out: RunOutcome) -> RunOutcome:
@@ -1196,6 +1217,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         except LockHeld:
             return _refuse("running", f"{tid} is running", tid=tid)
     holds = contextlib.ExitStack()
+    ended = False
     try:
         folder = run_dir(root, spec.name, task_id)
         declared, kept, unheld = held_content.on_resume(declared, folder)  # TPC-B2, TPC-B5: the content the thread holds
@@ -1301,6 +1323,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                                                   "reason": "person"})
                 after = _record_stop(root, spec, task_id, stop_log, values, registry, settings, settled,
                                      rep.judges)  # SIL-B27
+                ended = True
                 return RunOutcome(exit_code=ExitCode.STOPPED, reason="person", thread_id=tid, loop_after=after,
                                   message=f"{tid} stopped before {unit}; resume continues it")
             first_input, before, skip_bp = None, None, unit
@@ -1491,6 +1514,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         out = _drive(spec, task_id, root, registry, settings, rep.judges, first_input, settled, before=before_all,
                      executors=rep.step_executors, workspace=ws_update, skip_breakpoint=skip_bp, ruling_records=_ruling_records(spec, values, d, touch, settings,
                                                                                   feedback, snap.next))
+        ended = not probe
         if stale is not None:
             out.warnings.append("stale_stop_request_removed")
         out.warnings.extend(carry_warnings)
@@ -1498,6 +1522,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
     finally:
         holds.close()
         lock.release()
+        if ended:
+            _short_record(root, spec, task_id)
 
 
 def _stage_move(spec: WorkflowSpec, declared: WorkflowSpec, kept: dict[str, Path], unheld: list[tuple[Path, str]],
