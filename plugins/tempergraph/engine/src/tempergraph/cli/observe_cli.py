@@ -7,6 +7,7 @@ taken from there, so the verbs follow the same exit codes and output rules (CLI-
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,11 @@ def add_parsers(sub: Any) -> None:
     lg.add_argument("--kind", choices=("run", "raw", "activity", "stderr", "check", "hook", "process", "engine"),
                     help="which log to print: run, raw, activity, stderr, check, hook, process (what a detached "
                          "run's process wrote) or engine; with none, the list of log files")
+    lg.add_argument("--record", action="append", metavar="KIND",
+                    help="with --kind run: only the records of this kind; repeatable")
+    lg.add_argument("--unit", metavar="UNIT", help="with --kind run: only the records of this unit")
+    lg.add_argument("--last", metavar="N",
+                    help="only the last N records (--kind run) or lines (another --kind); N is a whole number above 0")
     lg.add_argument("--follow", action="store_true", help="keep printing new lines until the run ends")
     lg.add_argument("--json", action="store_true", help="the file list as JSON (with no --kind)")
     lg.add_argument("--timeout", type=float, help=argparse.SUPPRESS)
@@ -107,11 +113,18 @@ def add_parsers(sub: Any) -> None:
 
 
 def cmd_logs(env: Any, a: argparse.Namespace) -> int:
-    from tempergraph.cli.main import UsageError, _emit, _one, _root
+    from tempergraph.cli.main import UsageError, _emit, _root, _thread_of, whole_number
     from tempergraph.store import logs
 
+    last = whole_number(a.last, "--last")  # PLR-B4: refused before any read
+    if a.kind != "run":
+        for given, name in ((a.record, "--record"), (a.unit, "--unit")):
+            if given:
+                raise UsageError(f"{name} reads the run log: give --kind run")
+    if last is not None and not a.kind:
+        raise UsageError("--last needs a --kind: it prints the last lines of one log")
     root = _root(env)
-    _spec, tid = _one(env, a.selector)
+    tid = _thread_of(env, a.selector)  # RVL-B2: no package and no checkpoint
     t = logs.find(root, tid)
     if not a.kind:
         files = logs.run_files(t)
@@ -128,7 +141,8 @@ def cmd_logs(env: Any, a: argparse.Namespace) -> int:
     if not paths or not any(p.exists() for p in paths):
         raise UsageError(f"{tid} has no {a.kind} log{f' for {a.session}' if a.session else ''}"
                          " (pruned, never written, or capture lowered)")
-    if a.follow:
+    filtered = a.kind == "run" and bool(a.record or a.unit)
+    if a.follow and not filtered and last is None:
         if len(paths) != 1:
             raise UsageError("--follow takes one file: name it with --session")
         from tempergraph.durability.lock import is_held
@@ -138,6 +152,25 @@ def cmd_logs(env: Any, a: argparse.Namespace) -> int:
         for line in logs.follow(paths[0], lambda: is_held(lock), timeout_s=a.timeout):
             env.out.write(line + "\n")
             env.out.flush()
+        return 0
+    if a.kind == "run" and (filtered or last is not None):  # PLR-B1 to PLR-B3: the records, printed as the file's lines
+        from tempergraph.durability.lock import is_held
+        from tempergraph.run import events as evmod
+        from tempergraph.store.layout import lock_path
+
+        match = evmod.matcher(a.record or (), a.unit)
+        if a.follow:
+            lock = lock_path(root, t.workflow, t.task_id)
+            chosen = evmod.follow(paths[0], lambda: is_held(lock), timeout_s=a.timeout, match=match, tail_n=last)
+        else:
+            chosen = iter(evmod.last(evmod.select(evmod.records(paths[0]), a.record or (), a.unit), last))
+        for rec in chosen:
+            env.out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            env.out.flush()
+        return 0
+    if last is not None:
+        for line in logs.last_lines(paths, a.kind, tid, last):
+            env.out.write(line + "\n")
         return 0
     for line in logs.read_lines(paths, a.kind, tid):
         env.out.write(line + "\n")

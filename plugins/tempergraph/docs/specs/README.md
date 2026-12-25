@@ -215,3 +215,9 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [loop-mute-listing.spec.md](loop-mute-listing.spec.md) MUT: what a mute holds back: each running mute with its issue, since when, how many sightings and in which versions, as a verb and in the loop report.
 - [loop-filing-preview.spec.md](loop-filing-preview.spec.md) PVW: a read-only preview of how the stored findings of a machine would file: how many issues would open and which issue each cause meets.
 - [loop-overlapping-filings.spec.md](loop-overlapping-filings.spec.md) OVL (and ICAP-B17 split from loop-issue-cap): filings of one cause at overlapping times leave one issue: the cause a filing cannot hold and the read after the hold.
+- [read-verb-loading.spec.md](read-verb-loading.spec.md) RVL: the workflow packages and the graph library that a read verb loads before it answers, so that a read costs what its answer needs.
+- [status-lines.spec.md](status-lines.spec.md) STL: `status` for several threads in one line each, the form it prints by default, the facts of a line and what a waiting thread waits for, the JSON document of the lines and the finished threads that a list leaves out.
+- [partial-log-reads.spec.md](partial-log-reads.spec.md) PLR: the options of `events` and `logs` that read a log by kind of record, by unit and from its end.
+- [last-gate-decisions.spec.md](last-gate-decisions.spec.md) LGD: the last gate decisions of a thread in one call of `why`, the number asked for and the command that prints the whole texts.
+- [command-turn-reading.spec.md](command-turn-reading.spec.md) TRR: the run that holds the machine's turn and the runs that wait for it, in the order of their places, read in one call.
+- [outside-result-reading.spec.md](outside-result-reading.spec.md) ORD: the two run-log records that frame a call to an outside source, the wait that the status row shows and the closed word of each call in the stop document.

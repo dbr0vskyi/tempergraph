@@ -406,6 +406,55 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
     return None
 
 
+def _run_of(run_lock: str) -> tuple[Path, Path]:
+    """The state root and the run log of a run, from its run lock `<root>/locks/<workflow>/<task>.lock`."""
+    p = Path(run_lock)
+    root = p.parent.parent.parent
+    return root, root / "runs" / p.parent.name / p.stem / "run.jsonl"
+
+
+def _instant(value: object) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    from datetime import UTC, datetime
+
+    try:
+        return datetime.fromtimestamp(float(value), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def read_turn(home: Path) -> dict[str, Any]:
+    """TRR-B1, TRR-B2: `{holder, waiting}` of the machine's turn, each run with `thread_id`, `state_root`, `prefix` and
+    `since` (a waiting run also `place`). Read-only: it takes no lock, writes nothing and drops a run that is gone in
+    memory only. The wait start of a waiting run is that of its oldest open wait in its own run log, None where the
+    log cannot be found."""
+    state = _read(_paths(home)[0])
+    holder: dict[str, Any] | None = None
+    if state is not None and _held(state):
+        root, _ = _run_of(str(state["run_lock"]))
+        prefix = state.get("prefix")
+        holder = {"thread_id": state.get("thread"), "state_root": str(root),
+                  "prefix": prefix if isinstance(prefix, str) else None, "since": _instant(state.get("since"))}
+    queue = _load_queue(_queue_path(home))
+    live = []
+    for run in queue["runs"]:
+        if not _run_alive(Path(run["run_lock"]), run.get("runner_pid")):
+            continue
+        if any(isinstance(w, dict) and isinstance(w.get("seq"), int) and _pid_alive(w.get("pid"))
+               for w in run["waiters"]):
+            live.append({**run, "waiters": [w for w in run["waiters"] if isinstance(w, dict)
+                                            and isinstance(w.get("seq"), int) and _pid_alive(w.get("pid"))]})
+    waiting = []
+    for place, run in enumerate(_ordered({"runs": live}), 1):
+        root, log = _run_of(run["run_lock"])
+        pending = open_wait(log)
+        waiting.append({"place": place, "thread_id": run["thread"], "state_root": str(root),
+                        "prefix": pending.get("prefix") if pending else None,
+                        "since": pending.get("since") if pending else None})
+    return {"holder": holder, "waiting": waiting}
+
+
 def _short_path(home: Path) -> Path:
     return home.joinpath(*_DIR) / "short.json"
 

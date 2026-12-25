@@ -55,7 +55,13 @@ catalog.
 ## Read-only questions
 
 `tempergraph status [<thread>]`, `tempergraph facts <thread>`, `tempergraph outcome show <workflow>`,
-`tempergraph config show <workflow>`, `tempergraph executors`, `tempergraph worktree list`. These start no
+`tempergraph config show <workflow>`, `tempergraph executors`, `tempergraph worktree list`. Also
+`tempergraph status <thread> <thread>` (one line for each thread), `tempergraph why <thread> --decisions` (the last
+gate decisions; `--last <n>` for more), `tempergraph status --turn` (who holds the machine's turn),
+`tempergraph events <thread> --record <kind> --unit <unit> --last <n>` and
+`tempergraph logs <thread> --kind run --record <kind> --unit <unit> --last <n>` (part of a log). The engine's files
+under the state root and the home folder are never read by hand. When no verb gives a read you need, report the
+missing read as a finding that names the file you needed and the answer a verb would give. These start no
 session of their own, and none of them writes: for a thread whose runner was killed or timed out and left no exit,
 `status`, `stop` and `attention` write nothing and start nothing; `status` and `attention` name
 `tempergraph handover <thread>` for it. `tempergraph handover [<thread>]` is the one verb that records such a

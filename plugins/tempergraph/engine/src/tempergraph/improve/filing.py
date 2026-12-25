@@ -1160,7 +1160,11 @@ def _rate_rows(c: Candidate, f: Mapping[str, Any], cache: dict[Any, Any]) -> lis
         return None
     try:
         if ("clusters", wf) not in cache:
-            cache[("clusters", wf)] = prp.clusters(Path(c.rates_root), wf)
+            if "reads" not in cache:  # IMD-B36: the pass's holder rides in the cache
+                from tempergraph.improve.loop_reads import Reads
+
+                cache["reads"] = Reads(Path(c.rates_root))
+            cache[("clusters", wf)] = prp.clusters(Path(c.rates_root), wf, reads=cache["reads"])
         fp = str(f.get("fingerprint") or "")
         cluster = next((x for x in cache[("clusters", wf)] if fp in x["findings"]), None)
         current = rates.current_version(c.rates_spec) if c.rates_spec is not None else c.rates_version
@@ -2472,7 +2476,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                      confirmation=confirmation, analyses_written=analyses_written, earlier=earlier, unheld=unheld)
 
 
-def _analysis_cluster(c: Candidate, f: Mapping[str, Any]) -> str | None:
+def _analysis_cluster(c: Candidate, f: Mapping[str, Any], reads: Any = None) -> str | None:
     """PRP-B12: the id of the cluster that holds the finding, none when it cannot be read."""
     from tempergraph.improve import proposals as prp
 
@@ -2481,7 +2485,8 @@ def _analysis_cluster(c: Candidate, f: Mapping[str, Any]) -> str | None:
         return None
     try:
         fp = str(f.get("fingerprint") or "")
-        return next((str(x["cluster_id"]) for x in prp.clusters(Path(c.rates_root), wf) if fp in x["findings"]), None)
+        return next((str(x["cluster_id"]) for x in prp.clusters(Path(c.rates_root), wf, reads=reads) if fp in x["findings"]),
+                    None)
     except Exception:  # noqa: BLE001 - a cluster that cannot be read writes no analysis (SIL-B1)
         return None
 
@@ -2492,10 +2497,14 @@ def _write_analyses(opened: Sequence[tuple[str, int, Sequence[Decision]]], host:
     """LAR-B1 to LAR-B6: for each cause with an open loop issue, the newest `recorded` analysis of its cluster as one
     comment, once for each analysis and issue. It is no "seen again" comment and stands beside it. A
     refused delivery goes to the outbox; a dry run keeps a draft."""
+    from tempergraph.improve.loop_reads import Reads
+
+    holders: dict[str, Any] = {}  # IMD-B36: one holder for each state root of the pass
     for repo, number, ds in opened:
         f = ds[0].candidate.finding
-        cid = _analysis_cluster(ds[0].candidate, f)
         root = ds[0].candidate.rates_root
+        held = holders.setdefault(str(root), Reads(Path(root))) if root is not None else None
+        cid = _analysis_cluster(ds[0].candidate, f, held)
         if cid is None or root is None:
             continue
         rec = analysis_result.newest_recorded(Path(root), str(f.get("workflow") or ""), cid)

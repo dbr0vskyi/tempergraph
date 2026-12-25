@@ -117,8 +117,12 @@ A run that took a gate's fallback finishes with `degraded: true` in its status. 
 tempergraph status [<thread>] [--detail]       # one row per run, or one run in detail
 tempergraph wait <thread>                      # block until the run ends or pauses
 tempergraph wait <thread> <thread> --any      # block until the first of them ends or pauses
-tempergraph events <thread> [--follow]         # the run log, record by record
-tempergraph logs <thread> --kind raw|check|stderr|engine   # raw session and check output
+tempergraph status <thread> <thread> [--short|--full] [--finished]   # one line for each thread; finished threads are left out of a list unless --finished
+tempergraph status --turn                      # who holds the machine's turn, and the runs waiting for it
+tempergraph why <thread> --decisions [--last n]   # the last gate decisions (five by default)
+tempergraph events <thread> [--follow] [--record <kind>] [--unit <unit>] [--last n]   # the run log, record by record
+tempergraph logs <thread> --kind raw|check|stderr|engine   # raw session and check output; --last n prints the last n lines
+tempergraph logs <thread> --kind run [--record <kind>] [--unit <unit>] [--last n]   # the run log's lines
 tempergraph facts <thread>                     # read-only facts about a run
 tempergraph stop <thread> [--now]              # drain after the current step, or stop now
 tempergraph handover [<thread>]                # record a lost runner and hand it to the improvement loop

@@ -281,6 +281,14 @@ def _command_counts(commands: Any) -> dict[str, int] | None:
     return {"count": len(commands), **{s: states.count(s) for s in COMMAND_STATES}}
 
 
+def _outside_calls(commands: Any) -> list[dict[str, Any]]:
+    """ORD-B4: one entry for each command of a check that names an outside source, with its closed word."""
+    if not isinstance(commands, list):
+        return []
+    return [{"prefix": c.get("prefix"), "source": c["source"], "outside_result": c.get("outside_result")}
+            for c in commands if isinstance(c, dict) and c.get("source")]
+
+
 def _gate_check(root: Path, tid: str, recs: list[dict[str, Any]], scoped: list[dict[str, Any]], unit: str,
                 item: str | None, child: str | None) -> dict[str, Any] | None:
     """STD-B23: the check of the unit's last visit when that visit has no attempt (a gate with no step, whose check
@@ -297,6 +305,8 @@ def _gate_check(root: Path, tid: str, recs: list[dict[str, Any]], scoped: list[d
             counts = _command_counts(r.get("commands"))
             if counts:
                 check["commands"] = counts
+            if _outside_calls(r.get("commands")):
+                check["outside"] = _outside_calls(r.get("commands"))
             return {"number": None, "judge": None, "gate": None, "repeat_cause": None, "earlier": [], "check": check}
     return None
 
@@ -356,6 +366,8 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
         counts = _command_counts(chk.get("commands"))
         if counts:
             out["check"]["commands"] = counts
+        if _outside_calls(chk.get("commands")):
+            out["check"]["outside"] = _outside_calls(chk.get("commands"))
     jdg = att.get("judge")
     if jdg and "met" in jdg:
         graded = jdg.get("criteria") or []
@@ -764,6 +776,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
                     counts = check["commands"]
                     shown = ", ".join(f"{counts[s]} {s.replace('_', ' ')}" for s in COMMAND_STATES if counts.get(s))
                     out.append(f"commands: {counts['count']} ({shown})")
+                for call in check.get("outside") or []:
+                    out.append(f"outside: {call['prefix']} asked {call['source']}: {call['outside_result']}")
                 out += listed("failed criteria:", "failed")
                 if check.get("evidence"):
                     out.append(f"evidence: {check['evidence']}")

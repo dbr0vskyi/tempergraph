@@ -57,23 +57,23 @@ def _lines(rec: Mapping[str, Any]) -> list[str]:
     return ["^ " + line for line in out]
 
 
-def newest_record(root: Path, workflow: str, cl: Mapping[str, Any]) -> dict[str, Any] | None:
+def newest_record(root: Path, workflow: str, cl: Mapping[str, Any], reads: Any = None) -> dict[str, Any] | None:
     """CAN-B24: the newest analysis record under the cluster's id, its twin's id or the id the backlog lists it by."""
     from tempergraph.improve import analysis
     from tempergraph.improve import proposals as prp
 
     ids = {str(cl.get("cluster_id")), str(cl.get("twin_of"))} - {"None", ""}
     with contextlib.suppress(Exception):
-        ids |= {str(c["cluster_id"]) for c in prp.clusters(root, workflow)
+        ids |= {str(c["cluster_id"]) for c in prp.clusters(root, workflow, reads=reads)
                 if ids & {str(c["cluster_id"]), str(c.get("twin_of"))}}
     found = [r for i in sorted(ids) if (r := analysis.newest(root, workflow, i)) is not None]
     return max(found, key=lambda r: (str(r.get("at", "")), str(r["analysis_id"]))) if found else None
 
 
-def cause_offer(root: Path, workflow: str, cl: Mapping[str, Any], folder: Path) -> CauseOffer:
+def cause_offer(root: Path, workflow: str, cl: Mapping[str, Any], folder: Path, reads: Any = None) -> CauseOffer:
     """PBR-B2 to PBR-B5: the section of the proposer's prompt and, for a recorded newest analysis, the cause file
     written in `folder` (0700, the file 0600)."""
-    rec = newest_record(root, workflow, cl)
+    rec = newest_record(root, workflow, cl, reads)
     if rec is None or rec.get("state") != "recorded":
         return CauseOffer(no_cause_sentence(str(rec["state"]) if rec else None), None, None, 0)
     text = "\n".join(_lines(rec)) + "\n"

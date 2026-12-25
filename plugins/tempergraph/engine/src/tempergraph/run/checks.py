@@ -6,6 +6,7 @@ and the deadline is also enforced on every command the check runs.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import hashlib
 import json
@@ -159,6 +160,14 @@ class CheckContext:
     gate_limit_s: float | None = None
     limit_record: Callable[[dict[str, Any]], None] | None = None
     moved_s: float = 0.0
+    # ORD-B1, ORD-B2: gets `{state: asked, source, prefix, bound_s}` before an outside source starts and
+    # `{state: ended, outside_result}` after the call
+    outside_record: Callable[[dict[str, Any]], None] | None = None
+
+    def _outside(self, rec: dict[str, Any]) -> None:
+        if self.outside_record is not None:
+            with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
+                self.outside_record(rec)
 
     @property
     def deadline_s(self) -> float:
@@ -361,10 +370,23 @@ class CheckContext:
             except OSError:  # a source never raises the check: the command runs on the machine
                 source = None
         if source is not None and org is not None:
+            announced = [False]
+
+            def key_asked() -> str | None:
+                """ORD-B1: `ask` reads the key just before it starts the source, after every `not asked` return."""
+                if not announced[0]:
+                    announced[0] = True
+                    self._outside({"state": "asked", "source": source.name, "prefix": cmd.prefix,
+                                   "bound_s": float(source.bound_s)})
+                return key_now()
+
             got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
                               recorded_s=self.recorded_s(cmd),
                               out_dir=out_dir, number=len(self.runs) + 1, resolve=org.resolve, python_path=pp,
-                              lay_out=self._layout_for(self.git.base if self.git is not None else ""), key_of=key_now)
+                              lay_out=self._layout_for(self.git.base if self.git is not None else ""),
+                              key_of=key_asked)
+            if announced[0]:
+                self._outside({"state": "ended", "outside_result": got.word})
             if got.run is not None:
                 answer = got.run
                 answer.commits = list(tied)

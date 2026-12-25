@@ -76,7 +76,7 @@ COUNTERS = frozenset({"retries", "loops", "command_killed", "attempts", "trips_b
 RECORD_KINDS = frozenset({
     "run_started", "run_exit", "task", "unit_entered", "attempt_start", "session_opened", "agent_run", "check",
     "judgement", "gate", "pause", "budget", "finalize", "engine_error", "workspace", "reservation", "self_check",
-    "value_overflow", "contest", "map_items", "script", "turn_wait", "judge_risk", "audit_judge", "ladder_decision",
+    "value_overflow", "contest", "map_items", "script", "turn_wait", "outside_wait", "judge_risk", "audit_judge", "ladder_decision",
     "route", "human", "council_round", "council_tally", "stop_requested", "settings_resolved", "workflow_changed",
     "ruling", "grant", "outcome", "supervision", "answers", "note", "finding_recorded", "intervention",
     "reader"})

@@ -8,18 +8,22 @@ The `tempergraph` plugin wraps the engine CLI in skills a person uses from a con
 
 - `blueprint-and-scaffold.spec.md`: blueprint, scaffold and authoring checks
 - `caller-provenance.spec.md`: caller provenance; decider (PRV-B14); person turns (PRV-B15); a relayed confirmation (PRV-B24)
+- `command-turn-reading.spec.md`: the machine's turn read in one call (TRR-B1)
 - `decision-reasons.spec.md`: an agent's decision names its reason (CLI-B30)
 - `durability-and-resume.spec.md`: wait for the first of several threads (DUR-B16)
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `judge-calibration.spec.md`: judge calibration and acceptance
 - `label-proposals-and-bulk-confirmation.spec.md`: proposed labels and their confirmation (LPC-B1, LPC-B10, LPC-B13)
+- `last-gate-decisions.spec.md`: the last gate decisions of a thread (LGD-B1)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `lifecycle-skills.spec.md`: upgrade skill procedure (LSK-B13)
 - `local-observability-store.spec.md`: ignored by git (LOS-B4)
 - `orchestrator-skill.spec.md`: orchestrator skill
+- `partial-log-reads.spec.md`: part of a log read by kind of record, unit and last lines (PLR-B1)
 - `post-pass-defect-records.spec.md`: the record of a defect found after a pass (PPD-B1, PPD-B21)
 - `run-outcome.spec.md`: run-level good outcome
 - `schedule-ticks-and-unattended-fires.spec.md`: the schedule skill (TCK-B21); who may create a schedule (TCK-B22)
+- `status-lines.spec.md`: several threads in one line each (STL-B1)
 - `supervision-cost.spec.md`: supervision journal (SCO-B10); journal writers (SCO-B11)
 - `workflow-authoring.spec.md`: skill modes and sessions (AUT-B12); intake limits (AUT-B15); criteria lint (AUT-B19); approvals (AUT-B24); revise mode (AUT-B25)
 
@@ -140,6 +144,27 @@ WHEN an operator reads a run that exited 0 and finds a defect its gates passed T
 - GIVEN the operator skill WHEN its step for a run that exited 0 is read THEN it holds the call of the verb that records a defect with those six facts, and the structure test finds that call in the CLI's parser (SHL-B5)
 - GIVEN the same step WHEN it is read THEN it says that the record counts as an agent's and that no issue is filed from it by default
 
+### SHL-B22 The skills name the call for each read
+
+WHEN the `run` skill or the operate skill tells a caller how to read runs THE skill SHALL name `status` with several threads, for one line each ([STL-B1](status-lines.spec.md)), `why <thread> --decisions` for the last gate decisions ([LGD-B1](last-gate-decisions.spec.md)), `status --turn` for the machine's turn ([TRR-B1](command-turn-reading.spec.md)) and `events` or `logs` with `--record`, `--unit` and `--last` for part of a log ([PLR-B1](partial-log-reads.spec.md)).
+
+- GIVEN the operate skill WHEN its text on reading a run is read THEN it names those four calls, each a verb of the CLI with options the parser builds (SHL-B5)
+- GIVEN the run skill WHEN its text on read-only questions is read THEN it names the same four calls
+
+### SHL-B23 The skills say that the engine's files are never read by hand
+
+WHEN the `run` skill or the operate skill tells a caller how to read runs THE skill SHALL say that the engine's own files under the state root and the home folder are never read by hand.
+
+- GIVEN the operate skill WHEN its rules are read THEN one says that files under `.tempergraph/` are never read by hand
+- GIVEN the run skill WHEN its text on read-only questions is read THEN it says the same and allows no hand read as a last resort
+
+### SHL-B24 The skills ask for a finding on a missing read
+
+WHEN the `run` skill or the operate skill tells a caller what to do when no verb gives a read the caller needs THE skill SHALL ask the caller to report the missing read as a finding that names the file the caller needed and the answer a verb would give.
+
+- GIVEN the operate skill WHEN its rules are read THEN it asks for a finding that names the file and the answer a verb would give
+- GIVEN a caller that needs a read no verb gives WHEN it follows the skill THEN it reports a finding with that file and that answer and reads no file by hand
+
 ### SHL-B14 Host hooks write the supervision journal
 
 WHEN Claude Code fires `SessionStart`, `UserPromptSubmit`, `PostToolUse` on `Bash`, `Stop`, `SubagentStop` or `SessionEnd` THE plugin's hooks in `plugins/tempergraph/hooks/hooks.json` SHALL run `tempergraph supervision hook <Event> >/dev/null 2>&1 || true` with a 2 s timeout, writing the supervision journal ([SCO-B10, SCO-B11](supervision-cost.spec.md)): person turns with matched decision words and never the text ([PRV-B15](caller-provenance.spec.md)), engine commands, usage numbers read from the transcript, and `supervision close` at `SessionEnd`.
@@ -171,6 +196,9 @@ WHEN a tracker integration (issue states, autonomy levels, rollout) is wanted TH
 - SHL-AC7 (SHL-B4, SHL-B6, SHL-B9, SHL-B10, SHL-B11, SHL-B13, SHL-B16, SHL-B18, SHL-B19): A rubric scenario covers each skill rule these behaviours state
 - SHL-AC9 (SHL-B20): The eval skill's text names the two commands a person runs in their own terminal to confirm a sheet and says that the person's own message to an agent that relays the confirmation must name `evals confirm`
 - SHL-AC10 (SHL-B21): The operator skill's step for a run that exited 0 holds, in two sentences, when to record a defect found after a pass and the call of the verb that records it with the thread, unit, criterion or `none`, kind, severity and decidability, a call that is a verb of the CLI with options the parser builds, and says that an agent's record is filed by the same rules as a person's
+- SHL-AC11 (SHL-B22): The text of the operate skill and of the run skill names, each as a call that is a verb of the CLI with options the parser builds, `status` with several threads, `why <thread> --decisions`, `status --turn`, and `events` and `logs` with `--record`, `--unit` and `--last`
+- SHL-AC12 (SHL-B23): The text of the operate skill and of the run skill says that the engine's files under the state root and the home folder are never read by hand and holds no sentence that allows a hand read as a last resort
+- SHL-AC13 (SHL-B24): The text of the operate skill and of the run skill asks a caller that needs a read no verb gives to report the missing read as a finding that names the file and the answer a verb would give
 
 ## Open questions
 

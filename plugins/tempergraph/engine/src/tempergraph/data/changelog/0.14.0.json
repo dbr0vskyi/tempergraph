@@ -150,6 +150,27 @@
       "line": "One issue for one event, causes told apart by what failed, a duplicate-of comment honoured on any close, and no sighting held back.",
       "group": "Improvement loop",
       "note": "The findings of one event make one report. Two failing checks are two causes with their own count, mute and issue, and when both fail in one event they stand in one report, the second under Failed at the same time, and it gets an issue of its own when it is seen without the first; older issues still take their sightings, and a running comment a person changed is left alone while a new one goes on. A comment that says duplicate of an issue binds the cause on any close reason. Every sighting on an open issue is counted on one running comment, with no daily bound. improve mutes lists what a mute held back, improve preview shows what the rules would do with stored findings, and a new issue lists related issues, pull requests and proposals."
+    },
+    {
+      "id": "E0.14.0-8",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "Reading runs is fast on a large store, and status shows several runs, one line each.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "read verbs only gain options; no document, field or exit code changes and no setting needs a change"
+      },
+      "proof": [
+        "RVL-AC1",
+        "LOS-AC10",
+        "STL-AC1"
+      ],
+      "line": "Reading runs is fast on a large store, and one command shows several runs.",
+      "group": "Runs",
+      "note": "status takes several threads and prints one line for each (--short, --full, --finished); status --turn shows who holds the machine's turn; why --decisions [--last n] prints the last gate decisions; events and logs take --record, --unit and --last. Read verbs load only the package of the thread they read and answer a finished thread from a short record written when its last process ends."
     }
   ],
   "release": {

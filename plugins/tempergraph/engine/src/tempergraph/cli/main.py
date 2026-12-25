@@ -48,6 +48,19 @@ class UsageError(Exception):
     pass
 
 
+def whole_number(value: str | None, option: str) -> int | None:
+    """LGD-B7, PLR-B4: the value of a `--last` option as a whole number above 0, None when not given; else refused."""
+    if value is None:
+        return None
+    try:
+        n = int(value)
+    except ValueError:
+        n = 0
+    if n < 1:
+        raise UsageError(f"{option} takes a whole number above 0, not {value!r}")
+    return n
+
+
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> Any:  # exit 2 through our own path, never argparse's SystemExit text
         raise UsageError(message)
@@ -213,19 +226,33 @@ def _parser() -> _Parser:
     _caller_options(rr)
     rr.add_argument("--json", action="store_true", help="print the outcome as JSON")
     _settings_options(rr, resume=True)
-    st = sub.add_parser("status", help="the status document, or one thread's detail document")
-    st.add_argument("selector", nargs="?",
-                    help="a thread, alias or workflow; with none, every thread of this state root")
+    st = sub.add_parser("status", help="one line for each thread, the status document, or one thread's detail document")
+    st.add_argument("selectors", nargs="*", metavar="selector",
+                    help="threads, aliases or workflows, any number; with none, every thread of this state root. "
+                         "Several selectors, or a terminal, print one line for each thread")
+    st.add_argument("--short", action="store_true",
+                    help="one line for each thread (state, exit, cost, unit, visit, attempt, last record, age, what it waits for); "
+                         "with --json one small document")
+    st.add_argument("--full", action="store_true", help="the status document, one row for each thread, even on a terminal")
+    st.add_argument("--finished", action="store_true",
+                    help="with the line form: list finished threads too, which a list of a workflow or of every thread leaves out")
     st.add_argument("--detail", action="store_true", help="the run detail document of one thread")
     st.add_argument("--unit", help="with --detail: one unit in full")
     st.add_argument("--no-live", action="store_true", help="with --detail: leave out the live session blocks")
     st.add_argument("--json", action="store_true", help="machine output (the default for status)")
     st.add_argument("--all-roots", action="store_true", help="every state root on this machine, not only the current one")
+    st.add_argument("--turn", action="store_true",
+                    help="who holds the machine's turn for long commands and which runs wait for it, in order (with --json: one document)")
     ev = sub.add_parser("events", help="a thread's run-log records in order")
     ev.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     ev.add_argument("--since", type=int, metavar="SEQ", help="only records after this sequence number")
     ev.add_argument("--follow", action="store_true", help="keep printing new records until the run ends")
     ev.add_argument("--activity", metavar="SESSION_KEY", help="one session's activity journal instead")
+    ev.add_argument("--record", action="append", metavar="KIND",
+                    help="only the records of this kind; repeatable; not with --activity")
+    ev.add_argument("--unit", metavar="UNIT", help="only the records of this unit; not with --activity")
+    ev.add_argument("--last", metavar="N",
+                    help="only the last N records left after --since, --record and --unit; a whole number above 0")
     ev.add_argument("--json", action="store_true", help="one JSON object per line")
     ev.add_argument("--timeout", type=float, help=argparse.SUPPRESS)
     sub.add_parser("list", help="the workflow catalog")
@@ -256,6 +283,11 @@ def _parser() -> _Parser:
     wy.add_argument("--full", action="store_true",
                     help="print every blocker of the pause and of the newest answered pause, the step's statement and "
                          "every question whole, with no clip and no size bound")
+    wy.add_argument("--decisions", action="store_true",
+                    help="the thread's last gate decisions instead, newest first: unit, attempt, verdict, failed "
+                         "criteria, blockers and where it went")
+    wy.add_argument("--last", metavar="N",
+                    help="with --decisions: print the last N decisions (default 5); a whole number above 0")
     gr = sub.add_parser("graph", help="the workflow diagram")
     gr.add_argument("workflow", help="the workflow to draw")
     gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid",
@@ -1088,11 +1120,40 @@ def _one(env: Env, selector: str) -> tuple[WorkflowSpec, str]:
     return found[0]
 
 
+def _thread_of(env: Env, selector: str) -> str:
+    """RVL-B2: the thread id a selector names (a workflow with one thread, a thread id, an alias), from the registered
+    names, the thread lists and the alias table; it loads no package and reads no checkpoint. Of two threads that share
+    an alias the one whose run lock is held wins, else the latest. A selector that names no thread is refused (CLI-B29)."""
+    from tempergraph.durability import alias as aliases
+    from tempergraph.durability.lock import is_held
+    from tempergraph.durability.status import split_thread, thread_names
+    from tempergraph.store.layout import lock_path
+
+    root, names = _root(env), env.catalog.names()
+    if selector in names:
+        found = thread_names(root, selector)
+        if len(found) > 1:
+            raise UsageError(f"{selector!r} names more than one thread")
+        if found:
+            return found[0]
+    elif "/" in selector and split_thread(selector)[0] in names:
+        return selector
+
+    def live(t: str) -> bool:
+        workflow, task = split_thread(t)
+        return is_held(lock_path(root, workflow, task))
+
+    tid = aliases.resolve(root, selector, live)
+    if tid and split_thread(tid)[0] in names:
+        return tid
+    raise UsageError(_no_thread(env, selector))
+
+
 def _no_thread(env: Env, selector: str) -> str:
     """CLI-B29: the refusal of a selector that names no thread, with the threads whose task id it is."""
-    from tempergraph.durability.status import Selector, select
+    from tempergraph.durability.status import thread_names
 
-    same = [t for _, t in select(_root(env), env.catalog.specs, Selector()) if t.split("/", 1)[-1] == selector]
+    same = [t for w in env.catalog.names() for t in thread_names(_root(env), w) if t.split("/", 1)[-1] == selector]
     hint = f"; did you mean {', '.join(sorted(same))}" if same else ""
     return (f"{selector!r} names no thread: name a thread as <workflow>/<task id> or by its alias, or give a "
             f"workflow name{hint}")
@@ -1113,8 +1174,48 @@ def cmd_handover(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_status(env: Env, a: argparse.Namespace) -> int:
+    selectors = list(a.selectors)
+    a.selector = selectors[0] if selectors else None  # the first selector, for readers of the namespace
+    if a.turn:  # TRR-B1 to TRR-B5: the turn is read alone, before any other read
+        for given, name in ((a.selector, "a thread"), (a.detail, "--detail"), (a.unit, "--unit"),
+                            (a.no_live, "--no-live"), (a.all_roots, "--all-roots"), (a.short, "--short"),
+                            (a.full, "--full"), (a.finished, "--finished")):
+            if given:
+                raise UsageError(f"--turn is read alone: it cannot be given with {a.selector if name == 'a thread' else name}")
+        from tempergraph.observe import turn_read
+        from tempergraph.store.layout import home_path
+
+        turn = turn_read.document(home_path())
+        if a.json:
+            _emit(env, turn)
+        else:
+            env.out.write("\n".join(turn_read.text(turn)) + "\n")
+        return 0
+    many = len(selectors) > 1
+    for clash, words in ((a.short and a.full, "--short and --full"),
+                         (a.detail and a.short, "--detail and --short"), (a.detail and a.full, "--detail and --full"),
+                         (a.detail and many, "--detail and more than one selector"),
+                         (a.all_roots and a.short, "--all-roots and --short"),
+                         (a.all_roots and many, "--all-roots and more than one selector")):
+        if clash:  # STL-B10: before any thread is read
+            raise UsageError(f"{words} cannot be given together")
     from tempergraph.durability.status import Selector, status
 
+    plain = not (a.full or a.detail or a.all_roots)
+    if a.short or (plain and (many or (not a.json and _stdout_is_terminal(env)))):  # STL-B1, STL-B2, STL-B3
+        from tempergraph.observe import status_lines
+
+        shown = status_lines.select_lines(_root(env), env.catalog.specs, selectors, bool(a.finished))  # STL-B1 to STL-B9
+        if a.json:
+            _emit(env, status_lines.document(shown.threads, shown.left_out))
+        else:
+            for f in shown.threads:
+                env.out.write(status_lines.text(f) + "\n")
+            if shown.left_out:
+                env.out.write(status_lines.left_out_line(shown.left_out) + "\n")
+        for missing in shown.unknown:  # STL-B7: the others are shown, each selector that selects none is named
+            env.err.write(f"tempergraph: {_no_thread(env, missing)}\n")
+        return int(ExitCode.USAGE) if shown.unknown else 0
     if a.detail:
         from tempergraph.observe.detail import detail
 
@@ -1149,7 +1250,18 @@ def cmd_status(env: Env, a: argparse.Namespace) -> int:
         _refuse_empty(env, a.selector, doc)
         _emit(env, doc)
         return 0
-    doc = status(_root(env), env.catalog.specs, Selector(value=a.selector))
+    if many:  # STL-B12: one row for each selected thread, in the order of the selectors, once each
+        from tempergraph.observe import status_lines
+        from tempergraph.store.layout import now_iso
+
+        got = status_lines.resolve(_root(env), env.catalog.specs, selectors)
+        doc = {"schema_version": SCHEMA["status"], "generated_at": now_iso(),
+               "threads": [r for tid in got.threads
+                           for r in status(_root(env), env.catalog.specs, Selector(value=tid))["threads"]]}
+        unknown = got.unknown
+    else:
+        doc = status(_root(env), env.catalog.specs, Selector(value=a.selector))
+        unknown = []
     from tempergraph.observe.sinks import warnings
     from tempergraph.store.layout import home_path
 
@@ -1162,9 +1274,20 @@ def cmd_status(env: Env, a: argparse.Namespace) -> int:
     stale = trigger_stale(home_path(), CLOCK().timestamp())  # TCK-B7: read-only, shown only when a heartbeat is old
     if stale:
         doc["trigger_stale"] = stale
-    _refuse_empty(env, a.selector, doc)
+    if not many:
+        _refuse_empty(env, a.selector, doc)
     _emit(env, doc)
-    return 0
+    for name in unknown:  # STL-B7: the others are shown, each selector that selects none is named
+        env.err.write(f"tempergraph: {_no_thread(env, name)}\n")
+    return int(ExitCode.USAGE) if unknown else 0
+
+
+def _stdout_is_terminal(env: Env) -> bool:
+    """STL-B2: whether standard output is a terminal."""
+    if env.signals is not None and not env.signals[1]:  # the process's own terminal signal, when given
+        return False
+    isatty = getattr(env.out, "isatty", None)
+    return bool(isatty()) if callable(isatty) else False
 
 
 def _refuse_empty(env: Env, selector: str | None, doc: Mapping[str, Any]) -> None:
@@ -1178,12 +1301,18 @@ def cmd_events(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.run import events as evmod
     from tempergraph.store.layout import lock_path, run_dir, session_dir
 
-    spec, tid = _one(env, a.selector)
-    root, task = _root(env), tid.split("/", 1)[1]
-    log = run_dir(root, spec.name, task) / "run.jsonl"
+    last = whole_number(a.last, "--last")  # PLR-B4: before any read
+    if a.activity:
+        for given, name in ((a.record, "--record"), (a.unit, "--unit")):
+            if given:
+                raise UsageError(f"{name} reads the run log, not a session's activity journal: leave out --activity")
+    tid = _thread_of(env, a.selector)  # RVL-B2: no package and no checkpoint
+    workflow, task = tid.split("/", 1)
+    root = _root(env)
+    log = run_dir(root, workflow, task) / "run.jsonl"
     if not log.exists():
         raise UsageError(f"{tid} has no run log")
-    lock = lock_path(root, spec.name, task)
+    lock = lock_path(root, workflow, task)
 
     def held() -> bool:
         return is_held(lock)
@@ -1193,7 +1322,7 @@ def cmd_events(env: Env, a: argparse.Namespace) -> int:
         env.out.flush()
 
     if a.activity:
-        sdir = session_dir(root, spec.name, task, a.activity)
+        sdir = session_dir(root, workflow, task, a.activity)
         journal = sdir / "activity.jsonl"
         if not sdir.is_dir():
             raise UsageError(f"{tid} has no session {a.activity!r}")
@@ -1202,7 +1331,11 @@ def cmd_events(env: Env, a: argparse.Namespace) -> int:
         for ln in lines:
             env.out.write(json.dumps(ln, ensure_ascii=False) + "\n")
         return 0
-    recs = evmod.follow(log, held, a.since, timeout_s=a.timeout) if a.follow else evmod.records(log, a.since)
+    kinds = tuple(a.record or ())
+    if a.follow:
+        recs = evmod.follow(log, held, a.since, timeout_s=a.timeout, match=evmod.matcher(kinds, a.unit), tail_n=last)
+    else:
+        recs = iter(evmod.last(evmod.select(evmod.records(log, a.since), kinds, a.unit), last))
     for rec in recs:
         show(rec)
     return 0
@@ -1295,10 +1428,21 @@ def cmd_facts(env: Env, a: argparse.Namespace) -> int:
 
 def cmd_why(env: Env, a: argparse.Namespace) -> int:
     """STD-B1 to STD-B5: the stop document of one thread; writes nothing and never hands a lost runner over."""
-    from tempergraph.observe import stop_document
+    from tempergraph.observe import decisions, stop_document
 
-    spec, tid = _one(env, a.selector)
     full = bool(getattr(a, "full", False))
+    last = whole_number(getattr(a, "last", None), "--last")  # LGD-B7: refused before any read
+    if getattr(a, "decisions", False):
+        if full:
+            raise UsageError("--decisions and --full do not go together: --full prints the whole texts of the stop document")
+        tid = _thread_of(env, a.selector)  # no package and no checkpoint: the run log alone
+        doc = decisions.build(_root(env), tid, last or decisions.DEFAULT_LAST)
+        text = decisions.to_json(doc) if a.json else decisions.text(doc, tid)
+        env.out.write(text if text.endswith("\n") else text + "\n")
+        return 0
+    if last is not None or getattr(a, "last", None) is not None:
+        raise UsageError("--last goes with --decisions")
+    spec, tid = _one(env, a.selector)
     model = stop_document.build(_root(env), spec, tid, full=full)
     if not full:
         model = stop_document.fit(model)  # SDF-B1: the full form is not bounded

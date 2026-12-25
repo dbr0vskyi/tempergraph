@@ -161,6 +161,12 @@ def main() -> int:
 
         ctx.turn_record = say
 
+        def outside(rec: dict[str, Any]) -> None:  # ORD-B1, ORD-B2: one line for each record of an outside call
+            out.write(json.dumps({"outside_wait": rec}, default=str) + "\n")
+            out.flush()
+
+        ctx.outside_record = outside
+
         def move(rec: dict[str, Any]) -> None:  # CLRD-B4: one line for each move of the check's limit
             out.write(json.dumps({"limit_move": rec}, default=str) + "\n")
             out.flush()
@@ -177,24 +183,29 @@ def main() -> int:
 
 def run_in_worker(gate: GateSpec, ctx: checkmod.CheckContext, *, python: str | None = None,
                   on_turn: Callable[[dict[str, Any]], int] | None = None,
-                  stop: StopRequest | None = None) -> tuple[CheckResult, list[str]]:
+                  stop: StopRequest | None = None,
+                  on_outside: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
     """Run the gate's check in a check worker; a worker past its limit is an environmental FAIL. `on_turn` gets each
-    wait record of the worker as it comes (TRN-B15) and answers with the seq it was written under. `stop` is the
+    wait record of the worker as it comes (TRN-B15) and answers with the seq it was written under; `on_outside` does
+    the same for each record of a call to an outside source (ORD-B1, ORD-B2). `stop` is the
     run's stop object: a `now` request ends the worker's process group (RCT-B2)."""
     if gate.check is None:
         return CheckResult(result="PASS", evidence=""), []
     extra: dict[str, Any] = {} if on_turn is None else {"on_turn": on_turn}
+    if on_outside is not None:
+        extra["on_outside"] = on_outside
     return run_doc(context_doc(gate, ctx), ctx.workdir, gate.check_timeout_s, f"check-{ctx.unit}-{ctx.attempt}",
                    python=python, stop=stop, **extra)
 
 
 def run_doc(doc: dict[str, Any], workdir: Path, timeout_s: int, key: str, *, python: str | None = None,
             on_turn: Callable[[dict[str, Any]], int] | None = None,
-            stop: StopRequest | None = None) -> tuple[CheckResult, list[str]]:
+            stop: StopRequest | None = None,
+            on_outside: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
     """One worker run of a context document; the check preview sends a stored one (CHK-B17)."""
     base_dir = tempfile.mkdtemp(prefix="tempergraph-base-")  # CHK-B21: outside the workspace, removed below
     try:
-        return _run_doc(doc, base_dir, workdir, timeout_s, key, python, on_turn, stop)
+        return _run_doc(doc, base_dir, workdir, timeout_s, key, python, on_turn, stop, on_outside)
     finally:
         shutil.rmtree(base_dir, ignore_errors=True)  # a worker ended at its limit leaves no checkout
         _release_turn(doc)  # TRN-B3: the turn is free when the worker returned or was ended
@@ -211,7 +222,8 @@ def _release_turn(doc: dict[str, Any]) -> None:
 
 def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, key: str, python: str | None,
              on_turn: Callable[[dict[str, Any]], int] | None = None,
-             stop: StopRequest | None = None) -> tuple[CheckResult, list[str]]:
+             stop: StopRequest | None = None,
+             on_outside: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
     from tempergraph.executors.launcher import LaunchSpec, launch
 
     doc = {**doc, "context": {**doc["context"], "base_dir": base_dir}}
@@ -222,6 +234,7 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
     got: list[bytes] = []
     waited = [0.0, 0.0]  # seconds of the waits that ended, and the instant the open wait began (0: none)
     seq = [0]  # the seq of the open wait's `waiting` record
+    asked_seq = [0]  # the seq of the open outside call's `asked` record (ORD-B2)
     begun: list[dict[str, Any]] = []  # the open wait's `waiting` record
     moved = [0.0]  # CLRD-B4: the seconds the worker's check limit moved by, net of the moves taken back
 
@@ -229,6 +242,19 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
         if line.startswith(b'{"limit_move"'):
             with contextlib.suppress(ValueError, KeyError, TypeError):
                 moved[0] += float(dict(json.loads(line)["limit_move"])["extra_s"])
+            return []
+        if line.startswith(b'{"outside_wait"'):
+            try:
+                rec = dict(json.loads(line)["outside_wait"])
+            except (ValueError, KeyError, TypeError):
+                return []
+            if rec.get("state") == "ended":
+                rec["waiting_seq"] = asked_seq[0]
+            if on_outside is not None:
+                with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
+                    n = on_outside(rec)
+                    if rec.get("state") == "asked":
+                        asked_seq[0] = n
             return []
         if line.startswith(b'{"turn_wait"'):
             try:

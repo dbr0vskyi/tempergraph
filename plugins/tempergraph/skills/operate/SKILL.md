@@ -21,8 +21,13 @@ verbs, never with scripts of your own.
   the first pause or end, not on each gate verdict; add `--skip-stopped` to leave out threads that were not
   running when the wait began. A wait that times out exits 124: keep waiting or tell the person. Never loop over log files or exit files.
 - **Read through the verbs.** `tempergraph status <thread> --detail --unit <unit>`, `tempergraph logs <thread>
-  --kind check`, `tempergraph events <thread>`, `tempergraph facts <thread>`. Raw files under `.tempergraph/`
-  are the last resort.
+  --kind check`, `tempergraph events <thread>`, `tempergraph facts <thread>`. For the rest:
+  `tempergraph status <thread> <thread>` gives one line for each thread; `tempergraph why <thread> --decisions`
+  the last gate decisions (`--last <n>` for more); `tempergraph status --turn` who holds the machine's turn;
+  `tempergraph events <thread> --record <kind> --unit <unit> --last <n>` and `tempergraph logs <thread> --kind run
+  --record <kind> --unit <unit> --last <n>` part of a log. The engine's files under the state root and the home
+  folder (`.tempergraph/` and the home folder's files) are never read by hand. When no verb gives a read you
+  need, report the missing read as a finding that names the file you needed and the answer a verb would give.
 - **A lost runner is handed over only on the person's say.** `tempergraph status` and `tempergraph attention` list a
   thread whose runner was killed or timed out with `tempergraph handover <thread>`; they write nothing and nothing calls
   that verb for you. It starts the improvement loop, which spends: run it only when the mandate covers it, with

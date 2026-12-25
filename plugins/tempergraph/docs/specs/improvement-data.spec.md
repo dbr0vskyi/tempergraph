@@ -10,9 +10,11 @@ What the self-improvement loop ([SIL](self-improvement.spec.md), [PRP](improveme
 - `central-run-stats.spec.md`: identity and privacy (CST-B11)
 - `feedback-and-judge-reliability.spec.md`: label record (FBK-B8)
 - `filed-finding-recurrence.spec.md`: the fix record, the findings filed, the runs since a fix and the sightings after it (FFR-B1, FFR-B7, FFR-B11, FFR-B12)
+- `improvement-proposals.spec.md`: clusters and the ranked backlog (PRP-B12)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `local-observability-store.spec.md`: the files of a run folder (LOS-B8)
 - `loop-own-proposals.spec.md`: the record of a run with no proposal (LOP-B6)
+- `loop-summary-and-review-retries.spec.md`: the loop's summary, one for each pass (SIL-B22)
 - `overview.spec.md`: observability never changes a run (OVR-B4); secrets scrubbed (OVR-B11)
 - `reruns-and-feedback.spec.md`: reruns, rewinds and feedback
 - `run-events.spec.md`: in-process observers (EVT-B23)
@@ -245,6 +247,27 @@ WHEN a store write fails THE engine SHALL leave the run and its exit code unchan
 
 - GIVEN a failing store write WHEN the run ends THEN its exit code is unchanged
 
+### IMD-B35 The backlog opens each record file of a thread once
+
+WHEN `improve backlog` runs THE engine SHALL open the `findings.json`, the `run.jsonl` and the `loop.jsonl` of each thread it reads at most once, whatever the number of clusters it lists ([PRP-B12](improvement-proposals.spec.md)).
+
+- GIVEN a state root of several workflows with several threads each, whose findings fall into several clusters WHEN `improve backlog` runs THEN no `findings.json`, `run.jsonl` or `loop.jsonl` under it is opened twice
+- GIVEN the same state root WHEN `improve backlog <workflow>` runs THEN it opens the files of that workflow's threads only, each at most once
+
+### IMD-B36 A pass of the loop opens each record file of a thread once
+
+WHEN the loop runs one pass, the run of a loop child that ends in one `loop_summary` record ([SIL-B22](loop-summary-and-review-retries.spec.md)), THE engine SHALL open the `findings.json`, the `run.jsonl` and the `loop.jsonl` of each thread at most once in the pass, whatever the number of its steps that ask for clusters.
+
+- GIVEN a pass whose proposing step weighs three proposals and whose filing step opens two issues WHEN the pass runs THEN no thread's `findings.json`, `run.jsonl` or `loop.jsonl` is opened twice in it
+- GIVEN two passes WHEN each runs THEN each opens a thread's files at most once, and a file the first pass opened may be opened again by the second
+
+### IMD-B37 A pass computes a workflow's clusters once
+
+WHEN the steps of one pass ask for the clusters of the same workflow more than once THE engine SHALL compute them once and give each ask that result.
+
+- GIVEN a pass in which the proposing step asks three times and the filing step twice for the clusters of workflow `w` WHEN the pass runs THEN the clusters of `w` are computed once
+- GIVEN a pass that asks for the clusters of workflows `w` and `x` WHEN it runs THEN the clusters of each are computed once
+
 ## Acceptance criteria
 
 - IMD-AC1 (IMD-B20, IMD-B2, IMD-B10): Every record kind that crosses passes the canary test over the sink, the fleet copy, the outbox and label rows: no planted request, output or feedback text crosses to the aggregate
@@ -259,6 +282,8 @@ WHEN a store write fails THE engine SHALL leave the run and its exit code unchan
 - IMD-AC10 (IMD-B32): `report --loop` on a fixture state root of several workflows with several threads each, clusters whose threads overlap and fixes recorded, counted by wrapping the open and read calls of the paths under the state root, opens each `findings.json`, `run.jsonl` and `loop.jsonl` at most once in one run, with and without a window, and prints the text and the JSON of a golden file built by hand or by the fixture, not by the report
 - IMD-AC12 (IMD-B34): Over a fixture state root with proposals refused, merged and closed without a merge, `report --loop` shows each count, their cost and the cost per run, and an empty window shows zeros
 - IMD-AC11 (IMD-B22, IMD-B33): Over a fixture state root, `report --loop` shows the proposals and how many of them the loop made, and counts each reason of the proposal step's records inside the window, in text and in `--json`, counting no judges' record and no record before the window
+- IMD-AC13 (IMD-B35): `improve backlog` on a fixture state root of several workflows with several threads each and clusters whose threads overlap, counted by wrapping the open and read calls of the paths under the state root, opens each `findings.json`, `run.jsonl` and `loop.jsonl` at most once and lists the clusters of a golden file built by hand
+- IMD-AC14 (IMD-B36, IMD-B37): A fixture pass of the loop whose proposing and filing steps ask several times for the clusters of one workflow opens each thread's `findings.json`, `run.jsonl` and `loop.jsonl` at most once and computes that workflow's clusters once, counted by wrapping the open and read calls and the cluster computation
 
 ## Open questions
 

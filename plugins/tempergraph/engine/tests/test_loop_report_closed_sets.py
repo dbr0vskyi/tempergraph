@@ -209,6 +209,13 @@ def test_lrf_ac9_a_reason_of_a_record_that_the_engine_writes_none_on_is_in_no_lo
     assert not any(f"reason={word}" in ln.split() for ln in lines), lines
 
 
+def test_ord_ac1_the_outside_wait_record_is_a_known_kind_and_its_reason_is_in_no_log_line() -> None:  # ORD-AC1
+    assert "outside_wait" in report_sets.RECORD_KINDS
+    recs = [{"kind": "run_started", "ts": "t"}, _at(kind="outside_wait", state="asked", reason=C)]
+    lines, _ = issue_context.log_lines(recs, ["draft"])
+    assert not any(f"reason={C}" in ln.split() for ln in lines), lines
+
+
 def test_lrf_ac9_a_reason_of_a_record_that_carries_one_is_checked_against_its_list() -> None:
     recs = [{"kind": "run_started", "ts": "t"}, _at(kind="pause", pause_kind="budget", reason="budget"),
             _at(kind="gate", reason=C)]

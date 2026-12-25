@@ -159,6 +159,36 @@ def read_lines(paths: list[Path], kind: str, thread_id: str) -> Iterator[str]:
             yield line
 
 
+def _tail(path: Path, n: int) -> list[str]:
+    """The last `n` lines of one file, read from its end in blocks."""
+    block = 64 * 1024
+    with open(path, "rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        pos = fh.tell()
+        data = b""
+        while pos > 0 and data.count(b"\n") <= n:
+            step = min(block, pos)
+            pos -= step
+            fh.seek(pos)
+            data = fh.read(step) + data
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    if pos > 0:
+        lines = lines[1:]  # the first line of the block may be cut
+    return lines[-n:]
+
+
+def last_lines(paths: list[Path], kind: str, thread_id: str, n: int) -> Iterator[str]:
+    """PLR-B3: the last `n` lines of what `read_lines` prints for `paths`; a file is read from its end. The `engine`
+    kind keeps the lines of the thread, and several files count as one in the order `read_lines` prints them."""
+    if kind == "engine" or len(paths) != 1:
+        yield from list(read_lines(paths, kind, thread_id))[-n:]
+        return
+    try:
+        yield from _tail(paths[0], n)
+    except OSError:
+        return
+
+
 def follow(path: Path, live: Any, poll_s: float = 0.5, timeout_s: float | None = None) -> Iterator[str]:
     """New lines of one file while `live()` holds; stat first, read second (MADR `poll-files-and-read-only-verbs` of the monitor)."""
     offset = 0
