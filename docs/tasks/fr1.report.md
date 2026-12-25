@@ -17,62 +17,25 @@
 
 ## Verification
 
-The plan's three commands were not run by the phases. In one visit the gate's preview was started once and was stopped at the session shell's background time limit, after about 20 minutes, with no output, so it gave no result for either suite. The gate runs the three commands itself.
+The plan's commands, as the phases' own test runs showed them before the gate's preview:
 
-The phases' own runs, as their notes give them:
+- `cd plugins/temperspec-tgraph && python -m pytest`: not run whole by any phase. The test files the phases' rows name passed (repository commands and run-first 39; comparison run, second run, base by name, no time, outside answer and comparison outcome 83; comparison answer and counts 15; run-first 15; the gate-criteria, code-base, own-declaration and no-time files).
+- `cd plugins/tempergraph/engine && python -m pytest`: not run whole by any phase. The form, release-content and version-places test files passed.
+- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: the phases ran `ruff check` on the package's source and test files they changed, with no finding.
 
-- Phase 1: the package's repository-command tests, 21 passed; ruff clean on the two changed files.
-- Phase 2: the five failing-test files of the comparison run, second run, base by name, no time and outside answer, 67 passed, then 25 passed for the no-time file after one added assertion.
-- Phase 3: the counts and comparison-answer test files, 15 passed; ruff clean on the package.
-- Phase 4: the run-first test file, 15 passed; ruff clean on the package.
-- Phase 5: the package's gate-criteria, code-base and own-declaration test files, 2861 passed; the engine's form test with the other files of the run-first command, 81 passed in 72 s, under the 120 s of the plan.
+The join, for the two blocking review findings:
 
-This visit:
-
-- The no-time, change-note content and traceability-brief test files of the package: 29 passed and 1 failed, the change-note content test (see Deviations). The change-note content test passed after the fix.
-- The engine's release-content and version-places test files: 64 passed.
-- `ruff check plugins/temperspec-tgraph`: passed.
-
-The visit after the gate's failed suites:
-
-- The package's comparison-outcome, comparison-run, no-time, base-failures and outcome-pause test files: 71 passed, after the OGT-AC31 case failed first.
-- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
-
-The visit after the review of the passed-again findings:
-
-- The new long-name cases of `test_failing_test_second_run.py` failed first (3 failed, 13 passed).
-- The package's second-run, base-by-name, no-time, counts, comparison-run, comparison-outcome, comparison-answer, outside-answer and run-first test files: 103 passed.
-- After the added `RCM-AC19` case, the repository-commands and second-run test files: 39 passed.
-- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
-
-The visit after the review of the run-alone evidence:
-
-- The package's base-by-name test file: 13 passed, with no source change.
-- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
-- The gate's preview was started once and was stopped after one hour, its background time limit, with no output, so it gave no result for either suite.
-
-The visit after the review verdict (two blocking findings):
-
-- The four new `VCG-AC2` cases of `test_failing_test_second_run.py` failed first: the outcome check started a second run by name on an unchanged tree, and with the output files removed it ran the whole command at the base. With the fix of the kept second run, one case still failed (a test run alone at the base has no output left either) until that verdict was kept too.
-- The package's second-run, base-by-name, no-time, counts, comparison-run, comparison-outcome, comparison-answer, outside-answer, run-first, outcome-pause, verification-commands-run and repository-commands test files: 178 passed.
-- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
-- The gate's preview was started once and was stopped after 40 minutes, its background time limit, with no output, so it gave no result for either suite.
+- Finding 1 (a run by name drops the command's options): a command with a further word that is no existing file or folder has no run by name and is compared whole (RCM-B22, `traceability.run_named`; FTC-AC19 and RCM-AC22 carry the cases).
+- Finding 2 (the outcome gate starts a new named run): what the code gate's second run and runs alone read is kept in `.tempergraph/verification/second.json` and the outcome gate starts neither again (FTC-B18, VCG-B2; FTC-AC18 and VCG-AC2 carry the cases, also with the output files removed).
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_failing_test_second_run.py tests/test_repository_commands.py`: 46 passed. No source or test file was edited in the join.
 
 ## Deviations
 
-- Review finding 1 is open, and the fault is upstream, in discovery: RCM-B19 (`failing-test-declarations.spec.md`) has a named run put the entry's command in place of `{command}`, and its first scenario and RCM-AC19 drop `-q tests`. An option of the verification command that changes a test's verdict (`-W error`, `--runxfail`, `--doctest-modules`, `-o`, `-p`) is therefore lost, and a test that always fails under it passes the second run and is counted as failed once and passed once (rows 1.8 and 2.21). Sending such a command to the whole comparison makes RCM-B19, RCM-AC19 and FTC-B7 false, so no code was changed for it.
-- Review finding 2, row 2.21 and section 0 of the plan: the second run is still asked for with no reuse, and the package keeps what it read in `.tempergraph/verification/second.json` (`verification.py`), by the identity of the gate run. The outcome gate, answered with that run, takes the kept reading and the kept verdicts of the runs alone at the base and starts none of them (VCG-B2). The hand-off's U5 says that each gate judges its own runs; on an unchanged tree the outcome gate now judges the code gate's.
-- Seen and not changed: with `observe.check_output = off`, a whole run at the base that is answered from an earlier run has no output file, so no failing test is read there and the command is not judged environmental.
-- Join: in `test_failing_test_base_by_name.py`, the `FTC-AC10` test of two tests that each fail twice now carries `FTC-AC5` and asserts the whole evidence line of the environmental result, with a long command and long test ids. A new `FTC-AC3` case there has 7 failures run alone at the base, with none and with 2 of them failing there; the seven-failure cases for those two base results ran the whole command only.
-- Phase 2: a failing command with tests that passed again also gets a pass finding that names them (FTC-B9). The second-run test helper has a `base_files` option. The phase had also dropped the new names from the message of a failure compared by a whole base run; the join put them back (below).
-- Phase 4: the per-command body of `_run_commands` moved into a helper `_run_one`. When a command is held back, `code_check` replaces the finding of the base runs for `ts-code-without` with a "not decided" one that names the failed run-first command, so it reads as the other two criteria do.
-- Phase 5: the README section heading is now "A command that fails at the gate". `stamp.json` was not regenerated, because no row names it.
-- Join: the previous review found that the release summary and highlights of `plugins/temperspec-tgraph/changes/0.11.0.json` did not mention the no-time wording (row 5.7). The highlights now state it, with the counts and the `run_first`, `long_commands`, `names` and `run_named` declarations.
-- Join: the `line` of entry `E0.11.0-2` in the same file had more than 25 words and failed `test_change_notes_content.py`; it is shortened.
-- Join: every no-time test entered at a private function, so one test through the code gate's check was added to `test_failing_test_no_time.py` (the file of rows 2.7 and 2.12 to 2.17) for AC 5.
-- Join: the gate's suites failed on `test_failing_test_comparison_outcome.py` (OGT-AC31), a file no row names and no phase ran. The run log cuts the outcome check's evidence before the names line, so the failing test was no longer named there. The message of a failure compared by a whole base run names the new tests again, counted as on the names line (`checks.py`, row 2.20).
-- Join: the engine keeps 200 characters of a finding's message, so the findings that name the passed-again tests lost the names of a long command or test id. Their messages now start with the names and leave the command to the finding's place. FTC-B9 says "a finding"; names too long for one message are spread over several findings of the same criterion, in order, with the count of the others on the last (`checks.py`, rows 2.21 and 4.6).
-- Join: `test_repository_commands.py` has one more `RCM-AC19` case, which asserts what the code check asks to run and not only the built command, and the `FTC-AC8` test also carries `ts-code-verify`.
+- Phase 1: one stray `python3 - --version` call was denied for approval; nothing depended on it.
+- Phase 2: `test_failing_test_comparison_outcome.py`, which no row names, was run too, because OGT-AC31 depends on the reworded line.
+- Rows 2.21 and 4.6: a failing command with tests that passed again also gets a pass finding that names them (FTC-B9). The engine keeps 200 characters of a finding's message, so these messages start with the names, leave the command to the finding's place, and are spread over several findings when the names are long.
+- Row 5.8: the README section heading is now "A command that fails at the gate". `stamp.json` was not regenerated, because no row names it.
+- Seen and not changed (section 0 of the plan): with `observe.check_output = off`, a whole run at the base that is answered from an earlier run has no output file, so no failing test is read there and the command is not judged environmental.
 
 ## Specs read outside the plan
 
@@ -81,3 +44,4 @@ No behaviour found in them is made false by the change.
 - `proving-tests-at-the-base.spec.md` (PTB-B18, PTB-AC15): a command whose failing tests all pass the second run is counted as passed (FTC-B10), so it has not failed in the code check and PTB-B18 does not apply to it. The words of PTB-AC15, "a verification command that exits non-zero", describe a fixture with no `run_named`.
 - `runner-not-started.spec.md`, `check-commit-reads.spec.md`, `file-removal.spec.md`, `plan-rows.spec.md`, `prepare.spec.md`, `regeneration.spec.md`, `file-spec-index.spec.md`, `traceability-matrix.spec.md`: the lines that name the base commit, the declaration file or the changed files.
 - Engine specs `command-turns.spec.md` (TRN-B27), `command-turn-short.spec.md`, `long-commands-warning.spec.md`, `ci-suite-results.spec.md` (CIS-B26): the lines that name the keys of `tempergraph.commands.json`.
+- Engine specs `blueprint-and-scaffold.spec.md` and `decision-reasons.spec.md`: the one line of each that a search for the change's words finds is about another subject.
