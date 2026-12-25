@@ -7,6 +7,7 @@ only. Graders are trusted in a fixed order: code, then an accepted judge, then a
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import fnmatch
 import functools
@@ -19,7 +20,7 @@ import tempfile
 import threading
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -545,17 +546,17 @@ class TrialHooks:
         return dataclasses.replace(rs, suite_trial=True, on_session=self.on_session)
 
     def keep(self, row: Mapping[str, Any], *, given: Mapping[str, Any], returned: Mapping[str, str],
-             workspace: Path | None, work: Path, base: str | None) -> None:
+             workspace: Path | None, work: Path | None, base: str | None) -> None:
         """The material of a trial that waits for a person, written while its files are still there."""
         from tempergraph import git as gitmod
         from tempergraph.improve import measurements
 
         if self.root is None or row["status"] != "needs_person":
             return
-        there = work if work.is_dir() else None
+        there = work if work is not None and work.is_dir() else None
         measurements.keep_material(self.root, str(row["result_id"]), {
             "given": dict(given), "returned": {"unit": dict(returned), "answers": self.steps},
-            "judge": self.judges}, given=workspace, work=there,
+            "judge": self.judges, **({} if there is not None else {"files": "gone"})}, given=workspace, work=there,
             changed=gitmod.changed_paths(there, base) if there is not None else [])
 
 
@@ -638,6 +639,32 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
     return row
 
 
+@contextlib.contextmanager
+def _trial_files(repo: Path, work: Path, branch: str) -> Iterator[Path | None]:
+    """The folder a workflow trial's files are read from (LVM-B17). A run that ends under `worktree.cleanup:
+    on_finish` removes its worktree when it is clean, keeping its branch, whose tip then holds every change: it is
+    checked out for the reading and removed again. None where neither is there."""
+    from tempergraph import git as gitmod
+
+    if work.is_dir():
+        yield work
+        return
+    if not branch:
+        yield None
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "files"
+        try:
+            gitmod.git(["worktree", "add", "--detach", "--end-of-options", str(folder), branch], repo)
+        except gitmod.GitError:
+            yield None
+            return
+        try:
+            yield folder
+        finally:
+            gitmod.git(["worktree", "remove", "--force", "--end-of-options", str(folder)], repo, check=False)
+
+
 def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path, registry: Any, trial: int,
                        run_id: str, *, judge_state: Callable[[str], str],
                        settings: Callable[..., Any] | None = None, arm: str | None = None,
@@ -687,24 +714,29 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
     recs = _records(root, spec.name, task)
     ex = read_exit(root, spec.name, task) or {}
     finished = ex.get("exit_code") == int(ExitCode.FINISHED)
-    work = Path(str(next((r.get("path") for r in reversed(recs) if r.get("kind") == "workspace"
-                          and r.get("path")), repo)))
-    failures = assertion_failures(entry["end_state"], work, gitmod.changed_paths(work, case.base)) \
-        if finished and work.is_dir() else []
-    verdict = next((r.get("verdict") for r in reversed(recs) if r.get("kind") == "outcome"), None)
-    more = {"cost_usd": round(run_cost(recs), 6), "failures": failures, "binding": binding, "task": task,
-            "exit_code": ex.get("exit_code"), "exit_reason": ex.get("reason"), "outcome": verdict}
-    if paused:
-        return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, "paused", "code", **more)
-    last = next((str(r.get("unit")) for r in reversed(recs) if r.get("kind") == "judgement"), "")
-    grader = "outcome" if spec.outcome is not None else last
-    _, by_code = _unit_end(recs, last) if last else (0, True)
-    status, by = grade(finished=finished, failures=failures, covered=bool(entry.get("covered")),
-                       failed_by_code=by_code, judge_state=judge_state(grader) if grader else "unscored")
-    row = _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, status, by, **more)
-    if hooks is not None:
-        given = {"request": case.request, "base": case.base, "answers": list(entry.get("answers") or [])}
-        hooks.keep(row, given=given, returned={}, workspace=None, work=work, base=case.base)
+    held: Mapping[str, Any] = next((r for r in reversed(recs) if r.get("kind") == "workspace" and r.get("path")), {})
+    work = Path(str(held.get("path") or repo))
+    with _trial_files(repo, work, str(held.get("branch") or "")) as there:
+        failures = assertion_failures(entry["end_state"], there, gitmod.changed_paths(there, case.base)) \
+            if finished and there is not None else []
+        verdict = next((r.get("verdict") for r in reversed(recs) if r.get("kind") == "outcome"), None)
+        more = {"cost_usd": round(run_cost(recs), 6), "failures": failures, "binding": binding, "task": task,
+                "exit_code": ex.get("exit_code"), "exit_reason": ex.get("reason"), "outcome": verdict}
+        if paused:
+            return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, "paused", "code", **more)
+        last = next((str(r.get("unit")) for r in reversed(recs) if r.get("kind") == "judgement"), "")
+        grader = "outcome" if spec.outcome is not None else last
+        _, by_code = _unit_end(recs, last) if last else (0, True)
+        if finished and there is None and entry["end_state"]:  # its end state cannot be read: not graded as passed
+            row = _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, "infra_failed", "code",
+                       reason="workspace_gone", **more)
+        else:
+            status, by = grade(finished=finished, failures=failures, covered=bool(entry.get("covered")),
+                               failed_by_code=by_code, judge_state=judge_state(grader) if grader else "unscored")
+            row = _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, status, by, **more)
+        if hooks is not None:
+            given = {"request": case.request, "base": case.base, "answers": list(entry.get("answers") or [])}
+            hooks.keep(row, given=given, returned={}, workspace=None, work=there, base=case.base)
     return row
 
 
@@ -861,6 +893,7 @@ def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]
     the model and the judge. Never a check, a tool list, a script or an executor version (LVM-B11). `executor`
     is the run's, which the sessions of a `judge` run run on."""
     from tempergraph.improve import calibration
+    from tempergraph.package import installed
     from tempergraph.package.held import registered_root
 
     out: dict[str, str] = {}
@@ -903,6 +936,9 @@ def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]
                 out.update(_judge_subject(sub, gate, level, within))
     for gate, level in gates:
         out.update(_judge_subject(spec, gate, level, executor=executor))
+    files = installed.digest(registered_root(spec))  # CWS-B1: what each case's workspace holds; None where none is declared
+    if files:
+        out["installed files"] = files
     return out
 
 

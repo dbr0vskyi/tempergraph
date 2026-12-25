@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -202,3 +203,41 @@ def test_a_waiting_trial_keeps_what_a_person_grades_it_by(tmp_path: Path, repo: 
         code, _, err = cli(repo, idle, "evals", "grade", rid, "--pass", "--reason", "x", catalog=cat)
         assert code == 2 and "gone" in err
     assert idle.calls == []
+
+
+def committing(req: SessionRequest) -> SessionResult:
+    """A draft whose work is committed, so that a run that ends under `worktree.cleanup: on_finish` removes it."""
+    out = drafts(req)
+    git = ["git", "-c", "user.email=a@example.invalid", "-c", "user.name=a"]
+    subprocess.run([*git, "add", "-A"], cwd=req.workdir, check=True, capture_output=True)
+    subprocess.run([*git, "commit", "-qm", "notes"], cwd=req.workdir, check=True, capture_output=True)
+    return out
+
+
+@pytest.mark.parametrize("cleanup", ["never", "on_finish"])
+def test_a_workflow_trial_is_read_and_kept_whether_or_not_its_worktree_is_cleaned_up(
+        tmp_path: Path, repo: Path, cleanup: str) -> None:
+    # LVM-B17: the files a trial changed are read from its branch where the run removed its clean worktree
+    pkg = tmp_path / "pkg"
+    base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    workflow_cases(pkg, base=base, end_state=[{"path": "notes.md", "heading": "Notes"},
+                                              {"changed_within": ["notes.md"]}])
+    spec = package(pkg)
+    root = state_root_path(repo)
+
+    def settings(rs: Any) -> Any:
+        return dataclasses.replace(rs, flags={**rs.flags, "run.worktree.cleanup": cleanup})
+
+    r, ex = reg([committing, reviews], [judge(MET), judge(MET)])
+    (row,) = suites.run(spec, "workflow", root, registry=r, repo=repo, executor=ex, settings=settings,
+                        judge_state=state("unscored"))["results"]
+    assert (row["status"], row["failures"]) == ("needs_person", [])
+    kept = state_root_path(repo) / "evals" / "kept" / "trials" / row["result_id"]
+    assert CANARY in (kept / "files" / "notes.md").read_text()
+    assert json.loads((kept / "material.json").read_text())["changed"] == ["notes.md"]
+
+    workflow_cases(pkg, base=base, end_state=[{"path": "notes.md", "heading": "No such heading"}])  # not met
+    r, ex = reg([committing, reviews], [judge(MET), judge(MET)])
+    (row,) = suites.run(spec, "workflow", root, registry=r, repo=repo, executor=ex, settings=settings,
+                        judge_state=state("accepted"))["results"]
+    assert (row["status"], row["failures"]) == ("failed", ["0:heading"])
