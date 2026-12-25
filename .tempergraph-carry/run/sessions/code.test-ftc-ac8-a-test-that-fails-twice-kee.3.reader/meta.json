@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac8-a-test-that-fails-twice-kee.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.test-ftc-ac8-a-test-that-fails-twice-kee.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T04:52:36.514Z",
+  "ended_at": "2026-12-25T04:52:54.264Z",
+  "session_id": "1d8ef3f3-3c16-4669-956b-04359a64e7a0",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3896086,
+  "cli_version": "2.1.357"
+}

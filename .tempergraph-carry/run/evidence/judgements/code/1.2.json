@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: FTC-B9 holds for short commands and names only. The engine clips a finding's message to 200 characters (plugins/tempergraph/engine/src/tempergraph/run/checks.py:1423 `message=clip(scrub(f.message), 200)`). checks.py:3417 builds `message=f\"{head}: passed on the second run; {again}\"`, where head and `again` (3411) both repeat the command label. For `cd plugins/temperspec-tgraph && python -…",
+      "fix": "Make the recorded finding name the tests (names first, command label once, split over findings if needed); if FTC-B3 lengths cannot fit a message, reword FTC-B9 to put the full names in evidence.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/workflow/temperspec/checks.py:3411-3417 and 3682-3683",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: FTC-AC9 requires the finding of the all-passed command to name the test and say it failed once and passed once. test_failing_test_second_run.py:145-150 asserts only verdicts and no base run. Lines 176-177 read an evidence line, not the finding, so the clipped message goes unnoticed (the command there is `python runner.py`). Weaker than stated: RCM-AC19 (test_repository_commands.py:357-36…",
+      "fix": "Assert on the all-passed command's finding message, using a command and test name of this repository's length, that it names the test and says failed once and passed once.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_failing_test_second_run.py:145-177",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

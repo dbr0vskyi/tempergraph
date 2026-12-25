@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: FTC-AC5 says the environmental result of FTC-AC1, which includes tests run alone at the base, `names the tests that stay failing and says that each fails at the run's base commit`. The tests tagged FTC-AC5 (test_failing_test_comparison_run.py:199-220) use a declaration with no run_named, so they cover only the whole-command path. The run-alone test (test_failing_test_base_by_name.py:25) …",
+      "fix": "Tag test_ftc_ac10_each_test_that_failed_twice with FTC-AC5 and assert the evidence line names alpha and bravo and says `each fails at the base commit`.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py:21-25",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

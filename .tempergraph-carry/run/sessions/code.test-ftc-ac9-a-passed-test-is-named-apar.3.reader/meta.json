@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac9-a-passed-test-is-named-apar.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.test-ftc-ac9-a-passed-test-is-named-apar.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T04:52:54.357Z",
+  "ended_at": "2026-12-25T04:53:21.991Z",
+  "session_id": "31acf038-5cd4-4b3e-b932-e62e918d3b45",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3897673,
+  "cli_version": "2.1.357"
+}

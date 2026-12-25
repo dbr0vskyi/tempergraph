@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p2",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Paths: T = plugins/temperspec-tgraph/tests/, C = plugins/temperspec-tgraph/workflow/temperspec/checks.py. PARTIAL row 2.15: 'a run alone that does not start or finish, and a second run that does not, are reported as not compared and retry'. Run alone is covered (T/test_failing_test_no_time.py:180,190). A second run that does not start is covered (:199 `assert fails(found) and \"not compar…",
+      "fix": "Assert at line 115 that an unfinished second run is reported as `not compared` and names the second run (row 2.15, ts-code-nobase).",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_failing_test_no_time.py:110-115 (row 2.15)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

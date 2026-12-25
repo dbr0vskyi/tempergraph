@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-traceability-matrix.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.spec-traceability-matrix.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T04:51:18.800Z",
+  "ended_at": "2026-12-25T04:51:27.645Z",
+  "session_id": "1b80847a-0683-40f3-a70d-25fbb45bd0f4",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3880049,
+  "cli_version": "2.1.357"
+}

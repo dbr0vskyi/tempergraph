@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-run-settings-and-overrides.2.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.spec-run-settings-and-overrides.2.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T03:47:09.995Z",
+  "ended_at": "2026-12-25T03:47:25.445Z",
+  "session_id": "8ae5d9f3-7075-4fcd-ad24-bf67020a6c68",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3423558,
+  "cli_version": "2.1.357"
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac8-a-command-whose-only-failin.2.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.test-ftc-ac8-a-command-whose-only-failin.2.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T03:50:09.883Z",
+  "ended_at": "2026-12-25T03:50:33.587Z",
+  "session_id": "60a945c7-f03d-4f39-9dce-779e5a251bc9",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3471299,
+  "cli_version": "2.1.357"
+}

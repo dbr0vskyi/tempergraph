@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-commands-left-to-the-gate.2.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.spec-commands-left-to-the-gate.2.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T03:49:24.973Z",
+  "ended_at": "2026-12-25T03:49:33.529Z",
+  "session_id": "5cf7db8b-79bb-45fa-8c71-11e891c9d109",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3460405,
+  "cli_version": "2.1.357"
+}

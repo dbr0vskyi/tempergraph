@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "UNMET: docs/plans/fr1.plan.md:101 R15: \"The outcome check names every test a gate counted as failed once and passed once\". plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md:133 FTC-B14: \"SHALL give evidence that names those tests in the order, number and length of FTC-B3\", and line 47 FTC-B3: \"at most the first 5 in the order the output first gives them, each cut after 120 char…",
+      "fix": "Reword R15 and line 50: the outcome line names the passed-again tests as FTC-B3 does (first 5, each cut at 120 characters, then the count of the others).",
+      "status": "UNMET",
+      "place": "docs/plans/fr1.plan.md:101 (R15) and docs/plans/fr1.plan.md:50",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac9-seven-passed-again-name-fiv.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.test-ftc-ac9-seven-passed-again-name-fiv.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T04:53:22.181Z",
+  "ended_at": "2026-12-25T04:53:43.298Z",
+  "session_id": "03c64b50-0846-46c0-a3f2-406766a43b88",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3899213,
+  "cli_version": "2.1.357"
+}

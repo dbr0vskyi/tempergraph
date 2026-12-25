@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "session_key": "code.2.retry",
+  "kind": "retry",
+  "unit": "code",
+  "attempt": 2,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 51,
+  "peak_context": 127638,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 118158,
+  "files_reread": 1,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 8,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.127
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 8,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 849.275
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 89.677
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 9,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.171
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 6,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.111
+    }
+  },
+  "declared_unused": [
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "098fd98e5e9d7512",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 36,
+      "last_turn": 40
+    }
+  ],
+  "idle_spans": [
+    {
+      "first_turn": 40,
+      "last_turn": 49,
+      "minutes": 20.3,
+      "tokens": 8
+    }
+  ],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 1,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": {
+    "turn": 6,
+    "capability": "shell",
+    "tool": "Bash",
+    "target": "a4e42f238f142b34",
+    "error_class": "test_failure",
+    "acted_after": true,
+    "recovered": false,
+    "last_ok": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "_commands": [
+    "338edbb77a0e298c",
+    "6f4f5b91a3ceb3b3",
+    "9a6d05d4b038f6ec",
+    "a25c5cd4e17fc6e3",
+    "b809cf948aa17326",
+    "d062606cdf226318",
+    "dcbf21a5d92be499",
+    "e08f546e3f253c64"
+  ],
+  "_wrote": [
+    "631f0d5c7cdfc5af",
+    "81c06002176ab1e9"
+  ],
+  "prior_overlap": 0.091
+}
