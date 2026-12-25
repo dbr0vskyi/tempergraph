@@ -87,7 +87,7 @@ tempergraph run release-notes v1.2
 
 `--check` prints a JSON status. `ok` means go; `error` lists refusals with their fix (`executor-probe-failed … signed_out` means the sign-in above). The same two commands work for any workflow in `tempergraph list`; for temperspec see [its page](https://tempergraph.dev/temperspec/#start).
 
-A run spends money on Claude Code sessions: one per step attempt plus one per judge. Each run has a cost cap; see `tempergraph config show <workflow>`.
+A run spends money on Claude Code sessions: one per step attempt plus one per judge. No spending cap is set by default: set one with `--run-cost-cap`, or see `tempergraph config show <workflow>`.
 
 A run that stops with exit 3 is waiting for you: `tempergraph attention` says what waits, and [Running workflows](running-workflows.guide.md) shows how to answer. `tempergraph status <thread>` and `tempergraph report` show how a run ended and what it cost.
 
