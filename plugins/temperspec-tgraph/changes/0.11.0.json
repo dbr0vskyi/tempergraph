@@ -40,11 +40,12 @@
         "VCG-AC15",
         "VCG-AC16",
         "RCM-AC19",
-        "RCM-AC21"
+        "RCM-AC21",
+        "RCM-AC22"
       ],
       "line": "A failed suite runs only its failing tests again, here and at the base, and names them; a short declared command runs first.",
       "group": "Code gate and outcome gate",
-      "note": "Where a `test_file_failures` entry of `tempergraph.commands.json` declares `names` and `run_named`, a command that fails 1 to 10 tests has those tests run a second time by name. A test that passes then is named as failed once and passed once, and a command whose tests all do passes. A test that fails again is run alone at the base commit; the whole command runs there only where the names cannot be used. The evidence names up to 5 failing tests. A comparison or command not made for lack of time says that the cause is not known and does not ask for a code change. The check keeps the counts of failed, passed-again and failing-at-base tests. A command listed in `run_first` runs before the `long_commands` of its folder, and while it fails they are not started."
+      "note": "Where a `test_file_failures` entry of `tempergraph.commands.json` declares `names` and `run_named`, a command that fails 1 to 10 tests has those tests run a second time by name. A test that passes then is named as failed once and passed once, and a command whose tests all do passes. A test that fails again is run alone at the base commit; the whole command runs there only where the names cannot be used. In `run_named`, `{command}` is the command of the entry, as `test_file_commands` lists it. A command with a further word after it that is no existing file or folder (such as `-W error`) is compared whole. The evidence names up to 5 failing tests, leaves out first those that fail at the base and says which named ones fail there. A comparison or command not made for lack of time says that the cause is not known and does not ask for a code change. The check keeps the counts of failed, passed-again and failing-at-base tests. A command listed in `run_first` runs before the `long_commands` of its folder, and while it fails they are not started."
     }
   ],
   "release": {
