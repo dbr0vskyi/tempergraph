@@ -50,6 +50,10 @@ JUDGE_FAULT_CAUSES = frozenset({"judge_unread_place", "judge_unverifiable", "jud
 NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing",
                            *JUDGE_FAULT_CAUSES})  # FFD-B17: the detail names the failing thing
 THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
+CAUSE_HOLD_FOLDER = (Path(os.environ.get("PROGRAMDATA") or r"C:\ProgramData") / "tempergraph" / "loop-issue-cause"
+                     if os.name == "nt" else Path("/tmp/tempergraph-loop-issue-cause"))
+"""ICAP-B17: the machine's folder of cause holds, one for every engine home folder and state root on the machine;
+made world-writable with the sticky bit."""
 
 
 def marker(fp: str) -> str:
@@ -1647,6 +1651,13 @@ def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: st
     return got[0] if got else None
 
 
+def _entry_pair(p: Mapping[str, Any]) -> tuple[str, str]:
+    """OVL-B1: the (repository, cause key) of a waiting create, read from its cause line."""
+    line = next((ln for ln in str(p.get("body") or "").splitlines()
+                 if ln.startswith("<!-- tempergraph:cause=") and ln.endswith(" -->")), "")
+    return str(p.get("repo")), line[len("<!-- tempergraph:cause="):-len(" -->")]
+
+
 def _expired(p: Mapping[str, Any], now: datetime) -> bool:
     """ISS-B18: first queued more than `outbox.max_age_days` before `now`; no or an unreadable time never expires."""
     try:
@@ -1967,24 +1978,30 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             outbox: Outbox, now: datetime, drafted: dict[tuple[str, int], dict[str, Any]],
             results: list[dict[str, Any]], dry_run: bool, *,
             other_causes: Sequence[str] | None = None, forced: Mapping[str, Any] | None = None,
-            followers: Sequence[Decision] = ()) -> _Verdict:
-    """LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
+            followers: Sequence[Decision] = (), held: bool = True) -> _Verdict:
+    """OVL-B1: with `held` False the cause could not be held: no list is read, no candidate is looked for, and the
+    verdict is its create with the note `cause_held`, to wait.
+    LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
     mute, binding and pre-bind, and the same payload. The records of a decision that sends nothing (`bound` and
     `prebound` only in a filing) go to `results`. The cap and the delivery follow in the caller. `drafted` holds the
     figures a dry run has drafted for each issue, which a filing would by now have in its record."""
     note: str | None = None
-    if (repo, "open") not in listed:
-        listed[(repo, "open")] = _read(host, repo, "open")
-    opened, failed = listed[(repo, "open")]
+    opened: list[dict[str, Any]] | None
+    if not held:
+        opened, failed = [], False
+    else:
+        if (repo, "open") not in listed:
+            listed[(repo, "open")] = _read(host, repo, "open")
+        opened, failed = listed[(repo, "open")]
     if failed:
         note = "search_failed"  # retried once; the create then waits (ICAP-B7 under a cap, ICAP-B21 under none)
     companions = _companions(ds[0].candidate.finding, opened or [])  # JFF-B13
     plain = cause_ids.plain_key(ds[0].candidate.finding)  # CID-B3
-    match = dict(forced) if forced is not None else _match_open(opened or [], fps, key, plain, companions)  # OEV-B5
+    match = dict(forced) if forced is not None and held else None if not held else _match_open(opened or [], fps, key, plain, companions)  # OEV-B5
     regression: int | None = None
     source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
     has_target = False  # BND-B1: a binding to a target wins over a pre-bind
-    if match is None and not failed:  # an open issue always wins; only then do closed ones count
+    if match is None and not failed and held:  # an open issue always wins; only then do closed ones count
         if (repo, "closed") not in listed:
             listed[(repo, "closed")] = _read(host, repo, "closed")
         closed, cfailed = listed[(repo, "closed")]
@@ -2020,7 +2037,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
     f = ds[0].candidate.finding
     prebound: tuple[int, str] | None = None
     related: list[int] = []
-    if match is None and not failed and not has_target:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
+    if match is None and not failed and not has_target and held:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
         if (repo, "others") not in listed:
             listed[(repo, "others")] = prebinding.read_open(host, repo)
         others, ofailed = listed[(repo, "others")]
@@ -2096,7 +2113,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         report = _stamp_fields([*ds, *followers])
         if report:  # OEV-B5, OEV-B10: a waiting create keeps what a later finding of its event needs
             p["report"] = {**report, "followers": [str(x.candidate.finding.get("fingerprint")) for x in followers]}
-    return _Verdict("send", p=p, note=note, related=related, prebound=prebound, wait=wait)
+    return _Verdict("send", p=p, note=note if held else "cause_held", related=related, prebound=prebound, wait=wait)
 
 
 def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[Decision], listed: Listed,
@@ -2161,9 +2178,10 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     count and the creates of a repository are one step and filings on other repositories do not wait. A lock not
     got within its wait leaves that repository's lists unread: its count cannot be read and each create is kept
     (ICAP-B7). ICAP-B15: with `issue_cap` None that lock is not taken and no count is read. ICAP-B17: with a cap
-    and with none, one hold for each repository and cause key of the filing (`locks/loop-issue-cause`), taken in
+    and with none, one hold for each repository and cause key of the filing (in `CAUSE_HOLD_FOLDER`), taken in
     sorted order before any read, keeps two filings of one cause to one issue and one comment, also when only one
-    of the two files under a cap; a hold not got is skipped and the create is decided all the same. A dry run takes no lock; with `drafts` it keeps a draft of each write (LFS-B9). See `_file`
+    of the two files under a cap; OVL-B1: a cause whose hold is not got sends nothing and waits with `cause_held`.
+    A dry run takes no lock; with `drafts` it keeps a draft of each write (LFS-B9). See `_file`
     for the rest."""
     if dry_run:
         return _file(decisions, host, outbox, {}, dry_run=True, now=now, issue_cap=issue_cap, drafts=drafts,
@@ -2171,27 +2189,37 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     from tempergraph.durability import lock
     from tempergraph.store.layout import home_path
 
-    def hold_causes(held: contextlib.ExitStack) -> None:
-        """ICAP-B17: the cause holds, taken with a cap and with none, so that two filings of one cause share a
-        hold whatever cap each files under. Under a cap they follow the repository locks; the path with no cap
-        takes no repository lock, so the two orders cannot wait on each other."""
+    def hold_causes(held: contextlib.ExitStack) -> frozenset[tuple[str, str]]:
+        """ICAP-B17, OVL-B1: the cause holds, taken with a cap and with none, in the machine's folder, so that two
+        filings of one cause share a hold whatever cap and home folder each has. They follow the repository locks and
+        come before any read; the path with no cap takes no repository lock, so the two orders cannot wait on each
+        other. The causes not held are returned: nothing is sent for them."""
         pairs = {(d.repo, cause_key(d.candidate.finding)) for d in decisions if d.action == "file" and d.repo}
         for e in outbox.entries():
             if e.get("op") == "create" and e.get("repo"):
                 for ln in str(e.get("body") or "").splitlines():
                     if ln.startswith("<!-- tempergraph:cause=") and ln.endswith(" -->"):
                         pairs.add((str(e["repo"]), ln[len("<!-- tempergraph:cause="):-len(" -->")]))
-        cause_folder = (home or home_path()) / "locks" / "loop-issue-cause"
+        cause_folder = CAUSE_HOLD_FOLDER
+        with contextlib.suppress(OSError):
+            cause_folder.mkdir(parents=True, exist_ok=True, mode=0o1777)
+            if os.name != "nt":
+                cause_folder.chmod(0o1777)
+        unheld: set[tuple[str, str]] = set()
         for repo, key in sorted(pairs):
             name = re.sub(r"[^A-Za-z0-9._-]", "-", repo) + "-" + hashlib.sha256(key.encode()).hexdigest()[:16]
-            with contextlib.suppress(lock.LockHeld, OSError):  # ICAP-B15: a hold not got stops no create
+            try:
                 held.enter_context(lock.exclusive(cause_folder / (name + ".lock")))
+            except (lock.LockHeld, OSError):
+                unheld.add((repo, key))  # OVL-B1: this cause waits
+        return frozenset(unheld)
 
     if issue_cap is None:
         with contextlib.ExitStack() as held:
-            hold_causes(held)
+            unheld = hold_causes(held)
             return _file(decisions, host, outbox, {}, dry_run=False, now=now, issue_cap=None,
-                         confirmation=confirmation, analyses_written=analyses_written, earlier=earlier)
+                         confirmation=confirmation, analyses_written=analyses_written, earlier=earlier,
+                         unheld=unheld)
 
     folder = (home or home_path()) / "locks" / "loop-issue-cap"
     repos = sorted({d.repo for d in decisions if d.action == "file" and d.repo}
@@ -2203,9 +2231,9 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 stack.enter_context(lock.exclusive(folder / (re.sub(r"[^A-Za-z0-9._-]", "-", repo) + ".lock")))
             except (lock.LockHeld, OSError):
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
-        hold_causes(stack)
+        unheld = hold_causes(stack)
         return _file(decisions, host, outbox, listed, dry_run=False, now=now, issue_cap=issue_cap,
-                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier)
+                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier, unheld=unheld)
 
 
 def _analysis_cluster(c: Candidate, f: Mapping[str, Any]) -> str | None:
@@ -2487,8 +2515,10 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
           now: datetime | None = None, issue_cap: int | None = None, drafts: Drafts | None = None,
           confirmation: str | None = None,
           analyses_written: Collection[tuple[str, int, str]] | None = None,
-          earlier: Sequence[Mapping[str, Any]] = ()) -> list[dict[str, Any]]:
-    """SIL-B2, ISS-B7: the findings of one cause key go to one issue: a sighting on the running comment of the open
+          earlier: Sequence[Mapping[str, Any]] = (),
+          unheld: Collection[tuple[str, str]] = ()) -> list[dict[str, Any]]:
+    """OVL-B1: `unheld` are the (repository, cause key) pairs whose hold the filing did not get.
+    SIL-B2, ISS-B7: the findings of one cause key go to one issue: a sighting on the running comment of the open
     issue that holds one of their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate
     mutes, completed links a possible regression) one new issue for all of them; no count holds a sighting back.
     ISS-B9: issues are read from the label list, once per repository and state. A dry run
@@ -2527,6 +2557,11 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
                         **_stamp_fields([x])})
     if not dry_run:
         for i, p in enumerate(queued):
+            if unheld and p.get("op") == "create" and _entry_pair(p) in unheld:  # OVL-B1: nothing sent, kept waiting
+                outbox.add(_unmarked(p))
+                results.append({"op": "queued", "fingerprint": p.get("fingerprint"), "repo": p.get("repo"),
+                                "note": "cause_held"})
+                continue
             _redeliver(p, host, outbox, results, now, listed, issue_cap, counts, confirmation, pending=queued[i + 1:])
     groups: dict[tuple[str, str], list[Decision]] = {}
     keys_of: dict[str, set[str]] = {}
@@ -2564,8 +2599,13 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
 
         v = _decide(host, repo, key, ds, fps, listed, outbox, now, drafted, results, dry_run,
                     other_causes=_other_causes(groups, repo, key, ds), forced=plan.forced.get((repo, key)),
-                    followers=fl)
+                    followers=fl, held=(repo, key) not in unheld)
         if v.kind == "stop":
+            continue
+        if v.note == "cause_held":  # OVL-B1: no read, no send; the create waits with the note
+            outbox.add(v.p)
+            results += [{"op": "queued", "fingerprint": fp, "repo": repo, "note": "cause_held"} for fp in fps]
+            results += grouped(None)
             continue
         if dry_run:  # PBD-B9, PBD-B10, LFS-B9: what a filing decides, shown and drafted; no write
             rows = _dry_records(v, host, repo, key, ds, listed, issue_cap, now, counts, drafts)

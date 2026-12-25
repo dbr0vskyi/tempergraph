@@ -143,10 +143,10 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 5.1 | test | R6 | `plugins/tempergraph/engine/tests/conftest.py` | ICAP-AC17 | Autouse fixture points the hold's folder constant at a temporary one (`raising=False`, so the suite loads where the constant is missing) | | no test writes the machine's hold folder |
-| 5.2 | test | R6 | `plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py` | ICAP-AC17, OVL-AC1, OVL-AC2 | The order of #647 and #648 (wait runs out between read and create) leaves one issue and a `cause_held` entry; separate engine home folders share the hold; a waiting create's cause that cannot be held waits; issues read after the holds; lock files readable by all and not followed through a link | | |
-| 5.3 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/durability/lock.py` | | A hold on an empty lock file opened read-only without following a link, made readable by every account | | |
-| 5.4 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Module constant for the machine folder (`/tmp/tempergraph-loop-issue-cause`, `C:\ProgramData` on Windows; world-writable with sticky bit); hold all causes before any read; a cause not held sends nothing and queues with `cause_held` and no candidates; others go on | | |
+| 5.1 | test | R6 | `plugins/tempergraph/engine/tests/conftest.py` | ICAP-AC17 | Autouse fixture points the hold's folder constant at a temporary one (`raising=False`, so the suite loads where the constant is missing) | ✓ 2026-12-25 | no test writes the machine's hold folder |
+| 5.2 | test | R6 | `plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py` | ICAP-AC17, OVL-AC1, OVL-AC2 | The order of #647 and #648 (wait runs out between read and create) leaves one issue and a `cause_held` entry; separate engine home folders share the hold; a waiting create's cause that cannot be held waits; issues read after the holds; lock files readable by all and not followed through a link | ✓ 2026-12-25 | |
+| 5.3 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/durability/lock.py` | | A hold on an empty lock file opened read-only without following a link, made readable by every account | ✓ 2026-12-25 | |
+| 5.4 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Module constant for the machine folder (`/tmp/tempergraph-loop-issue-cause`, `C:\ProgramData` on Windows; world-writable with sticky bit); hold all causes before any read; a cause not held sends nothing and queues with `cause_held` and no candidates; others go on | ✓ 2026-12-25 | |
 
 ### Phase 6: What a mute holds
 
