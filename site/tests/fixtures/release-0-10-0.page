@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="tempergraph">
 <meta property="og:image" content="https://tempergraph.dev/assets/social-preview.png">
-<meta property="og:image:alt" content="The tempergraph logo, a hammer and anvil on a tile striped in steel's temper colours">
+<meta property="og:image:alt" content="tempergraph, an open-source workflow engine for AI agents. A drawing of a draft that a script checks and a second AI sends back.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@dbr0vskyi">
 <meta name="twitter:creator" content="@dbr0vskyi">
