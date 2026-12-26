@@ -81,7 +81,7 @@ tempergraph is an opinionated Python engine on [LangGraph](https://github.com/la
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-dark.svg">
-    <img src="assets/how-it-works-light.svg" alt="How a run flows: good outcome, then for each step: step, deterministic checks, independent judge and gate; then the outcome gate and done. A failed check skips the judge. The gate retries the step with the findings, sends the run back to an earlier step or moves to the next step, and pauses for a person when the judge cannot verify, the step is blocked, a budget is spent or approval is needed; the outcome gate sends the run back to the step that serves an unmet criterion and pauses for sign-off. The person proceeds, retries, goes back, rewinds or stops. Every finished run's record feeds the self-improvement loop, whose measured changes a person merges." width="100%">
+    <img src="assets/how-it-works-light.svg" alt="How a run flows. A good outcome is stated first. Each step, an agent or a script, goes through a check, a judge and a gate; a failed check skips the judge. The gate, a rule, moves to the next step, tries again or goes back to an earlier step, and asks you when the judge can’t tell, the step is blocked, the tries are spent or your approval is needed. The outcome gate judges the whole result: it sends the run back when a criterion isn’t met and can ask for your sign-off. You go on, try again, go back or stop the run. The record of a finished run goes to a review that finds causes." width="100%">
   </picture>
 </p>
 
