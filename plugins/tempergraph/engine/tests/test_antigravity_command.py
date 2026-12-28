@@ -294,3 +294,25 @@ def test_agc_ac7_no_credential_handling():  # AGC-AC7; AC 8
     for _f, r in accepted():
         text = repr(r).lower()
         assert "home" not in text and "token" not in text and "credential" not in text
+
+
+def test_eag_ac23_user_mode_keeps_the_operators_home_and_gives_deny_rules_by_settings(monkeypatch, tmp_path):
+    # EAG-AC23 (EAG-B11), with AGC-AC2 and AGC-AC3: a planted home folder stays as it was and is named nowhere
+    home = tmp_path / "operator-home"
+    (home / "config").mkdir(parents=True)
+    (home / "config" / "settings.json").write_text('{"permissions":{"deny":["read_file(*)"]}}')
+    (home / "notes.txt").write_text("PLANTED-HOME-CONTENT")
+    for path in home.rglob("*"):
+        os.utime(path, (1_000_000_000, 1_000_000_000))
+    before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in home.rglob("*") if p.is_file()}
+    monkeypatch.setenv("HOME", str(home))
+
+    for built in (build(capabilities=("read",)), build(read_only=True)):
+        assert not mod.is_refusal(built)
+        args = list(built.arguments)
+        text = args[args.index("--settings") + 1]
+        assert json.loads(text)["permissions"]["deny"] == DENY
+        assert built.settings == {"permissions": {"deny": DENY}}
+        assert str(home) not in repr(built) and "PLANTED" not in repr(built)
+    after = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in home.rglob("*") if p.is_file()}
+    assert after == before
