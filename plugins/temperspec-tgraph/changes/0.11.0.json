@@ -47,6 +47,25 @@
       "line": "A failed suite runs only its failing tests again, here and at the base, and names them; a short declared command runs first.",
       "group": "Code gate and outcome gate",
       "note": "Where a `test_file_failures` entry of `tempergraph.commands.json` declares `names` and `run_named`, a command that fails 1 to 10 tests has those tests run a second time by name. A test that passes then is named as failed once and passed once, and a command whose tests all do passes. A test that fails again is run alone at the base commit; the whole command runs there only where the names cannot be used. In `run_named`, `{command}` is the command of the entry, as `test_file_commands` lists it. A command with a further word after it that is no existing file or folder (such as `-W error`) is compared whole. The evidence names up to 5 failing tests, leaves out first those that fail at the base and says which named ones fail there. A comparison not made for lack of time says that the cause is not known and does not ask for a code change; a command killed at its own limit is told to find out whether the change makes it hang. The pull request description counts the tests that failed once and passed once, with no name. The check keeps the counts of failed, passed-again and failing-at-base tests. A command listed in `run_first` runs before the `long_commands` of its folder, and while it fails they are not started."
+    },
+    {
+      "id": "E0.11.0-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code and phase prompts tell the session to let a test carry a criterion's id only if it fails when any result of that criterion is absent",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-code-carries"
+      ],
+      "line": "A test that carries a criterion's id is now written to check everything that criterion says.",
+      "group": "Code gate and outcome gate",
+      "note": "The code and phase prompts now tell the session to let a test carry a criterion's id only if the test fails when any result, case or clause of that criterion is absent. The session opens the criterion's own text first, and keeps to the same rule when it adds an id to a test it already wrote. This answers the code gate's comparison of a tagged test with the criterion's text."
     }
   ],
   "release": {

@@ -114,14 +114,15 @@ def uncarried(ids: Any, folder: Path = TESTS) -> list[str]:
     return sorted(i for i in ids if i not in seen)
 
 
-def test_gcr_ac1_ac_1_no_gate_criterion_and_no_brief_holds_a_package_fact() -> None:  # GCR-AC1, AC 1
+def test_gcr_ac1_ac_1_no_gate_criterion_and_no_brief_holds_a_package_fact() -> None:  # GCR-AC1, AC 1, AC 3
     held = all_facts()
     # 26 rows of a section 7 from the first change, 3 from the triage preview (ts-tri-preview, ts-tri-previewed,
     # ts-tri-example) and 4 from the base failure answered once (ts-code-empty, -signature, -answered, -eachgate) and 1 from the lean tests (ts-code-onetest); the 27th, `ts-rev-step`, is stated by IRV-B9, IRV-B10 and IRV-B27 of the review spec
     # and 1 from the reading step's limit (ts-tri-told): the count of package facts agrees with the specs (AC 7)
     # and 3 from a comparison that finds no time: ts-code-basetime, ts-code-notime and ts-code-late (AC 10)
     # and 1 for a gate run killed at its limit: ts-code-hang
-    assert len(held) == 39
+    # and 1 for the criterion-id rule of the prompts: ts-code-carries
+    assert len(held) == 40
     facts = {*held, "ts-rev-step"}
     assert facts_in_outcome(outcome(), facts) == []
     for brief in sorted((ROOT / "judges").glob("*.md")):
