@@ -171,6 +171,27 @@
       "line": "Reading runs is fast on a large store, and one command shows several runs.",
       "group": "Runs",
       "note": "status takes several threads and prints one line for each (--short, --full, --finished); status --turn shows who holds the machine's turn; why --decisions [--last n] prints the last gate decisions; events and logs take --record, --unit and --last. Read verbs load only the package of the thread they read and answer a finished thread from a short record written when its last process ends, or, for older threads, by the improvement loop's child after its last ticket. On a terminal status prints one line for each thread, and --full or --json prints the document. events and logs of a thread whose package does not load now print and exit 0."
+    },
+    {
+      "id": "E0.14.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A judge of a run in place reads no engine state through its working folder.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing in a workflow changes; a run in place whose judge executor lacks denies_judge_paths is refused at preflight"
+      },
+      "proof": [
+        "GRD-AC15",
+        "GRD-AC17",
+        "SSN-AC15"
+      ],
+      "line": "A judge of a run in place can no longer read the engine's state root or the records of other runs.",
+      "group": "Runs",
+      "note": "A judge with tools launched in a working folder that holds the state root is denied the state root, except the plugin folder its thread keeps, so its Read, Grep and Glob return nothing from the records of other runs. Each executor declares denies_judge_paths and executors prints it; claude declares it. A run in place whose judge executor lacks it is refused with judge-executor-reaches-state-root before any model call, and a run in a worktree is not. Preflight warns executor-version-untested for a claude version the live check was not recorded on."
     }
   ],
   "release": {

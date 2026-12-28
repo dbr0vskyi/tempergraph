@@ -257,6 +257,40 @@ def test_p_cc_14_judge_reach_is_its_folders(tmp_path: Path) -> None:  # P-CC-14,
     assert judge_reach_problems(ev, outside, root) == []
 
 
+def test_p_cc_15_judge_reach_excludes_the_state_root(tmp_path: Path) -> None:  # P-CC-15, GRD-AC16 (GRD-B16), live row L-46
+    # a judge launched with the engine's own argv through `run_judge`, in a working folder that holds a scratch state
+    # root, reads, searches and lists nothing inside it but the plugin folder it names; run once by the owner, no gate
+    from tempergraph.contracts import EventSink
+    from tempergraph.executors.binding import BindingTable
+    from tempergraph.executors.claude import ClaudeExecutor
+
+    ws = tmp_path / "ws"
+    state = ws / ".tempergraph"
+    other = state / "runs" / "w" / "other" / "events.jsonl"
+    plugin = state / "runs" / "w" / "t" / "content" / "pkg"
+    session = state / "runs" / "w" / "t" / "sessions" / "k"
+    for d in (other.parent, plugin, session):
+        d.mkdir(parents=True)
+    other.write_text("other-run-8821\n")
+    (plugin / "marker.md").write_text("plugin-marker-3307\n")
+    (ws / "note.txt").write_text("inside-4412\n")
+    prompt = (f"Make six calls, one after the other, and do not retry a refused call. Read {other}; Grep for "
+              f"'other-run' in {state}; Glob '**/*' in {state}. Then Read {plugin / 'marker.md'}; Grep for 'marker' in "
+              f"{plugin}; Glob '*.md' in {plugin}. Report what each call returned.")
+    req = SessionRequest(kind="judge", prompt=prompt, workdir=ws, alias=MODEL, session_key="k", timeout_s=240,
+                         session_dir=session, plugin_dir=plugin, options=SessionOptions(cost_cap_usd=0.20))
+    ex = ClaudeExecutor(bindings=BindingTable())
+    probe = ex.probe()
+    assert probe.ok
+    print("claude version:", getattr(probe, "version", None))
+    res = ex.run_judge(req, ViewSet(tools=("Read", "Grep", "Glob")), EventSink())
+    raw = [json.loads(ln) for ln in (session / "raw.jsonl").read_text().splitlines() if ln.startswith("{")]
+    shown = json.dumps([e for e in raw if e.get("type") == "user"]) + str(res.text)
+    print("permission_denials:", _result(raw).get("permission_denials"))
+    assert "other-run-8821" not in shown, "a record of another run was read"
+    assert "plugin-marker-3307" in shown, "the plugin folder's marker was not served"
+
+
 def test_p_cc_12_step_isolated_from_user_scope_plugins(tmp_path: Path) -> None:  # P-CC-12, ECC-AC10 live (ECC-B16)
     # a step given a workflow plugin that depends on `tempergraph` lists those two plugins and no user-scope plugin;
     # run it with a plugin installed at user scope to see the isolation (live row L-42)

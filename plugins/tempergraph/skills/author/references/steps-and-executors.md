@@ -23,6 +23,7 @@ Run `tempergraph executors`. For each step, read the chosen executor's `capabili
 
 - `reports_cost`: whether cost is reported or only estimated
 - `restricts_judge_tools`: whether the judge can run on the same executor
+- `denies_judge_paths`: whether a run in place can use the executor as its judge, because the launch can hold the judge out of the state root
 - `session_options`: which caps (cost, turns, fallback) are available
 - `hosts_authoring_surface`: whether skills and agents work there
 - `compat`: whether this executor version was tested
