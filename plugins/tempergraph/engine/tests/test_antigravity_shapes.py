@@ -684,7 +684,7 @@ def test_an_error_result_holds_a_plain_string_and_no_typed_error_field_AGO_AC7()
     for name in ("s07-error-no-init.jsonl", "s08-error-empty-conversation.jsonl", "s14-error-plain-form.json"):
         stream, _ = load(AGY / "observed" / name)
         (obj,) = [json.loads(raw) for _, raw in stream]
-        result = obj["result"] if "result" in obj else obj
+        result = obj.get("result", obj)
         assert isinstance(result["error"], str), name
         assert result["finished_reason"] == "error", name
         assert not [k for k in result if k != "error" and ("type" in k or "code" in k)], name

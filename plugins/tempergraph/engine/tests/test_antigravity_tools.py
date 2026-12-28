@@ -57,8 +57,10 @@ def spec_never_granted() -> set[str]:
     sentences = [ln for ln in text.splitlines() if ln.startswith("WHEN the executor declares the tools it never grants")]
     for sentence in sentences:
         assert "SHALL include these" in sentence
-        after = sentence.partition("SHALL include these")[2].partition(":")[2]
-        # a name followed by a parenthesis is a name with its reason; spans of the reasons are not names
+        rest = sentence.partition("SHALL include these")[2]
+        # the colon that ends the clause is the first one outside a code span (`mcp:` holds one inside)
+        outside = re.sub(r"`[^`]*`", lambda span: "_" * len(span.group(0)), rest)
+        after = rest[outside.index(":") + 1:]
         names |= set(re.findall(r"`([^`]+)`", after))
     return names
 
