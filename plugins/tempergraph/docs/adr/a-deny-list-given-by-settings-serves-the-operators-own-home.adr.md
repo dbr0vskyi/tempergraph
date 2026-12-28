@@ -2,6 +2,8 @@
 
 Stands beside [`isolated-config-home-for-antigravity`](isolated-config-home-for-antigravity.adr.md), which decides the isolated session home; this record decides what a `--settings` deny list serves.
 
+Status: proposed. The operating agent proposes it; the owner has not decided it.
+
 ## Context
 
 [The accepted record](isolated-config-home-for-antigravity.adr.md) rests on `agy` offering no flag that gives settings for one invocation, and says to revisit when `agy` documents per-invocation settings. The official command reference now lists `--settings`, and a proof of concept on `agy` 1.5.15 gave a deny list through it in the operator's own home (issue #86). This record decides what that flag serves. It does not replace [the accepted record](isolated-config-home-for-antigravity.adr.md): no part of that decision changes.
