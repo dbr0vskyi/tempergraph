@@ -10,9 +10,11 @@ from typing import Any
 
 import pytest
 
+from tempergraph import executor_compat
 from tempergraph.constants import ExitCode
-from tempergraph.contracts import Capabilities
+from tempergraph.contracts import Capabilities, ProbeReport
 from tempergraph.executors.capabilities import CLAUDE, DECLARED
+from tempergraph.executors.preflight import judge_reach_findings, preflight
 from tempergraph.executors.standins import ScriptedExecutor, standin
 from tempergraph.run.runner import resume
 
@@ -72,6 +74,34 @@ def test_grd_ac17_a_resume_of_a_run_in_place_is_refused_the_same_way(repo: Path)
     out = resume(place, "T-1", repo, registry(ex), decision="retry", settings=NO_SLEEP)
     assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
     assert ex.calls == []
+
+
+def _reach_report(version: str, *, ok: bool = True, in_place: bool = True) -> tuple[Any, ScriptedExecutor]:
+    ex = standin("claude", probe_report=ProbeReport(ok=ok, version=version, reason="ok" if ok else "not_found"))
+    rep = preflight(two_step(), registry(ex))
+    judge_reach_findings(rep, registry(ex), in_place=in_place)
+    return rep, ex
+
+
+def _untested(rep: Any) -> list[Any]:
+    return [w for w in rep.warnings if w.code == "executor-version-untested" and "judge reach" in w.message]
+
+
+def test_grd_ac18_a_version_the_reach_was_not_recorded_on_is_flagged_in_place(
+        monkeypatch: pytest.MonkeyPatch) -> None:  # GRD-AC18
+    rep, ex = _reach_report("9.9.9")
+    found = _untested(rep)
+    assert len(found) == 1 and "9.9.9" in found[0].message
+    assert ex.calls == []
+    # a version the table lists as recorded gives no such warning
+    table = {"claude": {**executor_compat.table()["claude"], "judge_reach_recorded": ["9.9.9"]}}
+    monkeypatch.setattr(executor_compat, "table", lambda: table)
+    assert _untested(_reach_report("9.9.9")[0]) == []
+
+
+def test_grd_ac18_no_flag_in_a_worktree_or_for_a_failed_probe() -> None:  # GRD-AC18
+    assert _untested(_reach_report("9.9.9", in_place=False)[0]) == []
+    assert _untested(_reach_report("9.9.9", ok=False)[0]) == []
 
 
 @pytest.mark.parametrize("mode", ["worktree"])

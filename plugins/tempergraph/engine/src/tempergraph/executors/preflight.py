@@ -48,6 +48,11 @@ def judge_reach_findings(rep: PreflightReport, registry: Registry, *, in_place: 
     paths is refused, because its judge's working folder holds the state root. No model call is made."""
     if not in_place:
         return
+    for name in dict.fromkeys(rep.judges.values()):  # a CLI version the reach was not recorded on
+        p = rep.probes.get(name)
+        flag = executor_compat.reach_finding(name, p.version) if p is not None and p.ok else None
+        if flag is not None and flag not in rep.warnings:
+            rep.warnings.append(flag)
     for unit, name in rep.judges.items():
         if not registry.get(name).capabilities().denies_judge_paths:
             rep.refusals.append(Finding("judge-executor-reaches-state-root", unit,

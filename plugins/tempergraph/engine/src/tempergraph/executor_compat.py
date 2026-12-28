@@ -50,7 +50,18 @@ def row(executor: str, version: str | None) -> dict[str, Any]:
 def finding(executor: str, version: str | None) -> Finding | None:
     """For preflight: a warning when the probed version lies outside the recorded range."""
     r = row(executor, version)
-    if r["state"] == "outside":
-        return Finding("executor-version-untested", None, f"{executor} {version} is outside the versions its facts "
+    if r["state"] == "outside":        return Finding("executor-version-untested", None, f"{executor} {version} is outside the versions its facts "
                        f"were recorded for ({r['range']}); capabilities are projected", "warning")
     return None
+
+
+def reach_finding(executor: str, version: str | None) -> Finding | None:
+    """GRD-B17: a warning when the executor lists the versions its judge reach was recorded on and this one is not
+    among them. An executor with no such list, or an empty version, gives none."""
+    t = table().get(executor)
+    if t is None or "judge_reach_recorded" not in t or not version:
+        return None
+    if version in t["judge_reach_recorded"]:
+        return None
+    return Finding("executor-version-untested", None, f"{executor} {version}: the judge reach was not recorded on this "
+                   "version, so a judge in the repository itself may read the state root", "warning")
