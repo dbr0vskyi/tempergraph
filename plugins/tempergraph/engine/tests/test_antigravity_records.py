@@ -17,8 +17,8 @@ RESEARCH = DOCS / "research" / "antigravity-cli-headless.rsrch.md"
 MAIN_SPEC = DOCS / "specs" / "executor-antigravity.spec.md"
 NEW_RECORD = DOCS / "adr" / "a-deny-list-given-by-settings-serves-the-operators-own-home.adr.md"
 ACCEPTED_RECORD = DOCS / "adr" / "isolated-config-home-for-antigravity.adr.md"
-SPECS = ("executor-antigravity", "executor-antigravity-command", "executor-antigravity-outcome",
-         "executor-antigravity-tools")
+SPECS = ("executor-antigravity", "executor-antigravity-command", "executor-antigravity-gatekeeper",
+         "executor-antigravity-outcome", "executor-antigravity-tools")
 
 
 def probe_rows() -> dict[int, str]:
@@ -78,6 +78,7 @@ def test_ac6_the_records_stand_beside_each_other_and_hooks_stay_an_open_question
 
 @pytest.mark.parametrize("name", SPECS)
 def test_ac8_each_spec_of_the_executor_stays_within_400_lines_and_30_720_bytes(name: str):
+    # AC 8; AC 7 (task ag7): the gatekeeper spec stands in the same guard
     path = DOCS / "specs" / f"{name}.spec.md"
     assert len(path.read_text(encoding="utf-8").splitlines()) <= 400
     assert path.stat().st_size <= 30_720

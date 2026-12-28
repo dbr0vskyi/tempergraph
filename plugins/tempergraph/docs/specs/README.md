@@ -17,6 +17,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [executor-antigravity-outcome.spec.md](executor-antigravity-outcome.spec.md) AGO (and EAG-B6, EAG-B14 split from executor-antigravity): the outcome of one `agy` session from its events, exit code and first error line, its marks and its class word.
 - [executor-antigravity-command.spec.md](executor-antigravity-command.spec.md) AGC: the arguments, working directory and per-session settings of an `agy` session for a step and for a read-only session, what they leave unenforced, the capabilities with no tool name and the refusal of a confinement the tool cannot give.
 - [executor-antigravity-tools.spec.md](executor-antigravity-tools.spec.md) AGT: the two sets of names `agy` gives its tools, the pairs between them and the tools the executor never grants a session.
+- [executor-antigravity-gatekeeper.spec.md](executor-antigravity-gatekeeper.spec.md) AGK: the PreToolUse hook of an isolated `agy` session: what it denies by the name a call carries, how it fails closed, what its decision log holds and how it starts.
 - [workspace-and-concurrency.spec.md](workspace-and-concurrency.spec.md) WSP: state root, shapes of parallel work, writers, batches.
 - [security.spec.md](security.spec.md) SEC: launch rules, scrubbing, publish boundary.
 - [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.

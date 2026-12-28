@@ -224,6 +224,34 @@
       "line": "The prompt audit accepts both sets of Antigravity tool names and flags a tool it never grants; the executor still cannot be chosen.",
       "group": "Groundwork, not built yet",
       "note": "For a step on the Antigravity executor, a prompt that names a tool of its tool list or the step-side name of a pair is no longer reported as naming another executor's tool, and a prompt that names a tool the executor never grants, such as a name that starts with the browser prefix it declares, is reported with the reason the declaration gives. The names and reasons are read from the declaration when the audit runs, so a change to the table changes what is accepted. The findings for a claude step are the same, and a name that no executor's tool map holds is still not flagged. The executor is not registered, so no run or setting changes."
+    },
+    {
+      "id": "E0.14.0-11",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine holds the Antigravity gatekeeper hook, a guard that denies the tools a session may not use, fails closed and logs no argument, tested on recorded hook input; the executor still cannot be chosen.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no registered executor reaches the guard and no verb prints it; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGK-AC1",
+        "AGK-AC2",
+        "AGK-AC3",
+        "AGK-AC4",
+        "AGK-AC5",
+        "AGK-AC6",
+        "AGK-AC7",
+        "AGK-AC8",
+        "AGK-AC9",
+        "AGK-AC10"
+      ],
+      "line": "The Antigravity executor now has a tested guard that denies unlisted tools and fails closed; it still cannot be chosen.",
+      "group": "Groundwork, not built yet",
+      "note": "The engine now holds the gatekeeper hook of the isolated Antigravity session: a small command that is given each tool call, denies a tool the session may not use or a call it cannot read, fails closed on any error of its own, and logs only the tool's name and its decision, never an argument. A test runs it on recorded hook input, and another measures that it starts within twenty times a bare interpreter start. No executor registers it and the Antigravity executor still cannot be chosen, so no run, setting or document changes."
     }
   ],
   "release": {
