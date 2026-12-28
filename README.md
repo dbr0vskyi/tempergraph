@@ -6,7 +6,7 @@
 
 **Tempered rails for AI workflows.**
 
-Build AI workflows you can trust: state the good outcome first, check every step against it, and temper the workflow over repeated runs until it holds up without you watching.
+An open-source workflow engine for AI agents. You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you. You decide what good means.
 
 ![status: pre-release](https://img.shields.io/badge/status-pre--release-C9773A)
 ![python 3.11+](https://img.shields.io/badge/python-3.11%2B-4A7FC1)
@@ -71,9 +71,9 @@ Chaining model calls is easy. Trusting the result is not. Most AI workflows chec
 tempergraph is an opinionated Python engine on [LangGraph](https://github.com/langchain-ai/langgraph) that builds the practices of careful AI engineering into the framework, so people who are not AI-engineering experts still end up with workflows that behave well:
 
 - **Outcome first.** Every workflow states what a good result is, as criteria that a check, a judge or a person verifies. Anything unverified is shown as unverified.
-- **Rules before models.** Deterministic checks run first. An independent judge, which cannot see the step's reasoning or edit its work, covers what rules cannot express. The verdict comes from a rule, not from a model's mood.
+- **Rules before models.** Deterministic checks run first. An independent judge covers what rules cannot express. It cannot edit the work or see how the agent got there; the agent's own report reaches it only as claims to verify. The verdict comes from a rule, not from a model's mood.
 - **Verdicts drive the graph.** Retries, trips back to an earlier step and pauses for a person are graph edges, each with a budget.
-- **People decide pauses.** An agent can relay a person's decision but never makes one, and one command lists everything waiting on a person.
+- **Pauses are answered on the record.** A person answers, or an agent you put in charge, which must give its reason. One command lists everything that waits.
 - **Tempered over time.** Self-improvement, observability, cost tracking and reports are part of the engine, not add-ons ([below](#built-in-not-bolted-on)).
 
 ## How it works
@@ -81,7 +81,7 @@ tempergraph is an opinionated Python engine on [LangGraph](https://github.com/la
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-dark.svg">
-    <img src="assets/how-it-works-light.svg" alt="How a run flows: good outcome, then for each step: step, deterministic checks, independent judge and gate; then the outcome gate and done. A failed check skips the judge. The gate retries the step with the findings, sends the run back to an earlier step or moves to the next step, and pauses for a person when the judge cannot verify, the step is blocked, a budget is spent or approval is needed; the outcome gate sends the run back to the step that serves an unmet criterion and pauses for sign-off. The person proceeds, retries, goes back, rewinds or stops. Every finished run's record feeds the self-improvement loop, whose measured changes a person merges." width="100%">
+    <img src="assets/how-it-works-light.svg" alt="How a run flows. A good outcome is stated first. Each step, an agent or a script, goes through a check, a judge and a gate; a failed check skips the judge. The gate, a rule, moves to the next step, tries again or goes back to an earlier step, and asks you when the judge can’t tell, the step is blocked, the tries are spent or your approval is needed. The outcome gate judges the whole result: it sends the run back when a criterion isn’t met and can ask for your sign-off. You go on, try again, go back or stop the run. The record of a finished run goes to a review that finds causes." width="100%">
   </picture>
 </p>
 
@@ -221,6 +221,7 @@ The marketplace also carries:
 | Guide | Covers |
 |---|---|
 | [Getting started](plugins/tempergraph/docs/guides/getting-started.guide.md) | Requirements, install, preparing a repository, a first run |
+| [Workflows, agents and the dial](plugins/tempergraph/docs/guides/workflows-and-agents.guide.md) | What code decides, what an agent decides, and the kinds of step |
 | [Running workflows](plugins/tempergraph/docs/guides/running-workflows.guide.md) | Checking and starting runs, exit codes, pauses, reruns, logs and cost |
 | [Authoring workflows](plugins/tempergraph/docs/guides/authoring-workflows.guide.md) | The outcome-first interview, verification, the package layout, revisions |
 | [Improving workflows](plugins/tempergraph/docs/guides/improving-workflows.guide.md) | Labels, judge calibration, proposals and trials, dev and stable mode |

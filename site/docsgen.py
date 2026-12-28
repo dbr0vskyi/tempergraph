@@ -45,8 +45,9 @@ class Markdown:
     """The markdown the guides use: headings, paragraphs, lists, fenced code, tables, quotes, inline code, links,
     bold and italics. `link(href)` rewrites each link target."""
 
-    def __init__(self, link: object) -> None:
+    def __init__(self, link: object, picture: object = None) -> None:
         self.link = link
+        self.picture = picture or (lambda alt, src: f'<img src="{html.escape(src)}" alt="{alt}">')
         self.headings: list[tuple[int, str, str]] = []  # (level, id, text)
 
     def inline(self, text: str) -> str:
@@ -136,6 +137,11 @@ class Markdown:
                     quote.append(lines[i][1:].strip())
                     i += 1
                 out.append(f"<blockquote><p>{self.inline(' '.join(quote))}</p></blockquote>")
+                continue
+            picture = re.match(r"^!\[([^\]]*)\]\(([^)\s]+)\)\s*$", line)
+            if picture and not para:
+                out.append(self.picture(html.escape(picture.group(1)), picture.group(2)))
+                i += 1
                 continue
             if not line.strip():
                 flush()
@@ -249,7 +255,20 @@ def guide_pages(nav: dict, problems: list[str]) -> list[Page]:
             kind = "tree" if target.is_dir() else "blob"
             return f"{GITHUB}{kind}/main/{rel}" + (f"#{url.fragment}" if url.fragment else "")
 
-        m = Markdown(link)
+        def picture(alt: str, name: str, here: Path = src) -> str:
+            """A guide's diagram, drawn into the page: the wide form and, for a phone, NAME-tall.svg. Inside the page
+            it takes the colours of site/assets/line.css, so its own style and white ground are left out."""
+            forms = []
+            for file, form in ((name, "l-wide"), (name.replace(".svg", "-tall.svg"), "l-tall")):
+                path = here.parent / file
+                if not path.exists():
+                    problems.append(f"docs: {here.name} shows {file}, which does not exist")
+                    return ""
+                svg = re.sub(r"<style>.*?</style>\n|<rect class=\"l-bgr\"[^>]*/>\n", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
+                forms.append(svg.replace("<svg ", f'<svg class="l-graph {form}" aria-hidden="true" ', 1).strip())
+            return f'<div class="l-draw" role="img" aria-label="{alt}">' + "".join(forms) + "</div>"
+
+        m = Markdown(link, picture)
         body = m.render(md)
         pages.append(Page(f"docs/{g['slug']}/", g.get("title") or (h1.group(1) if h1 else g["slug"]),
                           g.get("description") or first_paragraph(md), body, "Guides",

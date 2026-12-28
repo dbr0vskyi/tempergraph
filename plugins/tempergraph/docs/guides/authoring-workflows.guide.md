@@ -64,6 +64,8 @@ Passing means "ready to run and be measured", not "trusted". The workflow starts
 
 ## What a package looks like
 
+![The files of the release-notes package and what each is: the Python file is the graph with its steps, order and limits; the prompt is what the agent is told; checks.py is what a script tests; the judge file is what the judge is told; outcome.json is what a good result is; evals holds cases that test the checks and judges; tempergraph.json gives its name and where it starts.](diagrams/package.svg)
+
 A workflow is a Claude Code plugin whose name ends in `-tgraph`, with a Python part. The two examples in this repository are the best reference: [`release-notes-tgraph`](../../../release-notes-tgraph) is the smallest package, and [`doc-refresh-tgraph`](../../../doc-refresh-tgraph) adds a script, a route on a value, a trip back, an approval and a finalizer.
 
 | Path | Holds |
@@ -109,7 +111,7 @@ A complexity switch picks a short path for a small task and the detailed path fo
 
 ## Ask, wait and work side by side
 
-`Ask` puts typed questions to a person and hands the answers to later steps. `Wait` holds the run until an outside value arrives that its check accepts. `Parallel` runs read-only steps side by side and goes on when all have passed. A step with `self_check=True` may run its gate's check before it ends, up to three times, so it can fix what the check would find. In such a preview the engine does not start a command the thread's records say cannot finish inside it: the run comes back not started with `left_to_gate` true, and the gate's own check starts it after the session. A check that reports such a run, or one killed at its limit in a preview, as a `maybe` finding and not a `fail` keeps the preview from telling the session that its change failed.
+`Ask` puts typed questions to a person and hands the answers to later steps. `Wait` holds the run until an outside value arrives that its check accepts. `Parallel` runs steps side by side, gives each one that writes its own copy of the repository, and goes on when all have passed. A step with `self_check=True` may run its gate's check before it ends, up to three times, so it can fix what the check would find. In such a preview the engine does not start a command the thread's records say cannot finish inside it: the run comes back not started with `left_to_gate` true, and the gate's own check starts it after the session. A check that reports such a run, or one killed at its limit in a preview, as a `maybe` finding and not a `fail` keeps the preview from telling the session that its change failed.
 
 ## Revise a workflow
 

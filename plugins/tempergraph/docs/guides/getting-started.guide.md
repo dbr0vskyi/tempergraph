@@ -14,6 +14,8 @@ Every step runs on Claude Code. The other executors are designed but not built y
 
 ## The parts, in four words
 
+![You ask Claude Code, or type the command yourself. tempergraph reads the workflow folder, walks its graph, starts a fresh Claude Code session for each agent step or judge, and saves state and records in .tempergraph. After the run a review session reads the records.](diagrams/architecture.svg)
+
 - The **engine** is the `tempergraph` command. It runs workflows and keeps the state of every run.
 - A **plugin** is a package Claude Code installs. The `tempergraph` plugin carries the engine's installer and the skills that let you drive it in plain words.
 - A **workflow package** is a plugin whose name ends in `-tgraph` (`temperspec-tgraph`, `release-notes-tgraph`). It holds one workflow.
@@ -87,7 +89,7 @@ tempergraph run release-notes v1.2
 
 `--check` prints a JSON status. `ok` means go; `error` lists refusals with their fix (`executor-probe-failed … signed_out` means the sign-in above). The same two commands work for any workflow in `tempergraph list`; for temperspec see [its page](https://tempergraph.dev/temperspec/#start).
 
-A run spends money on Claude Code sessions: one per step attempt plus one per judge. Each run has a cost cap; see `tempergraph config show <workflow>`.
+A run spends money on Claude Code sessions: one per step attempt plus one per judge. No spending cap is set by default: set one with `--run-cost-cap`, or see `tempergraph config show <workflow>`.
 
 A run that stops with exit 3 is waiting for you: `tempergraph attention` says what waits, and [Running workflows](running-workflows.guide.md) shows how to answer. `tempergraph status <thread>` and `tempergraph report` show how a run ended and what it cost.
 
