@@ -82,6 +82,45 @@ ANTIGRAVITY = Capabilities(
     unattended_credentials=frozenset({"api_key"}),  # `interactive_login` is refused until P-SCH-3 confirms it (TCK-B19)
 )
 
+# The two sets of tool names of `agy` and what the table says of them (AGT-B1 to AGT-B9, EAG-B9). Every entry of the
+# `antigravity` tool map but the MCP one gives list names, the names of the tool list of `init`; the MCP entry is the
+# spelling of a permission rule and is of neither set. They are constants and not fields of `Capabilities`, so the
+# `executors` verb prints what it printed.
+ANTIGRAVITY_TOOL_SETS: dict[str, str] = {
+    **dict.fromkeys((k for k in ANTIGRAVITY.tool_map if k != "mcp:*"), "list"),
+    "mcp:*": "rule-spelling",
+}
+
+# the pairs `(list name, step name)` of a tool seen under both names (AGT-B2); a name in no pair was seen under one name
+ANTIGRAVITY_TOOL_PAIRS: tuple[tuple[str, str], ...] = (
+    ("view_file", "read_file"),
+    ("write_to_file", "write_file"),
+    ("run_command", "run_command"),
+)
+
+# the tools never granted to a session whatever its capabilities, each with its reason (AGT-B4 to AGT-B9)
+ANTIGRAVITY_NEVER_GRANTED: dict[str, str] = {
+    "run_workflow": "runs arbitrary Python",
+    "notebook_execution": "runs notebook cells",
+    "execute_browser_javascript": "runs script in a browser",
+    "send_command_input": "sends input to a command already running",
+    "sed_file": "edits files by script outside the edit and write capabilities",
+    "notebook_edit": "edits notebooks outside the edit and write capabilities",
+    "generate_image": "creates or edits image files",
+    "browser_*": "every tool that drives a browser reaches the network",
+    "call_mcp_tool": "calls an MCP tool by name outside the declared mcp capabilities",
+    "list_resources": "reads from an MCP server outside the declared mcp capabilities",
+    "read_resource": "reads from an MCP server outside the declared mcp capabilities",
+    "define_subagent": "creates an agent with tools the engine did not grant",
+    "manage_subagents": "lists or ends agents outside the step",
+    "send_message": "sends a message to other agents",
+    "schedule": "sets timers and cron jobs that outlive the session",
+    "manage_task": "acts on background tasks that outlive the step",
+    "ask_question": "asks a person, and nobody answers during a run",
+    "ask_permission": "asks a person, and nobody answers during a run",
+    "ask_custom_permission": "asks a person, and nobody answers during a run",
+}
+
 DECLARED: dict[str, Capabilities] = {c.name: c for c in (CLAUDE, AGENT_SDK, MESSAGES_API, ANTIGRAVITY)}
 
 

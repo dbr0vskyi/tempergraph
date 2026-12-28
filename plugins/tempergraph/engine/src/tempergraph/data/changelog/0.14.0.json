@@ -171,6 +171,37 @@
       "line": "Reading runs is fast on a large store, and one command shows several runs.",
       "group": "Runs",
       "note": "status takes several threads and prints one line for each (--short, --full, --finished); status --turn shows who holds the machine's turn; why --decisions [--last n] prints the last gate decisions; events and logs take --record, --unit and --last. Read verbs load only the package of the thread they read and answer a finished thread from a short record written when its last process ends, or, for older threads, by the improvement loop's child after its last ticket. On a terminal status prints one line for each thread, and --full or --json prints the document. events and logs of a thread whose package does not load now print and exit 0."
+    },
+    {
+      "id": "E0.14.0-9",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine states the Antigravity `agy` tool names, their pairs and the tools it never grants, and what each recorded result shape was seen as, in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no registered executor reaches the declaration and no verb prints it; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGT-AC1",
+        "AGT-AC2",
+        "AGT-AC3",
+        "AGT-AC4",
+        "EAG-AC8",
+        "EAG-AC19",
+        "EAG-AC20",
+        "EAG-AC21",
+        "EAG-AC22",
+        "EAG-AC23",
+        "AGO-AC7",
+        "AGO-AC13",
+        "AGO-AC15"
+      ],
+      "line": "The engine states Antigravity's tool names, pairs and never-granted tools, and its recorded shapes, in a test only; there is no user-visible change.",
+      "group": "Groundwork, not built yet",
+      "note": "The capability table beside the Antigravity entry now says which of the two sets of tool names each entry uses, holds the pairs seen under both names, and lists the tools never granted to a session with a reason each, and a test pins that list to the specification. The fixtures' README gives each observed result shape its version and date and each assumed one its source, and a test scans it and the fixtures for a machine path, an address or a key. No executor registers any of it and no verb prints it, so no run, setting or document changes."
     }
   ],
   "release": {

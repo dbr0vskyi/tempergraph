@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import ErrorKind, Event, InfraCause, Usage
-from tempergraph.executors.capabilities import ANTIGRAVITY
+from tempergraph.executors.capabilities import ANTIGRAVITY, ANTIGRAVITY_TOOL_PAIRS
 from tempergraph.executors.summary import capability_of
 from tempergraph.security.scrub import clip, scrub
 
@@ -32,7 +32,7 @@ USAGE_KEYS = {"input_tokens": "input_tokens", "output_tokens": "output_tokens", 
 TOTAL_KEY = "total_tokens"
 TURNS_KEY = "num_turns"
 # the one tool-name table: the stream's spelling to the init list's spelling (EAG-B19); a name in neither is unchanged
-TOOL_NAMES = {"read_file": "view_file", "write_file": "write_to_file", "run_command": "run_command"}
+TOOL_NAMES = {step: listed for listed, step in ANTIGRAVITY_TOOL_PAIRS}  # AGT-B3: the declaration holds the one mapping
 CLIP = 200  # EAG-B22
 
 # the closed list of unknown-line reasons (EAG-B30)
