@@ -17,7 +17,7 @@
 ## Intent
 
 - Goal: the isolated Antigravity mode can later be wired on a guard that is tested now: a tool the session may not use is denied, whatever goes wrong, and the log shows no content of a call
-- In scope: the gatekeeper module under `executors/`; its spec behaviours (EAG-B5 reworked, new ones beside it) with criteria; generic model-free tests; one change note in `0.14.0.json`
+- In scope: the gatekeeper module under `executors/`; its spec behaviours (EAG-B5 reworked, new ones beside it) with criteria; generic model-free tests including a start-time measurement on a stand-in; one change note in `0.14.0.json`
 - Out of scope: the session home and wiring the hook into it (#89); launching `agy` (ag4); live probes; what `agy` does with a hook that crashes or times out (#87); any model choice; making the executor selectable
 - Assumptions:
   - A1: the module reads the `ANTIGRAVITY_TOOL_PAIRS` and `ANTIGRAVITY_NEVER_GRANTED` tables of `executors/capabilities.py` and does not edit them (ag4 must not run beside). If wrong: a pairs change collides with ag4
@@ -43,7 +43,7 @@
 
 - U1 names: how does the session give the module its allow-list file and decision log path (arguments of the hook command, environment, or fixed names in the session home)? Shapes the entry-point behaviour, the criterion for the allow-list file and what #89 must write. Route: code
 - U2 limits: criterion 5 says "starts fast enough" and the spec must state a bound; no number is given. Shapes the criterion a test decides, and a measure two readers could take differently. Route: code
-- U3 data: what is the allow-list file's format, and is a name in it matched exactly? Shapes the allow-list behaviour. Route: code
+- U3 data: what is the allow-list file's format (one name per line, JSON list)? Shapes the allow-list behaviour. Route: code
 - U4 failures: what is an unreadable or empty allow-list file (a deny of everything, as with other failures), and what does a never-granted prefix such as `browser_*` match? Shapes the fail-closed and never-granted behaviours. Route: code
 - U5 limits: do the spec size limits (30,720 bytes, 400 lines) leave room in `executor-antigravity.spec.md` (296 lines now)? Detail: decides only whether the behaviours go in a new spec. Route: plan
 - U6 terms: wording of the fixed deny reason and of the log line layout. Detail: the plan can settle it. Route: plan
