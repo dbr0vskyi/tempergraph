@@ -33,12 +33,12 @@ BASE = {
 
 
 @pytest.mark.parametrize("name", sorted(BASE))
-def test_llim_ac4_a_threshold_keeps_its_value(name: str) -> None:  # AC 4
+def test_llim_ac4_a_threshold_keeps_its_value(name: str) -> None:  # AC 4; LLIM-AC4
     assert params.value(name) == BASE[name]
     assert params.PARAMS[name].kind == "threshold"
 
 
-def test_llim_ac4_the_rules_read_the_same_thresholds() -> None:  # AC 4
+def test_llim_ac4_the_rules_read_the_same_thresholds() -> None:  # AC 4; LLIM-AC4
     """The readers of the retry burst, the pattern rule and the cost rules take their bounds from `params.value`,
     so a bound that is unchanged leaves the findings at and below it unchanged."""
     assert (params.value("retry_burst.min_retries"), params.value("pattern_rule.min_runs"),

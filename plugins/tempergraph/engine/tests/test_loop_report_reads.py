@@ -244,7 +244,7 @@ def test_imd_ac10_each_record_file_is_opened_once(repo: Path) -> None:  # IMD-AC
         assert seen, "the wrap saw no record file"
 
 
-def test_imd_ac10_the_golden_files_are_what_the_fixture_holds() -> None:  # IMD-AC10: golden built from the fixture
+def test_imd_ac10_the_golden_files_are_what_the_fixture_holds() -> None:  # IMD-AC10: golden built from the fixture; LLIM-AC5 (text: a cap prints no number), LLIM-AC8 (json: kind, why)
     assert (GOLDEN / "loop_report_reads.txt").read_text(encoding="utf-8") == expected_text()
     assert json.loads((GOLDEN / "loop_report_reads.json").read_text(encoding="utf-8")) == expected_document()
 

@@ -13,7 +13,7 @@ from tempergraph.store.layout import home_path, state_root_path
 from .test_loop_report_reads import _thread, run
 
 
-def test_llim_ac9_the_suite_names_a_parameter_with_no_kind_no_why_or_a_cap_with_a_value() -> None:  # AC 3
+def test_llim_ac9_the_suite_names_a_parameter_with_no_kind_no_why_or_a_cap_with_a_value() -> None:  # AC 3; LLIM-AC9
     ok = params.PARAMS["mute.days"]
     assert params.problems(params.PARAMS) == []
     no_kind = dataclasses.replace(ok, name="x.no_kind", kind="")  # type: ignore[arg-type]
@@ -35,7 +35,7 @@ def _params_of(repo: Path, *argv: str) -> tuple[int, str, str]:
     return run(repo, "report", "--loop", "all", *argv)
 
 
-def test_llim_ac5_ac8_a_cap_prints_no_value_and_every_parameter_its_kind(repo: Path) -> None:  # AC 3
+def test_llim_ac5_ac8_a_cap_prints_no_value_and_every_parameter_its_kind(repo: Path) -> None:  # AC 3; LLIM-AC5; LLIM-AC8
     code, out, err = _params_of(repo, "--json")
     assert code == 0, err
     entries = json.loads(out)["params"]
@@ -49,7 +49,7 @@ def test_llim_ac5_ac8_a_cap_prints_no_value_and_every_parameter_its_kind(repo: P
             assert "value" in e and e["provenance"], e
 
 
-def test_llim_ac5_the_text_names_the_kind_and_prints_no_number_for_a_cap(repo: Path) -> None:  # AC 3
+def test_llim_ac5_the_text_names_the_kind_and_prints_no_number_for_a_cap(repo: Path) -> None:  # AC 3; LLIM-AC5
     code, out, err = _params_of(repo)
     assert code == 0, err
     lines = [ln for ln in out.splitlines() if ln.startswith("  param ")]

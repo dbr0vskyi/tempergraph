@@ -328,7 +328,7 @@ def test_a_failed_trial_comment_never_stops_the_pull_request(repo: Path, monkeyp
         n for n in notes if n.get("step") == "trial_comment").items()
 
 
-def test_report_loop(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IMD-B22, IMD-AC4 shape
+def test_report_loop(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IMD-B22, IMD-AC4 shape; LLIM-AC5
     from tempergraph.improve import loop_report
 
     from .test_cli import cli
