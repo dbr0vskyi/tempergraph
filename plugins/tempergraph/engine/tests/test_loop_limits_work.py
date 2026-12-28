@@ -52,7 +52,7 @@ SIGNALS = [{"unit": "code", "cause": "tool_repeat"}]
 
 @pytest.mark.parametrize("mode", ["dev", "stable"])
 def test_ac1_srv_ac20_reviews_that_pass_todays_run_cap_are_reviewed_whole_with_no_cap(tmp_path: Path, mode: str) -> None:
-    # AC 1, AC 6, SRV-AC20 (SRV-B21, SRV-B25): 18 reviews of 0.40 USD are 7.20 USD, over the old $5 dev run cap
+    # AC 1, AC 6, LLIM-AC4 (LLIM-B4), SRV-AC20 (SRV-B21, SRV-B25): 18 reviews of 0.40 USD are 7.20 USD, over the old $5 dev run cap
     build_run(tmp_path, "W-1", 18)
     t = {**run_ticket(tmp_path, "W-1", 100.0), "mode": mode}
     ex = reviewer(0.40, 18)
@@ -160,7 +160,7 @@ def test_lop_ac2_a_day_that_is_spent_leaves_no_room_whatever_the_room_given(repo
 
 def test_ac1_prp_ac4_a_trial_with_no_trial_cap_runs_every_case_and_records_no_cap(
         repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # AC 1, AC 6, PRP-AC4 (PRP-B7): 14 cases of 50 USD a pair are 700 USD, over the old $200
+    # AC 1, AC 6, LLIM-AC4 (LLIM-B4), PRP-AC4 (PRP-B7): 14 cases of 50 USD a pair are 700 USD, over the old $200
     monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
     cases(trial_pkg, 14)
     root, spec, rec = drafted(repo, trial_pkg)
@@ -173,7 +173,7 @@ def test_ac1_prp_ac4_a_trial_with_no_trial_cap_runs_every_case_and_records_no_ca
 @pytest.mark.parametrize("how", ["limits", "requested"])
 def test_prp_ac4_a_given_trial_cap_stops_a_trial_as_before(
         repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch, how: str) -> None:
-    # PRP-AC4 (PRP-B7): 4 cases x 2 arms x 25 USD is the cap of 200
+    # LLIM-AC4 (LLIM-B4), PRP-AC4 (PRP-B7): with only the trial cap given the trial alone is held; 4 cases x 2 arms x 25 USD is the cap of 200
     monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
     cases(trial_pkg, 14)
     root, spec, rec = drafted(repo, trial_pkg)
