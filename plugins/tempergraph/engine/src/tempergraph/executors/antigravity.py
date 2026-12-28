@@ -102,6 +102,20 @@ def read_stream(lines: Iterable[bytes]) -> Reading:
     return out
 
 
+def read_decision_log(text: str) -> list[Event]:
+    """The text of the gatekeeper's decision log to one `denied` event for each `deny` line (EAG-B5).
+
+    A line is `<name> <word>`; the name is given as EAG-B19 gives a tool name. An `allow` line, a blank line and a line
+    of any other form give no event. The function takes text: it starts no process and reads no file.
+    """
+    events: list[Event] = []
+    for line in text.split("\n"):
+        name, _, word = line.rpartition(" ")
+        if word == "deny" and name and " " not in name:
+            events.append(Event(kind="denied", data={"action": None, "display_name": None, "name": tool_name(name)}))
+    return events
+
+
 def parse_line(line: bytes, workdir: Path | None = None) -> list[Event]:
     """The launcher's form: the events of one line; the unknown-line records are dropped (use `read_line`)."""
     return read_line(line).events
