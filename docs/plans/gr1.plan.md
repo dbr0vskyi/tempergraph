@@ -102,7 +102,7 @@ Weight: light
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
-- `python .github/check-versions.py`
+- `python .github/check-versions.py --base origin/main --head HEAD`
 
 | Criterion | Test | Command |
 |---|---|---|
