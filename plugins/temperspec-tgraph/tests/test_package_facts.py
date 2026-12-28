@@ -29,6 +29,16 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                              "open the criterion's own text (the spec's line for the id, or the "
                                              "task's criterion in the triage note)",
                                              "when you add an id to a test you already wrote")),
+    "ts-code-clauses": ("code.md,phase.md", ("a row is built when every clause of its change cell has its line in the "
+                                             "named file, not when its tests pass",
+                                             "make the change its change cell states in the named file, every clause "
+                                             "of it and nothing beyond it",
+                                             "a clause that no test reaches is part of the row",
+                                             "before you write the completed marks, find, for each row you built, "
+                                             "the line of the row's file that holds each clause of the row's change "
+                                             "cell (each case of a test row being a clause), and build any clause "
+                                             "that has none",
+                                             "the gate quotes that line for every row")),
     "ts-plan-reading": ("plan.md", ("start from the hand-off's reading list",
                                     "open another file only for what the list does not answer")),
     "ts-code-once": ("code.md", ("after each phase, run only the test files that the phase's rows name",
@@ -129,6 +139,38 @@ def test_ts_code_carries_is_a_row_of_the_code_spec_and_the_spec_is_within_its_bu
     assert "ts-code-carries" not in section6
     assert len(text.splitlines()) <= 400
     assert len(text.encode("utf-8")) <= 30_720
+
+
+def test_ts_code_clauses_both_prompts_that_build_rows_say_a_row_is_built_when_every_clause_has_its_line(
+    tmp_path: Path,
+) -> None:  # ts-code-clauses, AC 3
+    _prove("ts-code-clauses", tmp_path)
+    pattern, phrases = SAYS["ts-code-clauses"]
+    for name in pattern.split(","):
+        text = " ".join((PROMPTS / name).read_text(encoding="utf-8").split()).lower()
+        for phrase in phrases:
+            assert text.count(phrase) == 1, (name, phrase)
+
+
+def test_ts_code_clauses_is_a_row_of_the_code_spec_and_kmk_b11_has_its_criteria_within_budget() -> None:
+    # ts-code-clauses, AC 5
+    specs = ROOT / "docs" / "specs"
+    code = (specs / "code.spec.md").read_text(encoding="utf-8")
+    marks = (specs / "kept-marks.spec.md").read_text(encoding="utf-8")
+    section6, _, section7 = code.partition("## 7. Package facts")
+    assert section7, "the spec has no section 7"
+    assert "- [ ] ts-code-clauses " in section7
+    assert "ts-code-clauses" not in section6
+    lines = marks.splitlines()
+    assert sum(1 for ln in lines if ln.startswith("### KMK-B11 ")) == 1
+    for cid in ("KMK-AC19", "KMK-AC20", "KMK-AC21"):
+        defined = [ln for ln in lines if ln.startswith(f"- {cid} (")]
+        assert len(defined) == 1, cid
+        assert "KMK-B11" in defined[0].split("):", 1)[0], cid
+    assert not any(ln.startswith("- KMK-AC22") for ln in lines)
+    for text in (code, marks):
+        assert len(text.splitlines()) <= 400
+        assert len(text.encode("utf-8")) <= 30_720
 
 
 def test_ts_code_preview_the_code_prompt_runs_through_the_preview(tmp_path: Path) -> None:  # ts-code-preview

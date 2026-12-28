@@ -290,6 +290,23 @@ def test_the_code_prompt_the_phase_prompt_and_the_plan_rule_say_a_phases_marks_a
         assert RULE_ONE_EDIT.lower() in said, copy
 
 
+FIND_CLAUSES = ("before you write the completed marks, find, for each row you built, the line of the row's file that "
+                "holds each clause of the row's change cell (each case of a test row being a clause), and build any "
+                "clause that has none")
+
+
+def test_the_code_prompt_and_the_phase_prompt_say_a_row_is_built_when_every_clause_has_its_line() -> None:
+    # AC 1, AC 2, KMK-AC19, KMK-AC20, KMK-AC21 (KMK-B11)
+    for parts in (("prompts", "code.md"), ("prompts", "phase.md")):
+        text = _text(*parts).lower()
+        assert FIND_CLAUSES in text, parts  # the finding step, each case of a test row a clause
+        assert "a clause that no test reaches is part of the row" in text, parts
+        assert ("a row is built when every clause of its change cell has its line in the named file, "
+                "not when its tests pass") in text, parts
+        assert text.index(FIND_CLAUSES) < text.index(PROMPT_ONE_EDIT.lower()), parts  # before the marks
+        assert "make the smallest change in the named file that makes the phase's tests pass" not in text, parts
+
+
 # -- the outcome mirror --------------------------------------------------------------------------------------
 
 

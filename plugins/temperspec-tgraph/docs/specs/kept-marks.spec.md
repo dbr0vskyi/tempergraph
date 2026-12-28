@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What becomes of a plan's completed marks when a later gate sends the run back to the plan step (a trip back). The files of the run stay as they are, so a row the code step already built keeps its mark while nothing about it changes, and the code step after the trip builds only the rows the trip changed. A commit of the run is a commit made after the run's base commit; a row's marking commit is the earliest commit of the run in which a row with that id carries the mark the plan now carries. It also says when and in how many edits the code step and a phase session ([phase coding](phase-coding.spec.md)) are told to write the completed marks of the rows they build. The plan, expand and code steps and the owner who reads a run depend on it. Part of the [overview](overview.spec.md).
+What becomes of a plan's completed marks when a later gate sends the run back to the plan step (a trip back). The files of the run stay as they are, so a row the code step already built keeps its mark while nothing about it changes, and the code step after the trip builds only the rows the trip changed. A commit of the run is a commit made after the run's base commit; a row's marking commit is the earliest commit of the run in which a row with that id carries the mark the plan now carries. It also says when, after what check and in how many edits the code step and a phase session ([phase coding](phase-coding.spec.md)) are told to write the completed marks of the rows they build. A clause of a row's Change cell is a part of the change the cell states that the row's file could lack while holding the rest, and each case a test row lists is a clause. The plan, expand and code steps and the owner who reads a run depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -86,6 +86,14 @@ WHEN the expand step is briefed THE workflow SHALL tell the session that when th
 
 - GIVEN the prompt of the expand step WHEN it is read THEN it tells the session that when the reason of its visit names a row, it changes only that row and leaves every other row and every mark as it is
 
+### KMK-B11 The sessions are told to find the line of each clause before they mark a row
+
+WHEN the code step or a phase session is briefed to write the completed marks of the rows it built THE workflow SHALL tell the session to find first, for each of those rows, the line of the row's file that holds each clause of the row's Change cell, a clause that no test reaches included, and to build any clause that has none.
+
+- GIVEN the prompt of the code step and the prompt of a phase session WHEN each is read THEN each tells the session to find, before it writes the marks of the rows it built, the line of each row's file that holds each clause of the row's Change cell, and to build a clause that has no such line
+- GIVEN the same two texts WHEN each is read THEN each tells the session that a clause no test reaches is part of the row
+- GIVEN the same two texts WHEN each is read THEN each tells the session that each case of a test row is a clause
+
 ## Acceptance criteria
 
 - KMK-AC1 (KMK-B1): The plan check accepts the marks of two rows that a plan leaves as their marking commit had them, when no later commit of the run changed their files
@@ -106,3 +114,6 @@ WHEN the expand step is briefed THE workflow SHALL tell the session that when th
 - KMK-AC16 (KMK-B9): The prompt of the code step, the prompt of a phase session and the plan rule each tell the session to write the completed marks of the rows it built in one phase in one edit of the plan, and not in one edit for each row
 - KMK-AC17 (KMK-B9): The prompt of the code step, the prompt of a phase session and the plan rule each tell the session to write those marks after the change of each row is in its file and the test files that the phase's rows name pass
 - KMK-AC18 (KMK-B10): The prompt of the expand step tells the session that when the reason of its visit names a row it changes only that row and leaves every other row and every mark as it is
+- KMK-AC19 (KMK-B11): The prompt of the code step and the prompt of a phase session each tell the session to find, before it writes the completed marks of the rows it built, the line of each row's file that holds each clause of the row's Change cell, and to build a clause that has no such line
+- KMK-AC20 (KMK-B11): The prompt of the code step and the prompt of a phase session each tell the session that a clause no test reaches is part of the row
+- KMK-AC21 (KMK-B11): The prompt of the code step and the prompt of a phase session each tell the session that each case of a test row is a clause
