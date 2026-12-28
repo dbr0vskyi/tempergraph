@@ -6,6 +6,7 @@ The declaration lives beside the `ANTIGRAVITY` entry of the capability table; th
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from fnmatch import fnmatchcase
@@ -21,6 +22,7 @@ from tempergraph.executors.capabilities import (
 )
 
 ROOT = Path(__file__).resolve().parents[4]
+OBSERVED = ROOT / "plugins" / "tempergraph" / "engine" / "tests" / "fixtures" / "agy" / "observed"
 TOOLS_SPEC = ROOT / "plugins" / "tempergraph" / "docs" / "specs" / "executor-antigravity-tools.spec.md"
 
 LIST_NAMES_OF_EAG_B9 = {
@@ -29,6 +31,23 @@ LIST_NAMES_OF_EAG_B9 = {
     "shell": ("run_command",), "web_fetch": ("read_url_content",), "web_search": ("search_web",),
     "subagent": ("invoke_subagent",),
 }
+
+
+def observed_lines(name: str) -> list[dict]:
+    """The JSON lines of one observed fixture (its `EXIT=` and `STDERR` lines are not stream lines)."""
+    lines = (OBSERVED / name).read_text(encoding="utf-8").splitlines()
+    return [json.loads(ln) for ln in lines if ln.startswith("{")]
+
+
+def seen_list_names() -> set[str]:
+    """The tool names of the `init.tools` list of the observed streams (shortened: `<more>` stands for the rest)."""
+    return {n for ln in observed_lines("s01-init-text.jsonl") if ln["event"] == "init" for n in ln["init"]["tools"]}
+
+
+def seen_step_names(*files: str) -> set[str]:
+    """The `tool_name` of the tool steps of the named observed streams."""
+    return {ln["step_update"]["tool_name"] for f in files for ln in observed_lines(f)
+            if ln.get("event") == "step_update" and ln["step_update"].get("step_type") == "tool"}
 
 
 def mapped_two_ways(pairs: Sequence[tuple[str, str]], tool_map: Mapping[str, Sequence[str]]) -> list[str]:
@@ -68,11 +87,13 @@ def spec_never_granted() -> set[str]:
 def test_agt_ac1_every_entry_but_mcp_uses_list_names_and_mcp_is_a_rule_spelling():
     # AGT-AC1
     tool_map = ANTIGRAVITY.tool_map
+    expected = {**dict.fromkeys(LIST_NAMES_OF_EAG_B9, "list"), "mcp:*": "rule-spelling"}
+    assert dict(ANTIGRAVITY_TOOL_SETS) == expected
     assert set(ANTIGRAVITY_TOOL_SETS) == set(tool_map)
-    assert {k: v for k, v in ANTIGRAVITY_TOOL_SETS.items() if k != "mcp:*"} == dict.fromkeys(
-        (k for k in tool_map if k != "mcp:*"), "list")
-    assert ANTIGRAVITY_TOOL_SETS["mcp:*"] == "rule-spelling"
     assert tool_map["read"] == ("view_file",)
+    # the names the table calls list names are the ones the observed `init.tools` shows
+    assert {"view_file", "write_to_file"} <= seen_list_names()
+    assert {"view_file", "write_to_file"} <= {n for names in tool_map.values() for n in names}
 
 
 def test_agt_ac2_the_pairs_are_the_three_seen_and_grep_search_has_none():
@@ -81,7 +102,12 @@ def test_agt_ac2_the_pairs_are_the_three_seen_and_grep_search_has_none():
         ("view_file", "read_file"), ("write_to_file", "write_file"), ("run_command", "run_command")}
     assert len(ANTIGRAVITY_TOOL_PAIRS) == 3
     assert "grep_search" not in {pair[0] for pair in ANTIGRAVITY_TOOL_PAIRS}
-    assert {step: listed for listed, step in ANTIGRAVITY_TOOL_PAIRS} == antigravity.TOOL_NAMES
+    # a pair is two names the observed streams show: the list name in `init.tools`, the step name in a tool step
+    steps = seen_step_names("s02-read-file.jsonl", "s03-write-file.jsonl", "s04-run-command.jsonl")
+    assert {"read_file", "write_file", "run_command"} <= steps
+    for listed, step in ANTIGRAVITY_TOOL_PAIRS:
+        assert step in steps, step
+        assert listed in seen_list_names() or listed == step, listed  # `run_command`: A29, not in the shortened list
     assert antigravity.tool_name("read_file") == "view_file"
     assert antigravity.tool_name("grep_search") == "grep_search"
 
