@@ -6,6 +6,8 @@ reuse (PRA-AC3).
 Rules and codes (LIF-B12): `lint-vague-word`, `lint-self-grading`, `lint-rule-branching`,
 `lint-human-wait`, `lint-accepting-brief`, `lint-tool-name-foreign`, `lint-ref-missing`, `lint-oversized`, and
 the one error, `lint-skill-undeclared` (LIF-B19): a step prompt names a package skill its step does not declare.
+`lint-tool-name-foreign` also reports a tool the step's executor declares as never granted, with the declared reason
+(PRA-B16), and passes a name of either set of the executor's names (PRA-B15); both are read from the declaration.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from pathlib import Path
 from typing import Literal
 
 from tempergraph.contracts import TextRef, WorkflowSpec
+from tempergraph.executors import capabilities
 from tempergraph.executors.capabilities import DECLARED
 from tempergraph.model.text import TextUnreadable, load_text, split_judge_file
 
@@ -72,6 +75,22 @@ def _tool_names() -> dict[str, set[str]]:
                 if "{" not in t:
                     out.setdefault(t, set()).add(name)
     return out
+
+
+def _declared_sets(executor: str) -> tuple[set[str], dict[str, str]]:
+    """The step names of an executor's pairs and the tools it never grants, read from its declaration when asked
+    (PRA-B15, PRA-B16); an executor that declares neither has empty sets."""
+    if executor != capabilities.ANTIGRAVITY.name:
+        return set(), {}
+    return ({step for _, step in capabilities.ANTIGRAVITY_TOOL_PAIRS}, dict(capabilities.ANTIGRAVITY_NEVER_GRANTED))
+
+
+def _never_granted(never: dict[str, str], word: str) -> str | None:
+    """The declared reason when `word` is a never-granted name, by equality or by the prefix before a trailing `*`."""
+    for declared, reason in never.items():
+        if word == declared or (declared.endswith("*") and word.startswith(declared[:-1])):
+            return reason
+    return None
 
 
 def names(text: str) -> Names:
@@ -179,10 +198,17 @@ def lint(spec: WorkflowSpec) -> list[LintFinding]:
                                            f"the prompt names skill {ref!r}, which the step does not declare as "
                                            "`skill:`; an undeclared skill is denied, so the method would be lost "
                                            "(LIF-B19)", "error"))
-            for t in names(text).tools:
-                if t not in own:
-                    add("lint-tool-name-foreign", text.find(f"`{t}`"), f"`{t}` is a tool name of "
-                        f"{', '.join(sorted(tools[t]))}, not of this step's executor; name the capability instead")
+            executor_name = executor or spec.default_executor or "claude"
+            step_names, never = _declared_sets(executor_name)
+            known = names(text).tools
+            for word in dict.fromkeys(TICKED.findall(text)):
+                reason = _never_granted(never, word)
+                if reason is not None:
+                    add("lint-tool-name-foreign", text.find(f"`{word}`"), f"`{word}` is a tool that "
+                        f"{executor_name} never grants: {reason}; name the capability instead")
+                elif word in known and word not in own and word not in step_names:
+                    add("lint-tool-name-foreign", text.find(f"`{word}`"), f"`{word}` is a tool name of "
+                        f"{', '.join(sorted(tools[word]))}, not of this step's executor; name the capability instead")
         if role == "judge" and (m := ACCEPTING.search(text)):
             add("lint-accepting-brief", m.start(), "the brief tells the judge to accept the step's word; the "
                 "judge reads the artifacts, or the criterion is marked `unverified_system`")
