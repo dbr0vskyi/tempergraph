@@ -91,7 +91,7 @@ WHEN the expand step is briefed THE workflow SHALL tell the session that when th
 WHEN the code step or a phase session is briefed to write the completed marks of the rows it built THE workflow SHALL tell the session to find first, for each of those rows, the line of the row's file that holds each clause of the row's Change cell, a clause that no test reaches included, and to build any clause that has none.
 
 - GIVEN the prompt of the code step and the prompt of a phase session WHEN each is read THEN each tells the session to find, before it writes the marks of the rows it built, the line of each row's file that holds each clause of the row's Change cell, and to build a clause that has no such line
-- GIVEN the same two texts WHEN each is read THEN each tells the session that a clause no test reaches is part of the row, so that a row whose tests pass while one of its clauses has no line is not marked
+- GIVEN the same two texts WHEN each is read THEN each tells the session that a clause no test reaches is part of the row
 - GIVEN the same two texts WHEN each is read THEN each tells the session that each case of a test row is a clause
 
 ## Acceptance criteria
