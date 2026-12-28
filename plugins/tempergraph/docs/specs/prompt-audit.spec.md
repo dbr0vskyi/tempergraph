@@ -6,12 +6,17 @@ The part of the [workflow audit](workflow-audit.spec.md) that reads every piece 
 
 ## Depends on
 
+- `executor-antigravity-tools.spec.md`: the pairs of names (AGT-B2) and the never-granted tools (AGT-B4) an executor declares
 - `improvement-proposals.spec.md`: improvement proposals and trials
 - `prompt-rendering.spec.md`: prompt rendering and output contract
 - `self-improvement.spec.md`: self-improvement loop
 - `tool-surface-audit.spec.md`: tool surface audit
 - `workflow-lessons.spec.md`: workflow lessons
 - `workflow-package.spec.md`: engine manifest (PKG-B13)
+
+## Does not own
+
+- Which pairs of names and which never-granted tools an executor declares: `executor-antigravity-tools.spec.md`
 
 ## Behaviours
 
@@ -23,7 +28,7 @@ WHEN the audit reads a workflow THE audit SHALL read once each of the step templ
 
 ### PRA-B6 Names found
 
-WHEN the audit reads a text THE audit SHALL use prompt lint's name reader, shared with [TSA](tool-surface-audit.spec.md), and resolve tool names (`Bash`, `run_command`, `mcp__tracker__get_issue`) against the step's executor tool map and the view catalog, commands against declared prefixes and resolver output, skills and agents against the workflow's authoring surface then every installed plugin on the host, files and paths against the package then the target repository, artifact keys against the step's `produces` and the judge's `references`, and leave input and engine keys to validation's template grammar.
+WHEN the audit reads a text THE audit SHALL use prompt lint's name reader, shared with [TSA](tool-surface-audit.spec.md), and resolve tool names (`Bash`, `run_command`, `mcp__tracker__get_issue`) against the names the step's executor declares (PRA-B15, PRA-B16) and the view catalog, commands against declared prefixes and resolver output, skills and agents against the workflow's authoring surface then every installed plugin on the host, files and paths against the package then the target repository, artifact keys against the step's `produces` and the judge's `references`, and leave input and engine keys to validation's template grammar.
 
 - GIVEN `{ticket}` in a template WHEN read THEN the audit leaves it to validation
 
@@ -41,9 +46,27 @@ WHEN the host layer runs on a template naming skill `plan-review`, which the wor
 
 ### PRA-B8 Tool name rules
 
-WHEN tool names are resolved THE audit SHALL render `tool-name-unknown` (host, error/high, `unknown_tool_name`) from prompt lint's `lint-tool-name-foreign` for a name in neither the executor's current tool map nor the view catalog, skipping it for MCP names until the view catalog exists, and fire `tool-name-stale` (host, warning/high, `unknown_tool_name`) for a name the catalog or the executor's compatibility table (an optional `renamed` map per executor) marks renamed or retired, or that was in the `tool_set` of the last `stamp.json` and is gone now, giving the new name (F4.6), skipped when neither baseline exists; a hard-coded executor tool name in a portable workflow shows up when audited with `--executor`.
+WHEN tool names are resolved THE audit SHALL render `tool-name-unknown` (host, error/high, `unknown_tool_name`) from prompt lint's `lint-tool-name-foreign` for a name that another executor's tool map holds and that is in neither of the step's executor's sets of names (PRA-B15) nor the view catalog, naming the name and the executors whose tool maps hold it, skipping it for MCP names until the view catalog exists, and fire `tool-name-stale` (host, warning/high, `unknown_tool_name`) for a name the catalog or the executor's compatibility table (an optional `renamed` map per executor) marks renamed or retired, or that was in the `tool_set` of the last `stamp.json` and is gone now, giving the new name (F4.6), skipped when neither baseline exists; a hard-coded executor tool name in a portable workflow shows up when audited with `--executor`.
 
 - GIVEN no stamp and no rename map WHEN audited THEN `tool-name-stale` is skipped with its reason
+- GIVEN a template naming `Grep` on an `antigravity` step WHEN audited THEN `tool-name-unknown` names `Grep` and the executors whose tool maps hold it
+- GIVEN a template naming `notes`, which no executor's tool map holds, WHEN audited THEN `tool-name-unknown` is not rendered for it
+
+### PRA-B15 A name of either set of names is known
+
+WHEN a step's template names in backticks a tool name that is in one of its executor's sets of names, the names of its tool map and the step names of its pairs ([AGT-B2](executor-antigravity-tools.spec.md)), THE audit SHALL render no `tool-name-unknown` for it.
+
+- GIVEN an `antigravity` step whose template names `view_file`, a list name, and `read_file`, the step name of its pair WHEN audited THEN `tool-name-unknown` is rendered for neither
+- GIVEN the pair of `read_file` removed from the executor's declaration WHEN the same template is audited THEN `tool-name-unknown` names `read_file`
+- GIVEN a `claude` step whose template names `read_file` WHEN audited THEN `tool-name-unknown` names `read_file` and `messages-api`
+
+### PRA-B16 A tool the executor never grants is reported with its reason
+
+WHEN a step's template names in backticks a tool that its executor declares as never granted ([AGT-B4](executor-antigravity-tools.spec.md)), by the declared name or, for a declared name that ends in `*`, by any name that begins with the text before the `*`, THE audit SHALL render `tool-name-unknown` for it as PRA-B8 does, naming the name and the reason the executor declares for it.
+
+- GIVEN an `antigravity` step whose template names `run_workflow` WHEN audited THEN `tool-name-unknown` names `run_workflow` and says that it runs arbitrary Python
+- GIVEN the same step naming `browser_open`, which begins as the declared `browser_*` WHEN audited THEN `tool-name-unknown` names `browser_open` and gives the reason declared for `browser_*`
+- GIVEN a `claude` step whose template names `run_workflow` WHEN audited THEN `tool-name-unknown` is not rendered for it
 
 ### PRA-B1 A renamed tool
 
@@ -62,8 +85,8 @@ WHEN the definition layer runs THE audit SHALL fire `prompt-tool-conflict` (warn
 WHEN the definition layer runs on a step that declares `shell` with prefix `pytest` and a template that says "never run commands" THE audit SHALL fire `prompt-tool-conflict` once, citing the sentence's file and line.
 
 - GIVEN "run `npm test`" with `shell` and `pytest` declared WHEN audited THEN TSA's `needed-not-granted` reports it, not this spec
-- GIVEN "use Grep to search" with `search` on `claude` WHEN audited THEN nothing fires
-- GIVEN "use Grep to search" with `search` on `antigravity` WHEN audited THEN `tool-name-unknown` fires
+- GIVEN "use `Grep` to search" with `search` on `claude` WHEN audited THEN nothing fires
+- GIVEN "use `Grep` to search" with `search` on `antigravity` WHEN audited THEN `tool-name-unknown` fires
 
 ### PRA-B10 Size rules
 
@@ -117,6 +140,10 @@ WHEN the definition layer reads the model-facing files THE audit SHALL fire, eac
 - PRA-AC7 (PRA-B11, PRA-B12): `audit prompts` on a fixture package gives a template's rendered size above its characters, a must-read size that adds the rule file it names, the measures of `structure`, and a row for the declared step file used by that step
 - PRA-AC8 (PRA-B13): A fixture template with 22 prohibitions and no reason raises `prompt-constraint-heavy` and the clean fixture raises neither rule; a sentence in three files raises `prompt-repeated-text` and the same sentence in two does not; both thresholds are parameters marked `default_no_data`
 - PRA-AC9 (PRA-B14): A fixture template with a booster and a verification ritual yields two findings and one that gives its reason and names a check yields none; each of the five rules has a fixture that fires and one that does not; the cap rule is quiet where the gate has a check; a pinned version 0 reads nothing; the findings are `info`, so the default view omits them, and an `audit.ignore` entry with a reason silences one
+- PRA-AC10 (PRA-B8, PRA-B15): A table test over the four executors, with a template that names `view_file`, `read_file` and `Grep`, finds one `tool-name-unknown` on `antigravity` (naming `Grep` with `claude` and `agent-sdk`), two on `claude` and on `agent-sdk` (`view_file` with `antigravity`, `read_file` with `messages-api`) and two on `messages-api` (`view_file` with `antigravity`, `Grep` with `claude` and `agent-sdk`)
+- PRA-AC11 (PRA-B15, PRA-B16): A test that changes only the executor's declaration changes what a template naming the changed name gets: with the pair of `read_file` removed it gets a `tool-name-unknown` naming `read_file` and with the pair back it gets none, and with `run_workflow` taken off the never-granted tools it gets none and with it back it gets one that gives its reason
+- PRA-AC12 (PRA-B16): On an `antigravity` step a template naming `run_workflow` gets a `tool-name-unknown` that names it and gives its declared reason, one naming `browser_open` gets one that names it and gives the reason declared for `browser_*`, and on a `claude` step neither gets one
+- PRA-AC13 (PRA-B8): A template naming `notes`, which no executor's tool map holds, gets no `tool-name-unknown` on any of the four executors
 
 ## Open questions
 
