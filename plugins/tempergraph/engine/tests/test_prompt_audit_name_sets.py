@@ -124,6 +124,20 @@ def test_ac2_pra_ac12_a_never_granted_tool_is_reported_with_its_reason() -> None
     assert foreign("Run `run_workflow`, then `browser_open`.", "claude") == []
 
 
+def test_ac2_pra_ac12_the_audit_shows_a_never_granted_tool_with_its_reason(tmp_path: Path) -> None:
+    """AC 2, PRA-AC12: `audit` shows `run_workflow` and `browser_open` once each, with the declared reason."""
+    ctx = AuditContext(target=tmp_path, caps={"claude": DECLARED["claude"]}, probe=lambda name: "2.1.329",
+                       which=lambda prog: f"/usr/bin/{prog}", plugin_cache=tmp_path / "no-cache")
+    template = "Run `run_workflow`, again `run_workflow`, then `browser_open`, for {request}."
+    shown = {re.match(r"`([^`]+)`", f.statement).group(1): f.statement  # type: ignore[union-attr]
+             for f in audit(draft(template, "antigravity"), {"definition"}, ctx).findings if f.rule == RULE}
+    assert set(shown) == {"run_workflow", "browser_open"}
+    assert "runs arbitrary Python" in shown["run_workflow"]
+    assert capabilities.ANTIGRAVITY_NEVER_GRANTED["browser_*"] in shown["browser_open"]
+    claude = audit(draft(template, "claude"), {"definition"}, ctx).findings
+    assert [f for f in claude if f.rule == RULE] == []
+
+
 def test_ac2_pra_ac12_a_name_never_granted_is_reported_for_that_reason_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """AC 2, PRA-AC12: a name that a pair holds and the declaration never grants gets the never-granted finding."""
     monkeypatch.setattr(capabilities, "ANTIGRAVITY_NEVER_GRANTED", {"read_file": "reads outside the step"})
