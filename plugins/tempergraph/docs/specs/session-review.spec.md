@@ -68,7 +68,7 @@ WHEN a final exit is one of the first 5 of a new workflow version, or an authori
 
 ### SRV-B15 Plan record
 
-WHEN a plan is computed THE engine SHALL record it as a `review_planned` loop record before any spend, with `depth` (`none`, `partial`, `full`), `targets[]` (per session `session_key`, `reason` one of a signal, `dev`, `probation`, `trial`, `audit`, `person`, and `slices[]` of turn ranges or `all`), `skipped[]` (with `saturated`, `budget`, `not_captured`, `pruned`, `infra_only` or `provider`) and `estimate_tokens` with the `cap_usd` that applies.
+WHEN a plan is computed THE engine SHALL record it as a `review_planned` loop record before any spend, with `depth` (`none`, `partial`, `full`), `targets[]` (per session `session_key`, `reason` one of a signal, `dev`, `probation`, `trial`, `audit`, `person`, and `slices[]` of turn ranges or `all`), `skipped[]` (with `saturated`, `budget`, `not_captured`, `pruned`, `infra_only` or `provider`) and `estimate_tokens` with the `cap_usd` that applies, `null` when no cap is given.
 
 - GIVEN any plan WHEN recorded THEN `review_planned` precedes every reviewer session
 
@@ -151,13 +151,14 @@ WHEN a `tool_thrash` observation citing turns 12 to 14 is checked where the dige
 
 ### SRV-B21 Budget
 
-WHEN reviews are planned and run THE engine SHALL keep within `review.max_input_tokens` (60 000 per reviewer session), `review.max_sessions` (3 per run in `signals`, none in `full`, where the money caps decide), `review.run_share` (review spend at most 0.10 of the run's own reported plus estimate-only cost in stable, 0.25 in dev and probation), `review.run_cap_usd` ($2 in stable, $5 in dev and probation) and in stable mode SIL's daily cap, shared (these three are the money caps), all parameters with provenance `default_no_data`, log review spend in `loop.jsonl` and the `loop` ledger row with the other loop costs and never in the run's own cost, and drop what a cap leaves out as `skipped: budget`, the lowest priority first (SRV-B24), mid-plan included.
+WHEN reviews are planned and run THE engine SHALL keep within `review.max_input_tokens` (60 000 per reviewer session) and each given cap (`review_max_sessions` in `signals`; money caps `review_run_share` of the run's own cost, `review_run_cap_usd` and in stable mode SIL's daily cap), drop what a cap leaves out as `skipped: budget`, lowest priority first (SRV-B24), and log review spend in `loop.jsonl` and the `loop` ledger row, not in the run's own cost; with no cap it SHALL drop nothing.
 
 - GIVEN a `full` plan of 18 sessions and money for all of them WHEN planned THEN all 18 are targets and none is `skipped: budget`
+- GIVEN no `review_max_sessions` and a `signals` plan whose signals name five sessions WHEN planned THEN all five are targets
 
 ### SRV-B25 Each review is paid for from what was reported
 
-WHEN a review is about to start THE engine SHALL start it when the run's review spend so far (each finished review at its reported cost, at its estimate only where none was reported) plus an estimate for this review stays within the money caps of SRV-B21, the estimate being the mean reported cost of the run's finished reviews or, until one has reported, the price of this review's view by its size, and otherwise skip it and every later target of the plan as `skipped: budget`.
+WHEN a review is about to start THE engine SHALL start it when the run's review spend so far (each finished review at its reported cost, else at its estimate) plus an estimate for it stays within the money caps of SRV-B21 that are given (it starts whenever none is), the estimate being the mean reported cost of the run's finished reviews or, until one has reported, the price of this review's view by its size, and otherwise skip it and every later target of the plan as `skipped: budget`.
 
 - GIVEN a cap of 3.46 USD, 18 targets and 12 finished reviews that reported 0.66 USD together WHEN the next review is decided THEN it starts, and the 5 after it start in turn, with none `skipped: budget`
 - GIVEN a cap of 1.00 USD, 6 targets and 4 finished reviews that reported 0.25 USD each WHEN the fifth is decided THEN the fifth and the sixth are `skipped: budget`, whatever the sixth's view size
@@ -165,7 +166,7 @@ WHEN a review is about to start THE engine SHALL start it when the run's review 
 
 ### SRV-B33 The cap lifts to one review
 
-WHEN the cap that the run share and the per-run cap of SRV-B21 give a plan is under the estimate of SRV-B25 for the review of its first target (SRV-B24) THE engine SHALL set the plan's `cap_usd` at that estimate, or in stable mode at what SIL's daily cap leaves ([SIL-B20](self-improvement.spec.md)) when that is lower.
+WHEN the cap that the run share and the per-run cap of SRV-B21 give a plan, where one is given, is under the estimate of SRV-B25 for the review of its first target (SRV-B24) THE engine SHALL set the plan's `cap_usd` at that estimate, or in stable mode at what SIL's daily cap leaves when one is given and that is lower.
 
 - GIVEN no review spend yet, a cap of 0.02 USD from the run share and a first target estimated at 0.05 USD WHEN the plan runs THEN `cap_usd` is 0.05 and the first target's review starts
 - GIVEN a cap of 0.50 USD from the run share and a first target estimated at 0.05 USD WHEN the plan runs THEN `cap_usd` is 0.50
@@ -203,6 +204,7 @@ WHEN a later run of the workflow renders a step prompt or a judge view THE engin
 WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--json]`, `improve review show <selector> [--json]` or `improve review summary [workflow] [--version <v>] [--window <30d|7d|24h|all>] [--json]` runs THE engine SHALL plan and run a `full` review of one run now with `reason: person` under the per-run cap (printing only the plan and estimate for `--dry-run`); print, read-only, the run's plan, kept observations with turns, conformance and skipped targets; or print, read-only, observations by unit, category and check result over a window with the corroboration rate and per-version category rates (SRV-B50).
 
 - GIVEN `improve review --dry-run` WHEN run THEN nothing is spent or written
+- GIVEN a fixture run with no review cap given WHEN `improve review --dry-run` prints its plan THEN it says `no cap` where it would give a number
 
 ## Acceptance criteria
 
@@ -219,7 +221,7 @@ WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--jso
 - SRV-AC15 (SRV-B7): A fixture loop child whose run has the finding `tool_access` and one kept `tool_thrash` observation on `a` leaves the finding carrying `review:tool_thrash` and a `review_weight` of 1 and files one issue whose body names `tool_thrash` and no note text; with no kept observation, or one of an earlier run only, the finding carries neither and its issue names no review category; a kept observation on a unit with no finding files no issue and no comment
 - SRV-AC16 (SRV-B10): The input of a proposer run for a cluster on `a` holds the kept observations of `a` from the runs its findings name, with their notes datamarked as untrusted, and holds no observation of another unit and none the citation check rejected
 - SRV-AC19 (SRV-B33): A fixture whose cap from the run share is under the estimate for its first target sets `cap_usd` at that estimate and starts that target's review, and the same fixture with a cap above that estimate sets `cap_usd` at that cap and selects the sessions SRV-B25 selects under it
-- SRV-AC20 (SRV-B33): A stable fixture whose day leaves less under SIL's daily cap than the estimate for its first target sets `cap_usd` at what the day leaves and starts no review
+- SRV-AC20 (SRV-B33): A stable fixture with a daily cap given, whose day leaves less under it than the estimate for its first target, sets `cap_usd` at what the day leaves and starts no review, and one with no cap given holds `cap_usd` `null` and skips none as `skipped: budget`
 - SRV-AC50 (SRV-B17): A prompt that fits is held whole; one over the cap gives a view within it, marked, with `intent_cut` on `review_done`; a view that fits records none
 - SRV-AC65 (SRV-B56): A digest of a fixture session whose journal holds two `denied` events for one refused call, and whose raw stream gives both the same call id, counts one refusal, and the same session with no raw stream counts two
 

@@ -1,5 +1,7 @@
 # The loop proposes for each cause it finds in every mode, with no count limit, and a person merges
 
+Replaced by [`the-loop-has-no-built-in-limit-on-its-work`](the-loop-has-no-built-in-limit-on-its-work.adr.md), which restates this record's decision and removes the default of 50 USD and every other built-in value of a money or count cap on the loop's work. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 The loop of [SIL](../specs/self-improvement.spec.md) detects well, but its bottleneck is what follows a finding: a person chooses every issue, writes every brief and merges every fix, and loop-filed issues wait for an owner ([F1](../research/self-improvement-gap-analysis.rsrch.md), G1 and G5). Public systems that improve themselves either draft and score changes against a dataset or modify their own code, and the latter were seen gaming their own evaluator ([F1, F5](../research/self-improving-agent-systems.rsrch.md)). A loop that proposes only for a workflow in `stable` mode that asked for it does not make a running workflow better.

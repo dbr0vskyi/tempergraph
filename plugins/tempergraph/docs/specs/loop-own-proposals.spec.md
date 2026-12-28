@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The proposals the self-improvement loop makes without a person: when it makes one, what bounds the spend where a limit is in force, what it records when it makes none, and how a proposal that nothing has measured is told apart and reaches a person ([ADR `the-loop-proposes-for-each-cause-it-finds-in-every-mode`](../adr/the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md)).
+The proposals the self-improvement loop makes without a person: when it makes one, what bounds the spend where a limit is in force, what it records when it makes none, and how a proposal that nothing has measured is told apart and reaches a person ([ADR `the-loop-has-no-built-in-limit-on-its-work`](../adr/the-loop-has-no-built-in-limit-on-its-work.adr.md)).
 
 ## Depends on
 
@@ -11,6 +11,7 @@ The proposals the self-improvement loop makes without a person: when it makes on
 - `engine-cli.spec.md`: what waits on a person (CLI-B6)
 - `security.spec.md`: what a pull request's text may hold (SEC-B9)
 - `loop-cause-identity.spec.md`: what makes two findings one cause (CID-B2)
+- `loop-limits.spec.md`: the daily limit and the room a proposal needs are run settings with no default (LLIM-B1, LLIM-B4)
 - `loop-issues.spec.md`: the cause line (ISS-B7)
 - `cause-prebinding.spec.md`: the bind line of a person's issue (PBD-B3)
 - `cause-bindings.spec.md`: the target a cause is bound to (BND-B3)
@@ -27,11 +28,10 @@ The proposals the self-improvement loop makes without a person: when it makes on
 
 ### LOP-B1 A daily limit binds where one is in force
 
-WHEN `daily_cap_usd` is set by a person, in any mode, or the mode is `stable` (default 50 USD, [SIL-B20](self-improvement.spec.md)), and what the loop spent on a workflow that UTC day, counted as SIL-B20 counts it, leaves less than `autonomy.min_room_usd` ($5) under it, THE loop SHALL start no proposal of its own and record `daily_cap`; and it SHALL give the proposer session, and each judge session after it, what the day leaves at that moment as its cost cap, so that no session passes the limit. A session that ends at its cap is a failed session (LOP-B6), its spend counted; a judge session with nothing left does not start. Before a paid session or a trial starts, its cap SHALL be written on the proposal's record as reserved; the day counts a reservation as spent, the real cost replaces it when it is known, and a record a killed child left keeps its reservation for its day. An executor that cannot take a cost cap starts no proposer session of the loop's (`no_cap`). Where no limit is in force (`dev` mode with no `daily_cap_usd`) the loop SHALL pass no cap, and a person's own proposal has none.
+WHEN `daily_cap_usd` is given, in any mode ([LLIM-B1](loop-limits.spec.md)), and what the loop spent on a workflow that UTC day, counted as SIL-B20 counts it, leaves less than `loop_min_room_usd` under it, or nothing when that is not given, THE loop SHALL start no proposal of its own and record `daily_cap`; and it SHALL give the proposer session, and each judge session after it, what the day leaves at that moment as its cost cap, so that no session passes the limit. A session that ends at its cap is a failed session (LOP-B6), its spend counted; a judge session with nothing left does not start. Before a paid session or a trial starts, its cap SHALL be written on the proposal's record as reserved; the day counts a reservation as spent, the real cost replaces it when it is known, and a record a killed child left keeps its reservation for its day. An executor that cannot take a cost cap starts no proposer session of the loop's (`no_cap`). Where no limit is in force (no `daily_cap_usd` given, in either mode) the loop SHALL pass no cap, and a person's own proposal has none.
 
-- GIVEN a `dev` workflow with `daily_cap_usd` 50 and 46 USD spent that day WHEN a final exit with a finding of a workflow-side cluster is handled THEN no proposer session starts and one record holds `daily_cap`
-- GIVEN a `dev` workflow with no `daily_cap_usd` and 500 USD spent that day WHEN such an exit is handled THEN the proposer runs with no cost cap
-- GIVEN a `stable` workflow with no setting and 46 USD spent THEN no proposer session starts
+- GIVEN a `dev` workflow with `daily_cap_usd` 50, `loop_min_room_usd` 5 and 46 USD spent that day WHEN a final exit with a finding of a workflow-side cluster is handled THEN no proposer session starts and one record holds `daily_cap`
+- GIVEN a workflow with no `daily_cap_usd`, in `dev` or in `stable` mode, and 500 USD spent that day WHEN such an exit is handled THEN the proposer runs with no cost cap
 - GIVEN a limit of 50 USD and 40 USD spent WHEN the proposer runs THEN its session is capped at 10 USD, and after it spent 7 USD its judge session is capped at 3 USD
 - GIVEN a limit of 50 USD and a loop child killed in the proposer session WHEN the day is read THEN the 40 USD it reserved count as spent and a later run starts no session
 - GIVEN a trial that runs WHEN a second child reads the day THEN the trial's cap counts as spent
@@ -78,10 +78,11 @@ WHEN the loop drafts a proposal at autonomy `trial` THE loop SHALL open its draf
 
 ### LOP-B5 A trial of the loop fits the day
 
-WHEN the loop starts a trial of its own proposal THE loop SHALL cap it at the lower of the trial cap ([PRP-B7](improvement-proposals.spec.md)) and what the day leaves under a limit in force (LOP-B1), and at the trial cap where none is.
+WHEN the loop starts a trial of its own proposal THE loop SHALL cap it at the lower of the trial cap ([PRP-B7](improvement-proposals.spec.md)), where one is given, and what the day leaves under a limit in force (LOP-B1), and give it no cap where neither is.
 
 - GIVEN 30 USD left of the day and a trial cap of 200 USD WHEN the trial starts THEN its cap is 30 USD
 - GIVEN 300 USD left and the same trial cap WHEN it starts THEN its cap is 200 USD
+- GIVEN no trial cap and no limit in force WHEN the trial starts THEN it has no cap
 
 ### LOP-B6 A run with no proposal says why
 
@@ -198,9 +199,9 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 ## Acceptance criteria
 
 - LOP-AC1 (PRP-B23, LOP-B2, LOP-B3): Against a stand-in proposer and a fake code host, the first run of a `dev` workflow that declares autonomy `propose`, with no `daily_cap_usd`, leaves one proposal with `author` `loop` and one draft pull request, and a second run with the same finding starts no proposer session and records `live_proposal`
-- LOP-AC2 (LOP-B1): With 46 USD of the day spent, a run in `dev` mode with `daily_cap_usd` 50 and a run in `stable` mode with none each start no proposer session and record `daily_cap`, and a `dev` run with none set proposes and passes no cost cap
+- LOP-AC2 (LOP-B1): With 46 USD of the day spent, a run in `dev` mode and a run in `stable` mode, each with `daily_cap_usd` 50 and `loop_min_room_usd` 5, start no proposer session and record `daily_cap`, and a `dev` run and a `stable` run with no `daily_cap_usd` propose and pass no cost cap
 - LOP-AC3 (PRP-B23, LOP-B6): A workflow at `file` starts no proposer session and records `level`
-- LOP-AC4 (LOP-B4, LOP-B5): A `dev` workflow at `trial` caps the trial at the lower of the trial cap and what the day leaves, and one with no reviewed case records `refused` and asks for no pull request
+- LOP-AC4 (LOP-B4, LOP-B5): A `dev` workflow at `trial` caps the trial at the lower of the trial cap and what the day leaves, each where one is given, and at none where neither is, and one with no reviewed case records `refused` and asks for no pull request
 - LOP-AC5 (LOP-B6): A fixture for each reason of LOP-B6 leaves exactly one record of the proposal step with that reason
 - LOP-AC6 (LOP-B7, LOP-B8): An untried proposal's record holds `untried` `true`, and the body of its draft pull request says that nothing measured the change, claims no improvement and holds none of a canary text planted in the run ([SEC-B9](security.spec.md))
 - LOP-AC7 (LOP-B9, LOP-B21): With a code host whose reads for LOP-B17 and LOP-B19 answer and that then refuses the pull request or cannot be reached for it, the loop's proposal stays `drafted` with no pull request and the run's exit code is unchanged, and with no `gh` the run's exit code is unchanged

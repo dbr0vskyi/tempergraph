@@ -10,6 +10,8 @@ Stands beside [`a-thread-keeps-the-package-content-it-started-on`](a-thread-keep
 
 Stands beside [`a-run-carries-scrubbed-thread-state-on-its-own-branch`](a-run-carries-scrubbed-thread-state-on-its-own-branch.adr.md): a thread that uses a tried change is not carried.
 
+Stands beside [`the-loop-has-no-built-in-limit-on-its-work`](the-loop-has-no-built-in-limit-on-its-work.adr.md): the daily limit it assumes in stable mode is a setting with no default; what it decides about trying a change on real runs stands.
+
 | | |
 |---|---|
 | Status | proposed |

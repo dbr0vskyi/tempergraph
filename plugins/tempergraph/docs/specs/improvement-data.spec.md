@@ -13,6 +13,7 @@ What the self-improvement loop ([SIL](self-improvement.spec.md), [PRP](improveme
 - `improvement-proposals.spec.md`: clusters and the ranked backlog (PRP-B12)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `local-observability-store.spec.md`: the files of a run folder (LOS-B8)
+- `loop-limits.spec.md`: LLIM-B1, LLIM-B7
 - `loop-own-proposals.spec.md`: the record of a run with no proposal (LOP-B6)
 - `loop-summary-and-review-retries.spec.md`: the loop's summary, one for each pass (SIL-B22)
 - `overview.spec.md`: observability never changes a run (OVR-B4); secrets scrubbed (OVR-B11)
@@ -203,9 +204,9 @@ WHEN `report --loop` runs and a workflow has findings filed inside the window an
 
 ### IMD-B28 Loop spend, saving, label coverage and parameters
 
-WHEN `report --loop` runs THE engine SHALL also print per workflow loop spend (children, proposer and trials, reported and estimated apart, a trial's total shown as estimated), estimated saving (repeat cost per run before and after the merge times runs since, with its run counts, never one headline figure), label coverage (share of gates whose binding is `reliable`, `unmeasured` or `unreliable`) and the parameters with their provenance.
+WHEN `report --loop` runs THE engine SHALL also print per workflow loop spend by the kinds of [LLIM-B7](loop-limits.spec.md), reported and estimated apart, a trial's total shown as estimated, capped or not, estimated saving (repeat cost per run before and after the merge times runs since, with its run counts, never one headline figure), label coverage (share of gates whose binding is `reliable`, `unmeasured` or `unreliable`) and the thresholds that decide a figure with their provenance.
 
-- GIVEN a trial whose spend is one total of 4.0 WHEN `report --loop --json` runs THEN `loop_spend` shows 4.0 under the trials as estimated and none as reported
+- GIVEN a trial whose spend is one total of 4.0 WHEN `report --loop --json` runs THEN `loop_spend` shows 4.0 under `trials` as estimated and none as reported
 - GIVEN two judged gates graded `reliable` and `unmeasured` WHEN `report --loop --json` runs THEN `label_coverage` is 0.5 for each of the two grades and 0.0 for `unreliable`
 
 ### IMD-B29 The report's JSON keeps its figure members
@@ -276,6 +277,18 @@ WHEN the clusters of a workflow are asked for with a time THE engine SHALL compu
 - GIVEN a preview that keeps clusters and a holder made inside it WHEN the holder asks for a workflow's clusters twice THEN they are computed once
 - GIVEN a pass that proposes for one cause and, while it does, a run that ended hands the pass its findings WHEN the pass asks for the next cause THEN the clusters it asks for hold those findings and the pass proposes for their cause
 
+### IMD-B39 A parameter record says its kind and why
+
+WHEN the engine holds a parameter THE engine SHALL give its record a `kind`, `cap` (a bound on money or count) or `threshold` (what decides whether something counts as evidence, or a size bound), and a `why` of one sentence, and refuse a record that lacks either.
+
+- GIVEN a record built with a `kind` and no `why` WHEN it is built THEN it is refused
+
+### IMD-B40 A cap record holds no value of its own
+
+WHEN a parameter's `kind` is `cap` THE engine SHALL hold its record with no `value` and no `provenance` (the value is the run setting of [LLIM-B1](loop-limits.spec.md)) and refuse a cap record that holds either.
+
+- GIVEN every record of `kind` `cap` WHEN read THEN none holds a `value` or a `provenance`
+
 ## Acceptance criteria
 
 - IMD-AC1 (IMD-B20, IMD-B2, IMD-B10): Every record kind that crosses passes the canary test over the sink, the fleet copy, the outbox and label rows: no planted request, output or feedback text crosses to the aggregate
@@ -292,6 +305,7 @@ WHEN the clusters of a workflow are asked for with a time THE engine SHALL compu
 - IMD-AC11 (IMD-B22, IMD-B33): Over a fixture state root, `report --loop` shows the proposals and how many of them the loop made, and counts each reason of the proposal step's records inside the window, in text and in `--json`, counting no judges' record and no record before the window
 - IMD-AC13 (IMD-B35): `improve backlog` on a fixture state root of several workflows with several threads each and clusters whose threads overlap, counted by wrapping the open and read calls of the paths under the state root, opens each `findings.json`, `run.jsonl` and `loop.jsonl` at most once and lists the clusters of a golden file built by hand
 - IMD-AC14 (IMD-B36, IMD-B37, IMD-B38): A fixture pass of the loop whose proposing and filing steps ask several times for the clusters of one workflow opens each thread's `findings.json`, `run.jsonl` and `loop.jsonl` at most once and computes that workflow's clusters once, counted by wrapping the open and read calls and the cluster computation, and a finding that arrives during the pass is proposed for (IMD-B38)
+- IMD-AC15 (IMD-B39, IMD-B40): Every parameter record has a `kind` and a `why` of one sentence, a `cap` holds no `value` or `provenance`, a `threshold` holds both, and a record with no `kind`, no `why` or a cap that holds a value is refused
 
 ## Open questions
 
