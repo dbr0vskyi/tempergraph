@@ -66,6 +66,28 @@
       "line": "A test that carries a criterion's id is now written to check everything that criterion says.",
       "group": "Code gate and outcome gate",
       "note": "The code and phase prompts now tell the session to let a test carry a criterion's id only if the test fails when any result, case or clause of that criterion is absent. The session opens the criterion's own text first, and keeps to the same rule when it adds an id to a test it already wrote. This answers the code gate's comparison of a tagged test with the criterion's text."
+    },
+    {
+      "id": "E0.11.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code and phase prompts tell the session that a row is built when every clause of its Change cell has its line in the named file, not when its tests pass",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-code-clauses",
+        "KMK-AC19",
+        "KMK-AC20",
+        "KMK-AC21"
+      ],
+      "line": "A plan row is now built and marked only when every part of its change is in its file, not when its tests pass.",
+      "group": "Code gate and outcome gate",
+      "note": "The code and phase prompts now tell the session to find, before it marks a row, the line of the row's file that holds each clause of its Change cell, and to build a clause that has none. A clause that no test reaches is part of the row, and each case of a test row counts as a clause."
     }
   ],
   "release": {
