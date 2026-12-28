@@ -246,7 +246,7 @@ WHEN a session home is made THE executor SHALL place no credential in it, neithe
 - GIVEN a cached sign-in of the operator WHEN a session home is made THEN the home holds no copy of it and no link to the folder that holds it
 - GIVEN a session of any kind WHEN its arguments and environment are read THEN neither holds a key or a token
 
-On macOS `agy` 1.5.15 signed in from the login keychain, copying its sign-in files into a private home did not work, linking the home's keychain folder to the operator's worked, and API-key mode was not tried; what a private home needs on Linux and on Windows was not seen ([research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md), A27).
+What was seen on macOS, and that Linux and Windows were not seen, is in [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md), A27.
 
 ### EAG-B35 The table of shapes says what was seen
 
@@ -283,7 +283,7 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 - EAG-AC17 (EAG-B8, EAG-B33): The declared capabilities of `antigravity` hold `step_allow_rules`, `restricts_judge_tools`, `enforces_step_tools`, `isolates_user_config` and `judge_mcp` false, and a test pins all five
 - EAG-AC18 (EAG-B32): The observed soft denial gives a `denied` event named `run_command`, a denial of a pair no row holds gives the display name unchanged, and, with no failed call of either name in the session's call record, a session result built from each and given to the gate lists `run_command` with the capability `shell` and the display name with no capability, each with the class `unclassified` ([HUM-B24](gate-and-human.spec.md)) and a fix that names feedback and offers no grant ([RST-B29](run-settings-and-overrides.spec.md))
 - EAG-AC19 (EAG-B34): The command built for a session, beside a planted sign-in file and a planted keychain folder in the operator's home, makes, copies and links no file and carries no credential in its arguments or environment
-- EAG-AC20 (EAG-B34): The note under EAG-B34 says that on macOS the tool signed in from the keychain and copying its sign-in files did not work, and says that Linux and Windows were not seen
+- EAG-AC20 (EAG-B34): EAG-B34 names research row A27, and A27 says that on macOS the tool signed in from the keychain and copying its sign-in files did not work, and that Linux and Windows were not seen
 - EAG-AC21 (EAG-B35): Every row of the table of shapes is marked observed with a version, a date and recorded lines, or assumed with a source and a fixture file or the word `hand-written`, and a test refuses a row of neither kind
 - EAG-AC22 (EAG-B36): A scan of every fixture and of the table of shapes finds no home folder, e-mail address, key or absolute path of a machine, shown by one of each planted in a copy
 - EAG-AC23 (EAG-B11): A step session in user mode keeps the operator's own home and leaves every file in it as it was, and is given its deny rules by `--settings` ([AGC-AC2](executor-antigravity-command.spec.md)), shown with a planted home folder

@@ -107,7 +107,9 @@ def test_agt_ac2_the_pairs_are_the_three_seen_and_grep_search_has_none():
     assert {"read_file", "write_file", "run_command"} <= steps
     for listed, step in ANTIGRAVITY_TOOL_PAIRS:
         assert step in steps, step
-        assert listed in seen_list_names() or listed == step, listed  # `run_command`: A29, not in the shortened list
+        if (listed, step) == ("run_command", "run_command"):
+            continue  # the one exception: spelled alike in the step and hook name, not seen in the tool list (A29)
+        assert listed in seen_list_names(), listed
     assert antigravity.tool_name("read_file") == "view_file"
     assert antigravity.tool_name("grep_search") == "grep_search"
 

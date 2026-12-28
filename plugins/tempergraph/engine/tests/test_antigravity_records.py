@@ -51,11 +51,13 @@ def _section(text: str, heading: str) -> str:
 
 
 def test_eag_ac20_the_credential_note_says_what_was_seen_and_what_was_not():
-    # EAG-AC20; AC 4 of the task
-    note = _section(MAIN_SPEC.read_text(encoding="utf-8"), "### EAG-B34")
-    assert "macOS" in note and "keychain" in note
-    assert re.search(r"copying its sign-in files[^.]*did not work", note)
-    assert re.search(r"Linux and on Windows[^.]*not seen", note)
+    # EAG-AC20; AC 4 of the task: EAG-B34 names research row A27, and A27 holds the facts
+    spec_note = _section(MAIN_SPEC.read_text(encoding="utf-8"), "### EAG-B34")
+    assert "A27" in spec_note and "Linux and Windows were not seen" in spec_note
+    row = next(ln for ln in RESEARCH.read_text(encoding="utf-8").splitlines() if ln.startswith("| A27 |"))
+    assert "macOS" in row and "keychain" in row
+    assert re.search(r"Copying[^|]*failed", row)
+    assert re.search(r"nothing was seen on Linux or Windows", row)
 
 
 def _first_line_under_title(path: Path) -> str:

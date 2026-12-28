@@ -25,7 +25,7 @@ WHEN the `antigravity` executor declares its tool map ([EAG-B9](executor-antigra
 
 ### AGT-B2 A tool seen in both sets is a pair
 
-WHEN the executor declares its pairs THE executor SHALL declare as a pair the list name and the step name of each tool that `agy` was seen to name in both its tool list and its tool steps and hooks, which for the tools seen are `view_file` and `read_file`, `write_to_file` and `write_file`, and `run_command`, which both sets spell alike, and declare no pair for a tool seen under one name only.
+WHEN the executor declares its pairs THE executor SHALL declare as a pair the list name and the step name of each of the two tools that issue #86 (drift point 1) gives under both sets, `view_file` with `read_file` and `write_to_file` with `write_file`, and of `run_command`, a pair only because its step and hook name is spelled as its list name: the tool list was not seen to hold it. It SHALL declare no pair for a tool seen under one name only, nor for `edit_file` and `replace_file_content`, which #86 lists in the two sets without saying they are one action.
 
 - GIVEN the list name `write_to_file` WHEN its pair is read THEN the step name is `write_file`
 - GIVEN the list name `grep_search`, which no tool step or hook was seen to carry WHEN its pair is read THEN there is none
@@ -77,6 +77,6 @@ WHEN the executor declares the tools it never grants THE executor SHALL include 
 ## Acceptance criteria
 
 - AGT-AC1 (AGT-B1): The declaration of `antigravity` says that each entry of its tool map but the one for MCP tools uses list names, and says that the MCP entry is a permission-rule spelling of neither set
-- AGT-AC2 (AGT-B2): The declared pairs are exactly `view_file` with `read_file`, `write_to_file` with `write_file` and `run_command` with `run_command`, and a list name with no step name seen has no pair
+- AGT-AC2 (AGT-B2): The declared pairs are exactly `view_file` with `read_file`, `write_to_file` with `write_file` and `run_command` with `run_command` (the one pair whose list name was not seen), and a list name with no step name seen, `replace_file_content` among them, has no pair
 - AGT-AC3 (AGT-B3): A test fails when a name of either set is paired with two names of the other set or stands under two capabilities, shown by a table with one such name planted in each place
 - AGT-AC4 (AGT-B4, AGT-B5, AGT-B6, AGT-B7, AGT-B8, AGT-B9): The tools declared never granted are exactly the tools these behaviours name, each with a one-line reason, none is named by an entry of the tool map ([EAG-B9](executor-antigravity.spec.md)), and a test fails when the declared list and the list of these behaviours differ or a name of the declared list is also in the tool map
