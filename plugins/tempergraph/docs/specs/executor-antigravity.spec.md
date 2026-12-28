@@ -8,6 +8,7 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 
 - `executor-antigravity-command.spec.md`: the arguments, the arguments never given and the working directory of a session (AGC-B3, AGC-B4, AGC-B5), its deny rules (AGC-B6, AGC-B7) and the tool's credentials never handled (AGC-B17)
 - `executor-antigravity-tools.spec.md`: the list names the tool map uses and the tools never granted (AGT-B1, AGT-B4)
+- `executor-antigravity-gatekeeper.spec.md`: the line the gatekeeper writes to its decision log (AGK-B7)
 - `executor-interface.spec.md`: cross-executor judge (EXI-B10)
 - `gate-and-human.spec.md`: the class of a refused name (HUM-B24)
 - `run-settings-and-overrides.spec.md`: the fix offered for a refused name (RST-B29)
@@ -20,6 +21,7 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 - Keeping every stream line verbatim in the session's raw record: `local-observability-store.spec.md`
 - The outcome of a session from its events, exit code and first error line (the failure classification, the soft denial and the class word): `executor-antigravity-outcome.spec.md`
 - The arguments, working directory and per-session settings that a session is given, and what they leave unenforced: `executor-antigravity-command.spec.md`
+- What the gatekeeper answers, matches by name and logs, and how it is started: `executor-antigravity-gatekeeper.spec.md`
 
 ## Behaviours
 
@@ -59,13 +61,12 @@ WHEN isolation is not confirmed THE executor SHALL keep the operator's own home,
 - GIVEN P-AG-1 not confirmed WHEN a step session is recorded THEN its record says `isolation = user`
 - GIVEN P-AG-1 not confirmed WHEN a step session is launched THEN its home is the operator's own and nothing is written into that home
 
-### EAG-B5 Gatekeeper denies
+### EAG-B5 Gatekeeper denials become events
 
-WHEN a model in an isolated session calls a tool outside the session's allow-list THE gatekeeper SHALL answer `deny` with a fixed reason, answer nothing for an allowed call (so `agy`'s own rules decide it), and append one line per decision with the tool name and decision word and no arguments to a decision log the executor reads after the session, each `deny` becoming a `denied` event.
+WHEN an isolated session has ended THE executor SHALL push one `denied` event for each `deny` line of the gatekeeper's decision log ([AGK-B7](executor-antigravity-gatekeeper.spec.md)), naming the line's tool as EAG-B19 names a tool, and none for an `allow` line.
 
-- GIVEN an allow-list of `view_file` and `run_command` WHEN the model calls `write_to_file` THEN the gatekeeper answers `deny`, the log records `write_to_file deny` and a `denied` event is emitted
-- GIVEN that allow-list WHEN the model calls `run_command pytest -q` THEN the gatekeeper answers nothing and `agy`'s own settings decide
-- GIVEN any allow-list WHEN the model calls `define_subagent` THEN the gatekeeper answers `deny`
+- GIVEN a decision log of the lines `write_file deny` and `read_file allow` WHEN the session has ended THEN one `denied` event is pushed and its `name` is `write_to_file`
+- GIVEN a decision log of `allow` lines only WHEN the session has ended THEN no `denied` event is pushed
 
 ### EAG-B12 Launch
 
@@ -270,7 +271,7 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 - EAG-AC3 (EAG-B13, EAG-B18): Each line shape that EAG-B13 maps and the folder check of EAG-B18 are covered by a fixture, with lines recorded from the CLI for a shape that was observed and lines written by hand for one that was not
 - EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session
 - EAG-AC5 (EAG-B3, EAG-B8): While any of P-AG-1 to P-AG-3 is unconfirmed, a judge on `antigravity` is refused at preflight
-- EAG-AC6 (EAG-B5): The gatekeeper denies every tool outside its allow-list in a stand-in test and writes no argument text to its log
+- EAG-AC6 (EAG-B5): In a stand-in test a decision log of one `deny` line and one `allow` line gives one `denied` event, named as EAG-B19 names the tool, for the first and none for the second
 - EAG-AC7 (EAG-B11, EAG-B7): Every session record carries the `agy` version and the isolation mode
 - EAG-AC8 (EAG-B9): Each declared capability maps to the list names of EAG-B9, no allow rule is given for any of them, and the tools declared never granted ([AGT-B4](executor-antigravity-tools.spec.md)) are in no session's tool set and in no entry of the tool map
 - EAG-AC10 (EAG-B4, EAG-B15, EAG-B16): A step on `antigravity` gets its judge on `claude`, each preflight refusal exits 2, and `--sandbox` appears only with the operator's opt-in
