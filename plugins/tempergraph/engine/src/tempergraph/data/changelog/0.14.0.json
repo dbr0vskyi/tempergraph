@@ -202,6 +202,34 @@
       "line": "The Antigravity executor's documents now say what its tool was seen to do and which tools are never given; it still cannot be chosen.",
       "group": "Groundwork, not built yet",
       "note": "The capability table beside the Antigravity entry now says which of the two sets of tool names each entry uses, holds the pairs seen under both names, and lists the tools never granted to a session with a reason each, and a test pins that list to the specification. The fixtures' README gives each observed result shape its version and date and each assumed one its source, and a test scans it and the fixtures for a machine path, an address or a key. No executor registers any of it and no verb prints it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.14.0-10",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine holds the Antigravity gatekeeper hook, a guard that denies the tools a session may not use, fails closed and logs no argument, tested on recorded hook input; the executor still cannot be chosen.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no registered executor reaches the guard and no verb prints it; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGK-AC1",
+        "AGK-AC2",
+        "AGK-AC3",
+        "AGK-AC4",
+        "AGK-AC5",
+        "AGK-AC6",
+        "AGK-AC7",
+        "AGK-AC8",
+        "AGK-AC9",
+        "AGK-AC10"
+      ],
+      "line": "The Antigravity executor now has a tested guard that denies unlisted tools and fails closed; it still cannot be chosen.",
+      "group": "Groundwork, not built yet",
+      "note": "The engine now holds the gatekeeper hook of the isolated Antigravity session: a small command that is given each tool call, denies a tool the session may not use or a call it cannot read, fails closed on any error of its own, and logs only the tool's name and its decision, never an argument. A test runs it on recorded hook input, and another measures that it starts within twenty times a bare interpreter start. No executor registers it and the Antigravity executor still cannot be chosen, so no run, setting or document changes."
     }
   ],
   "release": {
