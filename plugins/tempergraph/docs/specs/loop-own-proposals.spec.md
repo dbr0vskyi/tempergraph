@@ -11,7 +11,7 @@ The proposals the self-improvement loop makes without a person: when it makes on
 - `engine-cli.spec.md`: what waits on a person (CLI-B6)
 - `security.spec.md`: what a pull request's text may hold (SEC-B9)
 - `loop-cause-identity.spec.md`: what makes two findings one cause (CID-B2)
-- `loop-limits.spec.md`: the daily limit and the room a proposal needs are run settings with no default (LLIM-B1, LLIM-B4)
+- `loop-limits.spec.md`: the daily limit and the room a proposal needs are run settings with no default (LLIM-B1)
 - `loop-issues.spec.md`: the cause line (ISS-B7)
 - `cause-prebinding.spec.md`: the bind line of a person's issue (PBD-B3)
 - `cause-bindings.spec.md`: the target a cause is bound to (BND-B3)

@@ -151,7 +151,7 @@ WHEN a `tool_thrash` observation citing turns 12 to 14 is checked where the dige
 
 ### SRV-B21 Budget
 
-WHEN reviews are planned and run THE engine SHALL keep within `review.max_input_tokens` (60 000 per reviewer session) and each given cap (`review_max_sessions` in `signals`; money caps `review_run_share` of the run's own cost, `review_run_cap_usd` and in stable mode SIL's daily cap), drop what a cap leaves out as `skipped: budget`, lowest priority first (SRV-B24), and log review spend in `loop.jsonl` and the `loop` ledger row, not in the run's own cost; with no cap it SHALL drop nothing.
+WHEN reviews are planned and run THE engine SHALL keep within `review.max_input_tokens` (60 000 per reviewer session) and each given cap (`review_max_sessions` in `signals`; `review_run_share` of the run's own cost; `review_run_cap_usd`; in stable mode only, what `daily_cap_usd` leaves), drop what a cap leaves out as `skipped: budget`, lowest priority first (SRV-B24), and log review spend in `loop.jsonl` and the `loop` ledger row, not in the run's own cost; with no cap it SHALL drop nothing.
 
 - GIVEN a `full` plan of 18 sessions and money for all of them WHEN planned THEN all 18 are targets and none is `skipped: budget`
 - GIVEN no `review_max_sessions` and a `signals` plan whose signals name five sessions WHEN planned THEN all five are targets
@@ -166,7 +166,7 @@ WHEN a review is about to start THE engine SHALL start it when the run's review 
 
 ### SRV-B33 The cap lifts to one review
 
-WHEN the cap that the run share and the per-run cap of SRV-B21 give a plan, where one is given, is under the estimate of SRV-B25 for the review of its first target (SRV-B24) THE engine SHALL set the plan's `cap_usd` at that estimate, or in stable mode at what SIL's daily cap leaves when one is given and that is lower.
+WHEN the cap that the run share and the per-run cap of SRV-B21 give a plan, where one is given, is under the estimate of SRV-B25 for the review of its first target (SRV-B24) THE engine SHALL set the plan's `cap_usd` at that estimate, or, in stable mode only, at what SIL's `daily_cap_usd` leaves when one is given and that is lower.
 
 - GIVEN no review spend yet, a cap of 0.02 USD from the run share and a first target estimated at 0.05 USD WHEN the plan runs THEN `cap_usd` is 0.05 and the first target's review starts
 - GIVEN a cap of 0.50 USD from the run share and a first target estimated at 0.05 USD WHEN the plan runs THEN `cap_usd` is 0.50

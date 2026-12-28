@@ -179,7 +179,7 @@ WHEN the code host refuses or cannot be reached THE loop SHALL keep the payload,
 
 ### SIL-B20 Daily cap
 
-WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` ([RST-B20](run-settings-and-overrides.spec.md), [LLIM-B1](loop-limits.spec.md)), where one is given, counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records and `loop_skipped` with reason `daily_cap`; dev mode skips no judge, and a workflow with no `daily_cap_usd` skips none.
+WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` ([LLIM-B1](loop-limits.spec.md)), where one is given, counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records and `loop_skipped` with reason `daily_cap`; dev mode skips no judge, and a workflow with no `daily_cap_usd` skips none.
 
 - GIVEN stable mode, `daily_cap_usd` 50 and 50 USD spent today WHEN a run exits THEN records are written and `loop_skipped` says `daily_cap`
 - GIVEN stable mode, no `daily_cap_usd` and 500 USD spent today WHEN a run exits THEN its judges run and no `loop_skipped` says `daily_cap`

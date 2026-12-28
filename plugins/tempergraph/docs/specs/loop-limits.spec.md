@@ -2,22 +2,19 @@
 
 ## Purpose
 
-The self-improvement loop has no built-in limit on how much it reviews, analyses, drafts or tries ([ADR `the-loop-has-no-built-in-limit-on-its-work`](../adr/the-loop-has-no-built-in-limit-on-its-work.adr.md)). Each money or count cap that could bound that work is a run setting with no value of its own: a person or a package may give one, and nothing else does. This spec states which caps there are, how one is given and shown, what a given value means, and how what the loop spent is counted by kind of work. What each cap bounds is stated by the spec of the work it bounds. The thresholds that decide what counts as evidence, and the size bound of one model session's input, are not caps and keep their values.
+The self-improvement loop has no built-in limit on how much it reviews, analyses, drafts or tries ([ADR `the-loop-has-no-built-in-limit-on-its-work`](../adr/the-loop-has-no-built-in-limit-on-its-work.adr.md)). Each money or count cap that could bound that work is a run setting with no value of its own: a person or a package may give one, and nothing else does. This spec states which caps there are, how one is given and shown, how what the loop spent is shown by kind of work, and how a printed parameter says whether it is a cap or a threshold. What each cap bounds is stated by the spec of the work it bounds. The thresholds that decide what counts as evidence, and the size bound of one model session's input, are not caps and keep their values.
 
 ## Depends on
 
-- `cause-analysis.spec.md`: a zero analysis cap refuses first (CAN-B28)
-- `cause-prebinding.spec.md`: the related items a new issue lists (PBD-B7)
-- `improvement-data.spec.md`: the report's loop spend (IMD-B28)
+- `improvement-data.spec.md`: a parameter and its provenance (IMD-B23); the report's loop spend (IMD-B28)
 - `loop-issue-cap.spec.md`: the issue cap, which has no default either (ICAP-B16, ICAP-B18, ICAP-B20)
-- `loop-own-proposals.spec.md`: the daily limit (LOP-B1)
 - `loop-summary-and-review-retries.spec.md`: the summary's spend and the exit's output (SIL-B66, SIL-B67)
 - `run-settings-and-overrides.spec.md`: the layers (RST-B22); the config verb (RST-B31); refusals before spend (RST-B32)
-- `session-review.spec.md`: the review's budget (SRV-B21, SRV-B25)
 
 ## Does not own
 
-- What the daily limit does to proposals, trials and judges: `loop-own-proposals.spec.md`
+- What the daily limit does to proposals and trials: `loop-own-proposals.spec.md`
+- What the daily limit does to the loop's judges: `self-improvement.spec.md`
 - What the review caps do to a plan of reviews: `session-review.spec.md`
 - What the analysis cap and a spent analysis cap do: `cause-analysis.spec.md`
 - What the trial caps do to a trial: `improvement-proposals.spec.md`
@@ -41,30 +38,27 @@ WHEN a package's `tempergraph.json` declares in its `improvement` object a key o
 
 - GIVEN a package that declares `improvement.trial_cap_usd` 50 and no layer above it sets the key WHEN `config show` runs THEN the row shows 50 with the layer `package` and `improvement.trial_cap_usd` as its `ref`
 - GIVEN that package and a settings file whose `defaults` set `run.trial_cap_usd` to 80 WHEN `config show` runs THEN the row shows 80 from that file and the package's 50 as shadowed
-- GIVEN a workflow that declares `daily_cap_usd` 20 WHEN `config show` runs THEN the row shows 20 with the layer of the workflow's declaration
 
 ### LLIM-B3 A declaration that is no cap is reported
 
-WHEN a package's `improvement` object holds a key of LLIM-B1 with a value outside that key's range THE engine SHALL report the warning `manifest-field-invalid`, naming the field and saying the package declares no such cap, and read no cap from it, as [ICAP-B20](loop-issue-cap.spec.md) does for the issue cap.
+WHEN a package's `improvement` object holds a key of LLIM-B1 other than `daily_cap_usd` with a value that LLIM-B1 does not allow for that key THE engine SHALL report the warning `manifest-field-invalid`, naming the field and saying the package declares no such cap, and read no cap from it, as [ICAP-B20](loop-issue-cap.spec.md) does for the issue cap.
 
 - GIVEN a package that declares `improvement.review_run_share` 1.5 WHEN the package is validated THEN the findings hold the warning and the package's workflow has no cap from it
 - GIVEN a package that declares `improvement.review_max_sessions` 0 WHEN the package is validated THEN the findings hold no such warning
 
 ### LLIM-B4 No cap has a value of its own
 
-WHEN no flag, profile, settings file or package declaration gives a cap THE loop SHALL do the work that cap bounds with no money or count bound, in `dev` mode and in `stable` mode alike, and skip, refuse or cut nothing because of a cap.
+WHEN no layer gives a cap ([RST-B22](run-settings-and-overrides.spec.md)) THE loop SHALL do the work that cap bounds with no money or count bound, in `dev` mode and in `stable` mode alike, and skip, refuse or cut nothing for that cap.
 
-- GIVEN a `stable` workflow with no `daily_cap_usd` and 500 USD spent that day WHEN a final exit with a workflow-side finding is handled at autonomy `propose` THEN the proposer runs with no cost cap ([LOP-B1](loop-own-proposals.spec.md))
-- GIVEN no review cap and a run whose planned reviews would cost 8 USD together WHEN its reviews are planned THEN every planned review is a target and none is `skipped: budget` ([SRV-B21](session-review.spec.md))
-- GIVEN no `analysis_cap_usd`, `trial_cap_usd` or `monthly_trial_cap_usd` WHEN `improve analyse` and `improve trial` run THEN each starts its sessions with no spend limit and neither refuses for a cap
+- GIVEN a `dev` workflow and a `stable` workflow, no cap given anywhere and 500 USD of loop spend that day WHEN each reaches a final exit at autonomy `trial` with stand-in sessions THEN each runs every planned review and every case of its trial, and no record of that work holds `daily_cap`, `skipped: budget` or `cap_reached`
+- GIVEN a settings file that gives `trial_cap_usd` 50 and no other cap WHEN a final exit of a workflow in either mode is handled THEN its trial is held to 50 and its reviews, analysis and proposals run with no bound
 
-### LLIM-B5 A given cap bounds the work by that value alone
+### LLIM-B5 A printed parameter says its kind and why
 
-WHEN a layer gives a cap THE loop SHALL bound the work that cap bounds by that value alone, a value of 0 allowing none of that work.
+WHEN `report --loop` prints a parameter THE engine SHALL print with its name its `kind`, `cap` (a bound on money or count) or `threshold` (what decides whether something counts as evidence, or the size bound of one session's input), and its `why`, in the text and under `params` in `--json`.
 
-- GIVEN `review_run_cap_usd` 1.00 and no other review cap WHEN reviews that would cost 3.00 USD together are planned THEN the plan's `cap_usd` is 1.00 and the targets that do not fit are `skipped: budget` ([SRV-B25](session-review.spec.md))
-- GIVEN `analysis_cap_usd` 0 WHEN `improve analyse` runs on a listed cluster THEN it exits 2 before any session ([CAN-B28](cause-analysis.spec.md))
-- GIVEN `loop_related_max` 2 and four candidates for a new issue WHEN it is made THEN it lists two under `## Possibly related` and its `issue_filed` record holds all four ([PBD-B7](cause-prebinding.spec.md))
+- GIVEN a fixture state root WHEN `report --loop --json` runs THEN every entry of `params` holds a `kind` of `cap` or `threshold` and a `why` that is not empty
+- GIVEN the same state root WHEN `report --loop` runs THEN each line that prints a parameter names its kind
 
 ### LLIM-B6 `config show` says no cap in a word
 
@@ -74,20 +68,37 @@ WHEN `config show` ([RST-B31](run-settings-and-overrides.spec.md)) runs and no l
 - GIVEN a settings file that sets `run.trial_cap_usd` to 0 WHEN `config show` runs THEN the document holds the row with 0 and no `trial_cap_usd` member
 - GIVEN no layer gives any cap and `--key run.analysis_cap_usd` WHEN `config show` runs THEN the document holds `analysis_cap_usd` `none` and no other cap member
 
-### LLIM-B7 The loop's spend is counted by kind of work
+### LLIM-B7 The loop's spend is shown by kind of work
 
-WHEN the loop's work costs money THE loop SHALL count the cost under the kind of work that spent it, `judges` (the friction and outcome judges), `reviews` (session reviews and artifact reviews, retries included), `analyses`, `proposals` (each proposer session with its judge) or `trials`, the reported cost and the estimated cost apart.
+WHEN `report --loop`, a `loop_summary` record or the output of an exit whose loop ran inline shows what the loop spent THE engine SHALL show it by kind of work: `judges` (the friction and outcome judges), `reviews` (session reviews and artifact reviews, retries included), `analyses`, `proposals` (each proposer session with its judge) or `trials`, the reported cost and the estimated cost apart.
 
-- GIVEN a loop child whose friction judge reported 0.50 USD, whose reviews reported 1.00 USD and whose one review without a report is estimated at 0.20 USD WHEN its spend is counted THEN `judges` holds 0.50 reported, and `reviews` holds 1.00 reported and 0.20 estimated
-- GIVEN an analysis record that reports 0.40 USD WHEN spend is counted THEN `analyses` holds 0.40 reported and no other kind holds it
+- GIVEN a review that failed and was retried, each of its two sessions reporting 0.10 USD WHEN the child's `loop_summary` is read THEN `reviews` holds 0.20 USD reported
+- GIVEN a proposer session that cost 0.40 USD and its judge session that cost 0.10 USD WHEN `report --loop --json` runs THEN `proposals` holds 0.50 USD and `judges` holds none of it
+- GIVEN an analysis record whose one session reported 0.40 USD WHEN `report --loop --json` runs THEN `analyses` holds 0.40 USD reported and no other kind holds it
+
+### LLIM-B8 A cap is printed with no value
+
+WHEN `report --loop` prints a parameter whose `kind` is `cap` THE engine SHALL print it with no `value` and no `provenance`, whatever a person or a package has given for that cap (LLIM-B1).
+
+- GIVEN a settings file that gives `trial_cap_usd` 50 WHEN `report --loop --json` runs THEN no entry of `params` whose `kind` is `cap` holds a `value` or a `provenance`
+- GIVEN the same state root WHEN it runs THEN each entry whose `kind` is `threshold` holds a `value` and a `provenance` ([IMD-B23](improvement-data.spec.md))
+
+### LLIM-B9 The suite fails a parameter with no kind and a cap with a value
+
+WHEN the engine's suite checks the loop's parameters THE suite SHALL fail and name each parameter that has no `kind` or no `why` and each `cap` that holds a `value`.
+
+- GIVEN a set of parameters in which one has no `why` WHEN the suite checks the set THEN the check fails and names that parameter
+- GIVEN a set in which a `cap` holds a `value` WHEN the suite checks it THEN the check fails and names that cap
+- GIVEN the engine's own parameters WHEN the suite checks them THEN the check passes
 
 ## Acceptance criteria
 
 - LLIM-AC1 (LLIM-B1): On a fixture workflow, each of the nine keys has a row in `config show` with the layer `flag` for a `--set`, one with the layer of the entry for a settings file that sets it, one showing 0 for a file that sets 0, and is refused as `setting_value` in the same words by `run --check`, `run` and `resume`, before any file is created under the state root, for a value below 0, a `review_run_share` above 1 or a count that is not a whole number
-- LLIM-AC2 (LLIM-B2): For a fixture package that declares `improvement.trial_cap_usd` 50, `config show` prints the key with the layer `package`, and a flag, a profile and a settings file each win over it and show it as shadowed, and a workflow that declares `daily_cap_usd` shows the layer of its declaration
+- LLIM-AC2 (LLIM-B2): For a fixture package that declares `improvement.trial_cap_usd` 50, `config show` prints the key with the layer `package`, and a flag, a profile and a settings file each win over it and show it as shadowed
 - LLIM-AC3 (LLIM-B3): For a fixture package that declares `improvement.review_run_share` 1.5, `improvement.review_max_sessions` -1, `true` or `"2"`, the manifest read and the validation each hold a `manifest-field-invalid` warning and no cap comes from it, and for 0 or no declaration neither does
-- LLIM-AC4 (LLIM-B4): A fixture run whose planned reviews would cost 8 USD together, reviewed with no review cap set in `dev` and in `stable` mode, runs every planned review and records none `skipped: budget`, and a `signals` plan of five sessions with no `review_max_sessions` targets all five
-- LLIM-AC5 (LLIM-B4): A fixture `stable` workflow at autonomy `propose` with no `daily_cap_usd` and 500 USD spent that day runs the proposer with no cost cap, an analysis with no `analysis_cap_usd` starts its session with no spend limit, and a trial with no `trial_cap_usd` and no `monthly_trial_cap_usd` holds back no case and is refused for no month's spend
-- LLIM-AC6 (LLIM-B5): The same fixtures with a cap given, a review cap of 1.00 USD against reviews of 3.00 USD, an `analysis_cap_usd` of 0 and a `loop_related_max` of 2 against four candidates, hold the work to that value, the analysis exits 2 before any session, and the issue's `related` holds all four
-- LLIM-AC7 (LLIM-B6): On a fixture workflow, `config show` holds each of the nine keys as a member with `none` and no row when no layer gives it, holds the row and no member for a key a layer gives, also with `--key` naming it, and holds no member of a key that `--key` leaves out
-- LLIM-AC8 (LLIM-B7): A fixture loop child whose judges, reviews, proposer and trial each report a cost, and a fixture analysis record, leave a cost counted under `judges`, `reviews`, `proposals`, `trials` and `analyses`, the reported and the estimated figures apart, in `report --loop` ([IMD-B28](improvement-data.spec.md)), in the child's `loop_summary` ([SIL-B66](loop-summary-and-review-retries.spec.md)) and in the output of an exit whose loop ran inline ([SIL-B67](loop-summary-and-review-retries.spec.md)), with a cap set and reached as with none
+- LLIM-AC4 (LLIM-B4): A fixture `dev` workflow and a fixture `stable` workflow, with no cap given and 500 USD of loop spend that day, run at a final exit with stand-in sessions every planned review and every case of one trial and record no `daily_cap`, `skipped: budget` or `cap_reached`, and with only `trial_cap_usd` given the trial alone is held to it
+- LLIM-AC5 (LLIM-B5): `report --loop --json` on a fixture state root holds on every entry of `params` a `kind` of `cap` or `threshold` and a `why` that is not empty, and the text of the report names the kind on each line that prints a parameter
+- LLIM-AC6 (LLIM-B6): On a fixture workflow, `config show` holds each of the nine keys as a member with `none` and no row when no layer gives it, holds the row and no member for a key a layer gives, also with `--key` naming it, and holds no member of a key that `--key` leaves out
+- LLIM-AC7 (LLIM-B7): A fixture loop child whose judges, reviews, proposer and trial each report a cost, and a fixture analysis record, leave a cost under `judges`, `reviews`, `proposals`, `trials` and `analyses`, the reported and the estimated figures apart, in `report --loop` ([IMD-B28](improvement-data.spec.md)), in the child's `loop_summary` ([SIL-B66](loop-summary-and-review-retries.spec.md)) and in the output of an exit whose loop ran inline ([SIL-B67](loop-summary-and-review-retries.spec.md)), with a cap set and reached as with none
+- LLIM-AC8 (LLIM-B8): `report --loop --json` on a fixture state root with a cap given by a settings file holds no `value` and no `provenance` on any entry of `params` whose `kind` is `cap`, and both on every entry whose `kind` is `threshold`
+- LLIM-AC9 (LLIM-B9): The suite's check of a fixture set of parameters fails and names a parameter with no `kind`, one with no `why` and a `cap` that holds a `value`, and passes on the engine's own parameters
