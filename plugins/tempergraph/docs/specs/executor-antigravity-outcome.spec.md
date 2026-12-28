@@ -81,7 +81,7 @@ WHEN the exit code is 0, the `result` line has the status SUCCESS, the events in
 
 ### EAG-B14 Failure classification
 
-WHEN an `agy` session fails THE executor SHALL classify a raised spawn as `spawn_failed`, a broken pipe on the user event as `broken_pipe`, a stream of no line as `no_output`, an `init` line with no `result` line as `no_result`, and an error result, which `agy` 1.6.0 gives with no `init` line before it and no error type, as `ok` false with `error_kind = model`, except as AGO-B11, AGO-B13 and AGO-B17 say.
+WHEN an `agy` session fails THE executor SHALL classify a raised spawn as `spawn_failed`, a broken pipe on the user event as `broken_pipe`, a stream of no line as `no_output`, an `init` line with no `result` line as `no_result`, and an error result, whose `error` `agy` gives as a plain string with no typed error field on 1.5.15 and 1.6.0, and with no `init` line before it on 1.6.0, as `ok` false with `error_kind = model`, except as AGO-B11, AGO-B13 and AGO-B17 say.
 
 - GIVEN an `init` line and no `result` line before exit and no stop by the engine WHEN classified THEN `infra_cause` is `no_result`
 - GIVEN no line on the stream and exit code 1 WHEN classified THEN `infra_cause` is `no_output`
@@ -154,10 +154,12 @@ WHEN the `result` line has the status `CANCELED`, `CANCELLED` or `INTERRUPTED`, 
 
 ### AGO-B17 An expired sign-in
 
-WHEN the first line of the text of an error result equals as a whole `authentication required: not signed in`, an assumed wording (AGO-B19), THE executor SHALL give `ok` false, `error_kind` `auth` in place of `model`, no infra cause and the class `sign_in_expired`.
+WHEN the first line of the text of an error result equals as a whole `authentication required: not signed in`, an assumed wording (AGO-B19) that no probe saw, THE executor SHALL give `ok` false, `error_kind` `auth` in place of `model`, no infra cause and the class `sign_in_expired`.
 
 - GIVEN an error result with that text WHEN the outcome is given THEN `error_kind` is `auth` and the class is `sign_in_expired`
 - GIVEN that text and exit code 0 WHEN the outcome is given THEN the class is `unrecognised`
+
+A signed-out run of `agy` 1.5.15 gave exit code 1 and an error result whose `error` was a plain string of another wording ([research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md), A37); that wording is not listed here, and its result is classified as AGO-B10 says.
 
 ### AGO-B18 A spent usage allowance
 
@@ -168,7 +170,7 @@ WHEN the first line of the text of an error result equals as a whole `quota exce
 
 ### AGO-B19 Assumed outcomes are marked
 
-WHEN the class of an outcome is `tool_timeout`, `tool_stop`, `sign_in_expired` or `allowance_spent`, the classes whose shapes no probe of `agy` has observed, THE executor SHALL mark the outcome as assumed and mark no other outcome.
+WHEN the class of an outcome is `tool_timeout`, `tool_stop`, `sign_in_expired` or `allowance_spent`, the classes whose status or wording no probe of `agy` has observed, THE executor SHALL mark the outcome as assumed and mark no other outcome.
 
 - GIVEN a result of status `TIMEOUT` WHEN the outcome is given THEN the outcome is marked assumed
 - GIVEN a SUCCESS `result` line and exit code 0 WHEN the outcome is given THEN the outcome is not marked assumed
@@ -196,15 +198,15 @@ WHEN an outcome is `rule_denied`, `tool_failed` or `soft_denial` THE executor SH
 - AGO-AC4 (AGO-B6): The observed one-shot, read, write, shell and structured-output sessions are each named `success` with `ok` true and no infra cause, error kind or usage limit
 - AGO-AC5 (EAG-B6): A session result built from the soft-denial outcome and given to the gate's decision pauses the attempt with cause `tool_access`, spends no retry and no infra try and is not rerun after a backoff (BUD-B11, BUD-B1)
 - AGO-AC6 (AGO-B7): The observed session whose write call ended in ERROR and a hand-written one with another message are each named `tool_failed` with `ok` true and the failed call's tool name and error type, and the two outcomes are the same
-- AGO-AC7 (EAG-B14, AGO-B8, AGO-B9, AGO-B10): The observed unknown-conversation and unknown-model results are named `unknown_conversation` and `unknown_model`, a plain-form error result and one whose text is none of the listed wordings are named `unlisted_error`, each has `ok` false, `error_kind` `model` and no infra cause, and a credential planted in each text is scrubbed in every field of its outcome
+- AGO-AC7 (EAG-B14, AGO-B8, AGO-B9, AGO-B10): The observed unknown-conversation and unknown-model results are named `unknown_conversation` and `unknown_model`, a plain-form error result and one whose text is none of the listed wordings are named `unlisted_error`, each has `ok` false, `error_kind` `model` and no infra cause, the `error` of each observed error result is a plain string with no typed error field, and a credential planted in each text is scrubbed in every field of its outcome
 - AGO-AC8 (AGO-B11): A hand-written session of no line, exit code 2 and the error line `flags provided but not defined: -x` is named `invalid_invocation` with `ok` false, `error_kind` `unknown` and no infra cause, and the same session with exit code 1 is named `no_output`
 - AGO-AC9 (AGO-B12): A hand-written session of one line of text that is not JSON and exit code 0 is named `not_stream_output`, is not `ok` and has no infra cause
 - AGO-AC10 (EAG-B14, AGO-B13): The observed session of an `init` line and no result is named `no_result`, a hand-written session of no line and exit code 1 is named `no_output`, and the same `init` line with a stop by the engine is named `engine_stop` with no infra cause
 - AGO-AC11 (AGO-B14): A hand-written session for each scenario of AGO-B14 is named `unrecognised` with `ok` false and `error_kind` `unknown`, and carries its exit code, status and error line
 - AGO-AC12 (AGO-B11, AGO-B12, AGO-B14): With the gate's default settings, a session result built from an outcome of the class `invalid_invocation`, `not_stream_output` or `unrecognised` and given to the gate's decision is not accepted, spends no infra try, is rerun at most as often as the retry budget allows and then asks a person (BUD-B8)
-- AGO-AC13 (AGO-B15, AGO-B16, AGO-B17, AGO-B18, AGO-B19): Hand-written results of the statuses `TIMEOUT`, `CANCELED`, `CANCELLED` and `INTERRUPTED` and of the wordings `authentication required: not signed in` and `quota exceeded` are each named with the class and marks of their behaviour and marked assumed, and no observed fixture is marked assumed
+- AGO-AC13 (AGO-B15, AGO-B16, AGO-B17, AGO-B18, AGO-B19): Hand-written results of the statuses `TIMEOUT`, `CANCELED`, `CANCELLED` and `INTERRUPTED` and of the wordings `authentication required: not signed in` and `quota exceeded` are each named with the class and marks of their behaviour and marked assumed, the table of shapes names for each the fixture file that holds it (rows `exit_timeout`, `exit_interrupted`, `exit_sign_in` and `exit_quota`), and no observed fixture is marked assumed
 - AGO-AC14 (AGO-B17, AGO-B18): A session result built from the `sign_in_expired` outcome and given to the gate's decision escalates at once and spends no counter (BUD-B11), and one built from the `allowance_spent` outcome spends no retry and no infra try and is not rerun (BUD-B17)
-- AGO-AC15 (AGO-B3, AGO-B19): The table of `agy` shapes kept with the fixtures names every exit code and first error line that a fixture file holds, names a fixture line for each row marked observed, marks a row assumed only for a shape that no observed fixture shows, and holds a row for each class word of AGO-B3
+- AGO-AC15 (AGO-B3, AGO-B19): The table of `agy` shapes kept with the fixtures names every exit code and first error line that a fixture file holds, names a fixture line for each row marked observed, marks a row assumed only for a shape that no observed fixture shows, names for each row marked assumed its fixture file or the word `hand-written` ([EAG-B35](executor-antigravity.spec.md)), and holds a row for each class word of AGO-B3
 - AGO-AC16 (EAG-B6): The observed soft denial and a hand-written one whose tool step ended DONE are each named `soft_denial` with `ok` false, `error_kind` `denied` and one denied name, and the notice on the error line is carried scrubbed and clipped
 - AGO-AC17 (AGO-B20, AGO-B7): The observed session whose write call ended in ERROR, given declared capabilities without `write`, and a hand-written one with another message are each named `rule_denied` with `ok` true, the tool name of the write in the denied names and the error type kept, and the two outcomes are the same; the same session given capabilities that hold `write`, given none, or whose failed call stands for no capability is named `tool_failed`
 - AGO-AC18 (AGO-B20): A session result built from the `rule_denied` outcome and given to the gate's decision is not paused while it is ok and unblocked, and pauses the attempt with cause `tool_access`, offering the grant of `write`, when it is blocked or not ok, spending no retry and no infra try (RST-B29, BUD-B11, BUD-B18, BUD-B1)

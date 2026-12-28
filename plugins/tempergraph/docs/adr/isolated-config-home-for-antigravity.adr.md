@@ -1,5 +1,7 @@
 # Restrict Antigravity sessions with an isolated config home and a deny-only gatekeeper hook
 
+Stands beside [`a-deny-list-given-by-settings-serves-the-operators-own-home`](a-deny-list-given-by-settings-serves-the-operators-own-home.adr.md): the per-invocation `--settings` deny list serves the operator's own home and replaces no part of this record's isolated home.
+
 | | |
 |---|---|
 | Status | proposed |
