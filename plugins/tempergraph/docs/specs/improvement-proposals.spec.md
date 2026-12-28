@@ -149,7 +149,7 @@ WHEN a trial's target is judge-graded THE engine SHALL refuse the trial before s
 WHEN both arms' estimated spend reaches the trial cap (`trial_cap_usd`, [LLIM-B1](loop-limits.spec.md)), where one is given, THE engine SHALL start no further case, let running children finish, decide `aborted` and keep the pairs so far, and refuse a trial before spend with exit 2 once the monthly cap (`monthly_trial_cap_usd`), where one is given, is reached, the backlog showing it; with neither given it SHALL hold no case back and refuse no trial for its cost.
 
 - GIVEN a trial cap of 200 USD reached WHEN the next case is due THEN it does not start and the decision is `aborted`
-- GIVEN no `trial_cap_usd` and no `monthly_trial_cap_usd` and a trial whose estimated spend passes 600 USD WHEN each case is due THEN every case starts and the trial is refused for no cost
+- GIVEN no `trial_cap_usd` and no `monthly_trial_cap_usd` and a trial whose estimated spend passes 600 USD WHEN each case is due THEN every case starts and the trial is not refused for its cost
 
 ### PRP-B21 A/A runs
 
