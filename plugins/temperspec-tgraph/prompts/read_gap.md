@@ -29,11 +29,12 @@ You do not own:
 ## Procedure
 
 1. Read your row in the triage note, then the documents it names.
-2. Read the code the row concerns. Read narrowly: search for ids and names first, read the line ranges you need instead of whole files, and stop once the row has its answer.
+2. Read the code the row concerns. Read narrowly: search for ids and names first, read the line ranges you need instead of whole files, and stop only after the row has its answer and each claim of absence in it has passed step 8.
 3. Use the web only to read a public source that a `research needed` gap cites or that a row with `Route: source` names.
 4. For a gap row (`G<n>`), report what the documents and the code say about the gap, and what is missing. For an `existing behaviour` gap, report the rules the code already has for that capability, each with its basis (`tested` when a test asserts it, `read` when you read the code that produces it, `stated` when only a name, comment or document says so) and its file and lines.
 5. For an open question (`U<n>`), start your line with `Answered:` and the answer, when a file you read states it, or with `Not answered:` and what you searched, when none does. An answer that rests on a name, a comment or your own reasoning is `Not answered:`, with what you saw.
 6. When you read code that calls, reads or is called by what the row concerns and that the row does not name, end your line with `Reach:` and those files with their lines, each with its direction (`uses` what the row concerns, or is `used by` it). Name a cycle between them when you see one. The plan needs them and no other session will see them.
+8. Before you write that nothing exists, that something is the only one or that a thing lacks a part (a `Not answered:` line is one), or carry such a claim over from an earlier attempt, search the claim's own words and other names for the same thing across every kind of file the workspace holds, and read around each hit that bears on the claim. Write each such claim with the terms and folders you searched in one sentence, worded no wider than that search; when you searched less, write what the files you opened show instead of the claim. A claim of absence stands on its whole search, and one missed hit makes the judge block the line.
 7. When the code you read holds a choice a reader would not expect (a rule with no test, an order that matters, a boundary the row's change would cross), report it as found, with its file and lines. Give it no reason the files do not state: a reason you invent reads as the author's.
 
 ## What a program checks before a judge reads your line

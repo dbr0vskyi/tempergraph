@@ -88,6 +88,27 @@
       "line": "A plan row is now built and marked only when every part of its change is in its file, not when its tests pass.",
       "group": "Code gate and outcome gate",
       "note": "The code and phase prompts now tell the session to find, before it marks a row, the line of the row's file that holds each clause of its Change cell, and to build a clause that has none. A clause that no test reaches is part of the row, and each case of a test row counts as a clause."
+    },
+    {
+      "id": "E0.11.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the reading brief asks for a search the claim names before it writes that nothing exists, that something is the only one or that a thing lacks a part",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one brief of the package changes; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "GRB-AC4",
+        "GRB-AC5",
+        "GRB-AC6"
+      ],
+      "line": "A reading now names the search behind a claim that nothing exists, and writes only what it opened when it searched less.",
+      "group": "Reading a gap",
+      "note": "The brief of a reading session, on its first attempt and on a retry, now tells the session to search the claim's own words and other names for the same thing across every kind of file before it writes that nothing exists, that something is the only one or that a thing lacks a part, and to read around each hit. It names the terms and folders it searched in the sentence of the claim, and when it searched less it writes what the files it opened show. The step that stops the reading now waits until these claims have passed that rule."
     }
   ],
   "release": {
