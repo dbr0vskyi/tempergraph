@@ -101,7 +101,7 @@ def test_grb_ac4_the_brief_of_each_attempt_asks_for_a_search_before_a_claim_of_a
         "read around each hit that bears on the claim",
         "carry such a claim over from an earlier attempt",
         "`not answered:` line is one",
-        "one missed hit",
+        "a real one for the subject",
     ]
     first, retry = _attempts(tmp_path)
     for brief in (first, retry):
