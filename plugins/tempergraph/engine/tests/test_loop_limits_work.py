@@ -1,0 +1,249 @@
+"""The loop's work has no built-in limit (spec `loop-limits`, LLIM; AC 1, AC 6).
+
+With no cap given the loop's reviews, judges, proposals and trials run with no bound, in `dev` and `stable` mode; a
+given value bounds them as before. Stand-in sessions only: no model session and no real code host."""
+
+# ruff: noqa: F811 - the fixtures `own_pkg` and `trial_pkg` are imported from the files that define them
+from __future__ import annotations
+
+import dataclasses
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph.constants import ExitCode
+from tempergraph.executors.standins import standin
+from tempergraph.improve import calibration as cal
+from tempergraph.improve import proposals as prp
+from tempergraph.improve import review
+from tempergraph.improve import trials as trl
+from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.package.loader import load
+from tempergraph.store.layout import state_root_path
+
+from .fixtures.workflows import two_step
+from .test_loop_own_proposals import (
+    WF,
+    act,
+    capturing,
+    drafting,
+    finding,
+    friction,
+    judged,
+    proposer,
+    saved,
+    skips,
+    spent,
+    ticket,
+)
+from .test_loop_own_proposals import pkg as own_pkg  # noqa: F401 - a fixture
+from .test_proposals import cases, drafted, fake_runner
+from .test_proposals import pkg as trial_pkg  # noqa: F401 - a fixture
+from .test_review_budget import build_run, reviewer, run_ticket, signal_run, skipped
+from .test_run import DRAFT, REVIEW, go, judge, registry
+from .test_session_review import d
+
+SIGNALS = [{"unit": "code", "cause": "tool_repeat"}]
+
+
+# -- (a) reviews: no cap given, the plan is read whole ---------------------------------------------------------
+
+@pytest.mark.parametrize("mode", ["dev", "stable"])
+def test_ac1_srv_ac20_reviews_that_pass_todays_run_cap_are_reviewed_whole_with_no_cap(tmp_path: Path, mode: str) -> None:
+    # AC 1, AC 6, SRV-AC20 (SRV-B21, SRV-B25): 18 reviews of 0.40 USD are 7.20 USD, over the old $5 dev run cap
+    build_run(tmp_path, "W-1", 18)
+    t = {**run_ticket(tmp_path, "W-1", 100.0), "mode": mode}
+    ex = reviewer(0.40, 18)
+    out = review.run(t, registry(ex))
+    assert out["plan"]["cap_usd"] is None
+    assert len(out["plan"]["targets"]) == 18 and len(out["done"]) == 18 and not skipped(out)
+
+
+def test_ac1_srv_ac20_the_same_run_with_the_cap_given_is_held_as_before(tmp_path: Path) -> None:
+    # AC 1, AC 6, SRV-AC20 (SRV-B21, SRV-B25)
+    build_run(tmp_path, "W-2", 18)
+    t = {**run_ticket(tmp_path, "W-2", 100.0), "limits": {"review_run_cap_usd": 5.0}}
+    out = review.run(t, registry(reviewer(0.40, 18)))
+    assert out["plan"]["cap_usd"] == 5.0
+    assert 0 < len(out["done"]) < 18 and skipped(out)
+    assert set(out["done"]).isdisjoint(skipped(out))
+
+
+def test_srv_ac20_a_given_cap_under_one_review_is_lifted_to_one_review(tmp_path: Path) -> None:
+    # SRV-AC20 (SRV-B33): a share of 0.01 of a 0.04 run is a cap of 0.0004 USD; the first review still runs
+    build_run(tmp_path, "W-3", 3)
+    t = {**run_ticket(tmp_path, "W-3", 0.04), "limits": {"review_run_share": 0.25}}
+    out = review.run(t, registry(reviewer(0.01, 3)))
+    assert out["plan"]["cap_usd"] > 0.001 and len(out["done"]) >= 1
+    assert skipped(out) == [x["session_key"] for x in out["plan"]["targets"]][len(out["done"]):]
+
+
+def test_srv_ac20_a_signals_plan_keeps_every_session_unless_a_count_is_given(tmp_path: Path) -> None:
+    # SRV-AC20 (SRV-B21): stable mode, five sessions with a signal each
+    t = signal_run(tmp_path, "W-4", 5)
+    whole = review.plan_for(t)
+    assert len(whole["targets"]) == 5 and whole["skipped"] == [] and whole["cap_usd"] is None
+    held = review.plan_for({**t, "limits": {"review_max_sessions": 3}})
+    assert len(held["targets"]) == 3
+    assert [s["reason"] for s in held["skipped"]] == ["budget", "budget"]
+
+
+def test_srv_ac20_the_daily_limit_bounds_a_stable_plan_only_where_one_is_given(tmp_path: Path) -> None:
+    # SRV-AC20 (SRV-B21, SIL-B20): the day's room is a cap of a stable plan only where a daily limit is given
+    t = signal_run(tmp_path, "W-5", 1)
+    assert review.plan_for(t)["cap_usd"] is None
+    assert review.plan_for({**t, "daily_cap_usd": 50.0})["cap_usd"] == 50.0
+    assert review.plan_for({**t, "daily_cap_usd": 50.0}, room=0.3)["cap_usd"] == 0.3
+    assert review.plan({**t, "mode": "dev", "review": "full"}, [d("u0.1.step")])["cap_usd"] is None
+
+
+def test_srv_ac20_the_dry_run_of_improve_review_says_no_cap(repo: Path) -> None:
+    # SRV-AC20 (SRV-B23): the dry run prints the plan of a person's review
+    from .test_cli import cli
+
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    assert go(repo, ex, spec=dataclasses.replace(two_step(), session_review="off"), task="V-9").exit_code \
+        is ExitCode.FINISHED
+    code, text, _ = cli(repo, standin("claude"), "improve", "review", "demo/V-9", "--dry-run")
+    assert code == 0 and "no cap" in text and "cap None" not in text
+
+
+# -- (b), (c) the daily limit and the room a proposal needs ----------------------------------------------------
+
+def test_ac1_lop_ac2_a_stable_workflow_with_no_daily_limit_drafts_whatever_it_spent(repo: Path, own_pkg: Path) -> None:
+    # AC 1, AC 6, LOP-AC2 (LOP-B1): 46 USD of loop spend that day, no limit given, stable mode
+    spent(repo, 46.0)
+    finding(repo, "T-1")
+    caps, ex = capturing()
+    recs = act(repo, ticket(repo, own_pkg, mode="stable"), ex)
+    assert ("propose", "daily_cap") not in skips(recs)
+    assert caps == [None, None] and [p["author"] for p in saved(repo)] == ["loop"]
+
+
+def test_lop_ac2_a_given_daily_limit_of_50_leaves_no_room_after_46_in_both_modes(repo: Path, own_pkg: Path) -> None:
+    # LOP-AC2 (LOP-B1): a given limit holds as before, with the room of 5 given
+    spent(repo, 46.0)
+    finding(repo, "T-1")
+    for mode in ("dev", "stable"):
+        ex = standin("claude", judges=[friction])
+        t = ticket(repo, own_pkg, mode=mode, daily_cap_usd=50.0, limits={"loop_min_room_usd": 5.0})
+        assert skips(act(repo, t, ex, name=f"{mode}.jsonl")) == [("propose", "daily_cap")]
+        assert not ex.calls and saved(repo) == []
+
+
+def test_lop_ac2_a_proposal_starts_while_the_day_leaves_anything_and_not_under_a_given_room(
+        repo: Path, own_pkg: Path) -> None:
+    # LOP-AC2 (LOP-B1): no `loop_min_room_usd` given: 4 USD left is room; with 5 given it is not
+    spent(repo, 46.0)
+    finding(repo, "T-1")
+    ex = standin("claude", judges=[friction])
+    held = ticket(repo, own_pkg, daily_cap_usd=50.0, limits={"loop_min_room_usd": 5.0})
+    assert skips(act(repo, held, ex, name="held.jsonl")) == [("propose", "daily_cap")]
+    assert not ex.calls
+    recs = act(repo, ticket(repo, own_pkg, daily_cap_usd=50.0), proposer(step=drafting(0.0), judges=[judged(0.0)]),
+               name="free.jsonl")
+    assert ("propose", "daily_cap") not in skips(recs)
+    assert [p["author"] for p in saved(repo)] == ["loop"]
+
+
+def test_lop_ac2_a_day_that_is_spent_leaves_no_room_whatever_the_room_given(repo: Path, own_pkg: Path) -> None:
+    # LOP-AC2 (LOP-B1): a given limit of 0 leaves no room, with no `loop_min_room_usd` given
+    finding(repo, "T-1")
+    ex = standin("claude", judges=[friction])
+    assert skips(act(repo, ticket(repo, own_pkg, daily_cap_usd=0.0), ex)) == [("propose", "daily_cap")]
+    assert not ex.calls
+
+
+# -- (d) trials: no cap given, no case is held back --------------------------------------------------------------
+
+def test_ac1_prp_ac4_a_trial_with_no_trial_cap_runs_every_case_and_records_no_cap(
+        repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 1, AC 6, PRP-AC4 (PRP-B7): 14 cases of 50 USD a pair are 700 USD, over the old $200
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
+    cases(trial_pkg, 14)
+    root, spec, rec = drafted(repo, trial_pkg)
+    run = fake_runner({"A": [0] * 14, "B": [1] * 14}, cost=25.0)
+    out = trl.trial(root, spec, rec["proposal_id"], run)
+    assert out["decision"] != "aborted" and len(out["pairs"]) == 14 and len(run.calls) == 28
+    assert out["spend"]["total"] == 700.0 and out["spend"]["cap"] is None
+
+
+@pytest.mark.parametrize("how", ["limits", "requested"])
+def test_prp_ac4_a_given_trial_cap_stops_a_trial_as_before(
+        repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+    # PRP-AC4 (PRP-B7): 4 cases x 2 arms x 25 USD is the cap of 200
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
+    cases(trial_pkg, 14)
+    root, spec, rec = drafted(repo, trial_pkg)
+    run = fake_runner({"A": [0] * 14, "B": [1] * 14}, cost=25.0)
+    given: dict[str, Any] = {"limits": {"trial_cap_usd": 200.0}} if how == "limits" else {"cap_usd": 200}
+    out = trl.trial(root, spec, rec["proposal_id"], run, **given)
+    assert out["decision"] == "aborted" and len(out["pairs"]) == 4 and out["spend"]["cap"] == 200
+
+
+def test_prp_ac4_a_trial_cap_of_zero_reads_as_not_given(
+        repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PRP-AC4 (PRP-B7): "where one is given"; a 0 is none
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
+    cases(trial_pkg, 3)
+    root, spec, rec = drafted(repo, trial_pkg)
+    out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": [0] * 3, "B": [1] * 3}),
+                    limits={"trial_cap_usd": 0.0, "monthly_trial_cap_usd": 0.0})
+    assert len(out["pairs"]) == 3 and out["decision"] != "aborted"
+
+
+def test_prp_ac4_no_trial_is_refused_for_its_month_unless_a_monthly_cap_is_given(
+        repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PRP-AC4 (PRP-B7): 10,000 USD spent this month
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
+    monkeypatch.setattr(trl, "month_spend", lambda *a, **k: 10_000.0)
+    cases(trial_pkg, 3)
+    root, spec, rec = drafted(repo, trial_pkg)
+    run = fake_runner({"A": [0] * 3, "B": [1] * 3})
+    with pytest.raises(trl.TrialRefused, match="monthly trial cap"):
+        trl.trial(root, spec, rec["proposal_id"], run, limits={"monthly_trial_cap_usd": 500.0})
+    assert run.calls == []
+    out = trl.trial(root, spec, rec["proposal_id"], run)
+    assert len(out["pairs"]) == 3
+
+
+def test_prp_ac4_the_caps_read_the_package_then_the_given_limits_and_none_otherwise(trial_pkg: Path) -> None:
+    # PRP-AC4 (PRP-B7)
+    spec = load(trial_pkg)
+    assert trl.caps(spec, None) == (None, None)
+    assert trl.caps(spec, 9.0) == (9.0, None)
+    assert trl.caps(spec, None, {"trial_cap_usd": 7.0, "monthly_trial_cap_usd": 70.0}) == (7.0, 70.0)
+    assert trl.caps(spec, 3.0, {"trial_cap_usd": 7.0}) == (3.0, None)
+    assert trl.caps(spec, None, {"trial_cap_usd": 0.0, "monthly_trial_cap_usd": 0}) == (None, None)
+    manifest = trial_pkg / "tempergraph.json"
+    doc = json.loads(manifest.read_text())
+    manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "trial_cap_usd": 11}}))
+    assert trl.caps(load(trial_pkg), None, {"trial_cap_usd": 7.0}) == (11.0, None)
+
+
+def test_ac1_lop_ac2_the_loops_trial_has_no_cap_with_no_trial_cap_and_no_daily_limit(
+        repo: Path, own_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 1, AC 6, LOP-AC2 (LOP-B4, LOP-B5): the trial of a loop proposal gets the lower of what is given
+    from .test_loop_own_proposals import at_trial
+
+    at_trial(repo, own_pkg)
+    finding(repo, "T-1")
+    seen: list[Any] = []
+
+    def trial(root: Path, spec: Any, pid: str, run_arm: Any, **kw: Any) -> dict[str, Any]:
+        seen.append(kw["cap_usd"])
+        return {"trial_id": f"tr{len(seen)}", "proposal_id": pid, "workflow": WF, "at": "2026-01-01T00:00:00+00:00",
+                "decision": "not_shown", "spend": {"total": 0.0}}
+
+    monkeypatch.setattr(trl, "trial", trial)
+    spent(repo, 40.0)
+    mk = lambda **o: ticket(repo, own_pkg, autonomy="trial", **o)  # noqa: E731
+    act(repo, mk(), proposer(step=drafting(0.0), judges=[judged(0.0)]), MemoryCodeHost(), name="a.jsonl")
+    assert seen == [None]
+    for rec in saved(repo):  # one live proposal per cause: the next ticket needs a clean state
+        (prp.proposals_dir(state_root_path(repo)) / f"{rec['proposal_id']}.json").unlink()
+    act(repo, mk(limits={"trial_cap_usd": 200.0}), proposer(step=drafting(0.0), judges=[judged(0.0)]),
+        MemoryCodeHost(), name="b.jsonl")
+    assert seen == [None, 200.0]

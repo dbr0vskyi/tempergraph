@@ -44,8 +44,9 @@ def _text(doc: dict[str, Any]) -> str:
     lines = []
     plan = doc.get("plan") or {}
     if "plan" in doc:
+        cap = "no cap" if plan.get("cap_usd") is None else f"cap {plan.get('cap_usd')} USD"
         lines.append(f"plan: depth {plan.get('depth')}, {len(plan.get('targets') or [])} sessions, "
-                     f"cap {plan.get('cap_usd')} USD, about {plan.get('estimate_tokens')} tokens")
+                     f"{cap}, about {plan.get('estimate_tokens')} tokens")
     for s in plan.get("skipped") or []:
         lines.append(f"  skipped {s.get('session_key')}: {s.get('reason')}")
     for s in doc.get("sessions") or []:
@@ -102,6 +103,7 @@ def _text(doc: dict[str, Any]) -> str:
 
 
 def cmd_review(env: Any, a: argparse.Namespace) -> int:
+    from tempergraph.cli.improve import _file_limits
     from tempergraph.cli.main import UsageError, _emit, _one, _root
     from tempergraph.improve import review, review_recheck
     from tempergraph.improve.record import unit_decls
@@ -134,7 +136,7 @@ def cmd_review(env: Any, a: argparse.Namespace) -> int:
     task = tid.split("/", 1)[-1]
     t = {"state_root": str(root), "workflow": spec.name, "task_id": task, "thread": tid, "review": "full",
          "mode": spec.improvement_mode, "executor": spec.default_executor, "units": unit_decls(spec),
-         "run_cost_usd": _ledger_cost(root, tid)}
+         "run_cost_usd": _ledger_cost(root, tid), "limits": _file_limits(root)}
     got = review.run(t, env.registry, reason="person", keys=tuple(a.session), force_full=True, dry_run=a.dry_run)
     doc = {"schema_version": 1, "thread": tid, "plan": got["plan"], "done": got["done"], "failed": got["failed"],
            "cost": got["cost"], **({} if a.dry_run else {"sessions": review.show(root, spec.name, task)["sessions"]})}

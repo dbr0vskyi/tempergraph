@@ -352,7 +352,8 @@ def _signals_plan(out: dict[str, Any], t: Mapping[str, Any], digests: Sequence[M
             row = named[key]
             keep.append({**row, "slices": row["slices"] if row["slices"] == "all"
                          else [list(r) for r in row["slices"]]})
-    limit = int(params.max_sessions("signals"))  # SRV-B21: 3 sessions per run, the rest `skipped: budget`
+    given = (t.get("limits") or {}).get("review_max_sessions")  # SRV-B21: none given keeps every session
+    limit = int(given) if isinstance(given, (int, float)) and not isinstance(given, bool) else len(keep)
     out["targets"], over = keep[:limit], keep[limit:]
     out["skipped"] += [{"session_key": r["session_key"], "reason": "budget"} for r in over]
     out["depth"] = "partial" if out["targets"] else "none"
@@ -399,15 +400,23 @@ def plan(t: Mapping[str, Any], digests: Sequence[Mapping[str, Any]], *, reason: 
 
 def _cap(out: dict[str, Any], t: Mapping[str, Any], reason: str, room: float | None) -> None:
     """SRV-B21: the plan's `cap_usd` is the lowest of the run's share, the per-run cap and, in stable mode, the
-    day's room under SIL's daily cap (SIL-B20), which the loop's other spending shares."""
-    mode = _mode(t, reason)
-    share = float(params.value(f"review.run_share.{mode}")) * float(t.get("run_cost_usd") or 0.0)
-    cap = float(params.value(f"review.run_cap_usd.{mode}"))
-    cap = round(min(cap, share), 4) if share > 0 else cap
-    if mode == "stable":
+    day's room under SIL's daily cap (SIL-B20), of those that are given; None where none is (no mode has a built-in
+    value)."""
+    limits = t.get("limits") or {}
+    given: list[float] = []
+    run_cap = limits.get("review_run_cap_usd")
+    if isinstance(run_cap, (int, float)) and not isinstance(run_cap, bool):
+        given.append(float(run_cap))
+    run_share = limits.get("review_run_share")
+    if isinstance(run_share, (int, float)) and not isinstance(run_share, bool):
+        share = float(run_share) * float(t.get("run_cost_usd") or 0.0)
+        if share > 0:
+            given.append(share)
+    cap = round(min(given), 4) if given else None
+    if _mode(t, reason) == "stable":
         left = room if room is not None else _room(t)
         if left is not None:
-            cap = round(min(cap, max(0.0, left)), 4)
+            cap = round(max(0.0, left) if cap is None else min(cap, max(0.0, left)), 4)
     out["cap_usd"] = cap
 
 

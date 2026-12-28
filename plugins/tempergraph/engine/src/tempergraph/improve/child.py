@@ -218,7 +218,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "review": depth, "review_reason": reason, "run_cost_usd": round(float(run_cost_usd or 0.0), 6),
               "units": unit_decls(spec) if depth != "off" else {},
               "autonomy": level, **({"level_unreadable": unreadable} if unreadable else {}), "issue_cap": issue_cap, "limits": dict(limits or {}), "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome or cost or defect) and depth == "off",
-              "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
+              "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),  # None when none is given
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(registered_root(spec)) if spec.package_root else None,  # never a held copy
               "issue_labels": declared_labels(spec), "own_repository": own_repository,

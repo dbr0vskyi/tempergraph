@@ -250,11 +250,25 @@ def _improvement(spec: WorkflowSpec) -> dict[str, Any]:
     return dict(doc.get("improvement") or {}) if isinstance(doc, dict) else {}
 
 
-def caps(spec: WorkflowSpec, requested: float | None) -> tuple[float, float]:
+def _given(*sources: Mapping[str, Any] | None, key: str) -> float | None:
+    """The first number above 0 that a source gives for `key` (a 0 reads as not given), else None."""
+    for src in sources:
+        v = (src or {}).get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            return float(v)
+    return None
+
+
+def caps(spec: WorkflowSpec, requested: float | None, limits: Mapping[str, Any] | None = None
+         ) -> tuple[float | None, float | None]:
+    """`(per, monthly)`: the package's `improvement` value, else the given `limits`, else None (no built-in cap, PRP-B7).
+    `per` is the lower of itself and `requested` where both are given, `requested` alone where only it is."""
     imp = _improvement(spec)
-    per = float(imp.get("trial_cap_usd") or params.value("trial.cap_usd"))
-    monthly = float(imp.get("monthly_trial_cap_usd") or params.value("trial.monthly_cap_usd"))
-    return (min(per, requested) if requested is not None else per), monthly
+    per = _given(imp, limits, key="trial_cap_usd")
+    monthly = _given(imp, limits, key="monthly_trial_cap_usd")
+    if requested is not None:
+        per = float(requested) if per is None else min(per, float(requested))
+    return per, monthly
 
 
 def month_spend(root: Path, workflow: str, now: datetime | None = None) -> float:
@@ -322,7 +336,8 @@ def _judge_ready(root: Path, spec: WorkflowSpec, gate: str) -> tuple[bool, str]:
 
 
 def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, *, target: str | None = None,
-          cap_usd: float | None = None, now: datetime | None = None, judge_executor: Any = None) -> dict[str, Any]:
+          cap_usd: float | None = None, now: datetime | None = None, judge_executor: Any = None,
+          limits: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """`improve trial`: both arms on the case set, then the decision. Refusals spend nothing."""
     from tempergraph.improve import calibration as cal
     from tempergraph.improve import proposals as prp
@@ -352,8 +367,8 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
             fix = "evals bar" if "not accepted" in why else "labels grades"
             raise TrialRefused(f"judge-graded target refused before spend: gate {gate}: {why}; "
                                f"see `{fix} {spec.name}`; run_cost stays open as a target")
-    per_cap, monthly = caps(spec, cap_usd)
-    if month_spend(root, spec.name, now) >= monthly:
+    per_cap, monthly = caps(spec, cap_usd, limits)
+    if monthly is not None and month_spend(root, spec.name, now) >= monthly:
         raise TrialRefused(f"monthly trial cap ${monthly:.0f} reached for {spec.name}")
     if prp.package_digest(spec.package_root) != rec.get("base_digest"):  # type: ignore[arg-type]
         raise TrialRefused("stale_base: the package changed since the proposal; rerun the proposer")
@@ -363,7 +378,7 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
     if metric == "label_agreement":
         if judge_executor is None:
             raise TrialRefused("a label_agreement trial needs the gate's judge executor")
-        capped: dict[str, Any] = {} if cap_usd is None else {"cap_usd": per_cap}
+        capped: dict[str, Any] = {} if per_cap is None else {"cap_usd": per_cap}
         return trial_grader(root, spec, proposal_id, judge_executor, gate=str(tunit), now=now, **capped)
     cases, digest = case_set(spec)
     if not cases:
@@ -382,7 +397,7 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
         assert spec.package_root is not None
         b_root = prp.apply_patch(spec.package_root, str(rec.get("patch") or ""), Path(tmp) / spec.package_root.name)
         for case in cases:
-            if spend["A"] + spend["B"] >= per_cap:
+            if per_cap is not None and spend["A"] + spend["B"] >= per_cap:
                 aborted = True  # PRP-B7: no further case starts; the pairs so far are kept
                 break
             got = {}
@@ -570,20 +585,21 @@ def comment_result(root: Path, trial: Mapping[str, Any], host: Any, *, autonomy:
     return out
 
 
-def aa(root: Path, spec: WorkflowSpec, run_arm: ArmRunner, *, cap_usd: float | None = None) -> dict[str, Any]:
+def aa(root: Path, spec: WorkflowSpec, run_arm: ArmRunner, *, cap_usd: float | None = None,
+       limits: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """`improve aa`: the case set twice on the current version; the share of differing pairs is the floor."""
     cases, digest = case_set(spec)
     if not cases:
         raise TrialRefused("no reviewed case set (evals/cases.json)")
-    per_cap, monthly = caps(spec, cap_usd)
-    if month_spend(root, spec.name) >= monthly:
+    per_cap, monthly = caps(spec, cap_usd, limits)
+    if monthly is not None and month_spend(root, spec.name) >= monthly:
         raise TrialRefused(f"monthly trial cap ${monthly:.0f} reached for {spec.name}")
     tid = uuid.uuid4().hex[:12]
     pairs: list[dict[str, Any]] = []
     spent = 0.0
     aborted = False
     for case in cases:
-        if spent >= per_cap:
+        if per_cap is not None and spent >= per_cap:
             aborted = True
             break
         vals = []

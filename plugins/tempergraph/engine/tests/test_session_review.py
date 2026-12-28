@@ -255,9 +255,12 @@ def test_settings_resolve_and_the_operator_only_lowers() -> None:
 def test_dev_plan_reads_every_session_within_the_cap() -> None:  # SRV-B3
     ds = [{"session_key": k, "kind": digest.parse_key(k)[2], "capture": "full", "turns": 3}
           for k in ("draft.1.step", "draft.1.judge", "draft.2.retry", "draft.2.judge", "review.1.step")]
-    p = review.plan({"review": "full", "mode": "dev", "run_cost_usd": 4.0}, ds)
-    assert p["depth"] == "full" and len(p["targets"]) == 5 and p["cap_usd"] == 1.0  # 25 % of the run's 4 USD
+    p = review.plan({"review": "full", "mode": "dev", "run_cost_usd": 4.0,
+                     "limits": {"review_run_share": 0.25, "review_run_cap_usd": 5.0}}, ds)
+    assert p["depth"] == "full" and len(p["targets"]) == 5 and p["cap_usd"] == 1.0  # a given 25 % of the run's 4 USD
     assert {t["reason"] for t in p["targets"]} == {"dev"}
+    free = review.plan({"review": "full", "mode": "dev", "run_cost_usd": 4.0}, ds)  # SRV-AC20: none given, no cap
+    assert len(free["targets"]) == 5 and free["cap_usd"] is None
     # SRV-AC8: with no unit in trouble the targets run from the session that started last to the first
     assert [t["session_key"] for t in p["targets"]] == [d["session_key"] for d in reversed(ds)]
     many = [{"session_key": f"u{i}.1.step", "kind": "step", "capture": "full", "turns": 3} for i in range(20)]
@@ -312,10 +315,15 @@ def test_a_retry_burst_reads_each_attempts_last_40_turns_and_the_judge_turns_cit
     assert p["depth"] == "partial" and {t["reason"] for t in p["targets"]} == {"retry_burst", "judge_blocked:C2"}
     many = [d("code.1.step", 60), d("code.1.judge", 8), d("code.2.retry", 50), d("code.2.judge", 8),
             d("code.3.retry", 30), d("code.3.judge", 8)]
-    big = review.plan(STABLE, many, signals=sigs, clean_exits=3, turns=turns)  # a judge that never cites C2 is not read
+    given = {**STABLE, "limits": {"review_max_sessions": 3}}
+    big = review.plan(given, many, signals=sigs, clean_exits=3, turns=turns)  # a judge that never cites C2 is not read
     assert [t["session_key"] for t in big["targets"]] == ["code.3.retry", "code.2.judge", "code.2.retry"]
-    assert big["skipped"] == [{"session_key": "code.1.judge", "reason": "budget"},  # `review.max_sessions.signals` 3
+    assert big["skipped"] == [{"session_key": "code.1.judge", "reason": "budget"},  # `review_max_sessions` 3 given
                               {"session_key": "code.1.step", "reason": "budget"}]
+    whole = review.plan(STABLE, many, signals=sigs, clean_exits=3, turns=turns)  # SRV-AC20: none given, none dropped
+    assert [t["session_key"] for t in whole["targets"]][:3] == ["code.3.retry", "code.2.judge", "code.2.retry"]
+    assert {t["session_key"] for t in whole["targets"]} >= {"code.1.judge", "code.1.step"}
+    assert not [s for s in whole["skipped"] if s["reason"] == "budget"]
 
 
 @pytest.mark.parametrize(("cause", "ds", "want"), [

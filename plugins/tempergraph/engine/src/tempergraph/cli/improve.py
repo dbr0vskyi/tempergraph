@@ -903,7 +903,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             spec = _spec(env, str(rec["workflow"]))
             judge = env.registry.get(a.executor or spec.default_executor) if rec.get("side") == "grader" else None
             out = trl.trial(root, spec, a.proposal, _arm_runner(env), target=a.target, cap_usd=a.cap,
-                            judge_executor=judge)
+                            judge_executor=judge, limits=_file_limits(root))
             from tempergraph.improve.codehost import CodeHostError
 
             made: list[dict[str, Any]] = []
@@ -922,7 +922,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             return 0
         if a.action == "aa":
             spec = _spec(env, a.workflow)
-            out = trl.aa(root, spec, _arm_runner(env), cap_usd=a.cap)
+            out = trl.aa(root, spec, _arm_runner(env), cap_usd=a.cap, limits=_file_limits(root))
             _out(env, a, out, f"A/A {out['trial_id']}: noise floor {out['noise_floor']}")
             return 0
         if a.action == "open":
