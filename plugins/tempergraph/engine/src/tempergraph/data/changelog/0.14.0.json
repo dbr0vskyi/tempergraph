@@ -199,7 +199,7 @@
         "AGO-AC13",
         "AGO-AC15"
       ],
-      "line": "The engine states Antigravity's tool names, pairs and never-granted tools, and its recorded shapes, in a test only; there is no user-visible change.",
+      "line": "The Antigravity executor's documents now say what its tool was seen to do and which tools are never given; it still cannot be chosen.",
       "group": "Groundwork, not built yet",
       "note": "The capability table beside the Antigravity entry now says which of the two sets of tool names each entry uses, holds the pairs seen under both names, and lists the tools never granted to a session with a reason each, and a test pins that list to the specification. The fixtures' README gives each observed result shape its version and date and each assumed one its source, and a test scans it and the fixtures for a machine path, an address or a key. No executor registers any of it and no verb prints it, so no run, setting or document changes."
     }

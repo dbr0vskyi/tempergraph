@@ -241,7 +241,7 @@ WHEN an operator opts in to `--sandbox` for step sessions THE executor SHALL pas
 
 ### EAG-B34 Credentials are the owner's to place
 
-WHEN a session home is made THE executor SHALL place no credential in it, neither a copy of a sign-in file nor a link to a folder that holds one nor a key, so that whatever the tool signs in with was placed there by the account's owner ([AGC-B17](executor-antigravity-command.spec.md)).
+WHEN a session home is made THE executor SHALL place no credential in it, neither a copy of a sign-in file nor a link to a folder that holds one nor a key, so that whatever the tool signs in with was placed there by the account's owner, never by the engine or an agent ([AGC-B17](executor-antigravity-command.spec.md)).
 
 - GIVEN a cached sign-in of the operator WHEN a session home is made THEN the home holds no copy of it and no link to the folder that holds it
 - GIVEN a session of any kind WHEN its arguments and environment are read THEN neither holds a key or a token
