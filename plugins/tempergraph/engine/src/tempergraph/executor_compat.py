@@ -56,6 +56,12 @@ def finding(executor: str, version: str | None) -> Finding | None:
     return None
 
 
+def judge_reach_recorded(executor: str) -> list[str]:
+    """The versions the table lists as passing the live judge-reach check; empty for an executor with no such list."""
+    t = table().get(executor)
+    return list(t.get("judge_reach_recorded") or []) if t is not None else []
+
+
 def reach_finding(executor: str, version: str | None) -> Finding | None:
     """GRD-B17: a warning when the executor lists the versions its judge reach was recorded on and this one is not
     among them. An executor with no such list, or an empty version, gives none."""

@@ -13,7 +13,9 @@ import pytest
 from tempergraph import executor_compat
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import Capabilities, ProbeReport
-from tempergraph.executors.capabilities import CLAUDE, DECLARED
+from tempergraph.executors.binding import BindingTable
+from tempergraph.executors.capabilities import CLAUDE, DECLARED, with_judge_reach
+from tempergraph.executors.claude import ClaudeExecutor
 from tempergraph.executors.preflight import judge_reach_findings, preflight
 from tempergraph.executors.standins import ScriptedExecutor, standin
 from tempergraph.run.runner import resume
@@ -31,11 +33,25 @@ def blind(**kw: Any) -> ScriptedExecutor:
     return ScriptedExecutor(caps=dataclasses.replace(CLAUDE, denies_judge_paths=False), **kw)
 
 
-def test_ssn_ac15_each_executor_declares_whether_it_denies_judge_paths() -> None:  # SSN-AC15
-    assert DECLARED["claude"].denies_judge_paths is True
-    for name in ("agent-sdk", "messages-api", "antigravity"):
-        assert DECLARED[name].denies_judge_paths is False, name
+def _recorded(monkeypatch: pytest.MonkeyPatch, versions: list[str]) -> None:
+    table = {"claude": {**executor_compat.table()["claude"], "judge_reach_recorded": versions}}
+    monkeypatch.setattr(executor_compat, "table", lambda: table)
+
+
+def test_ssn_ac15_each_executor_declares_whether_it_denies_judge_paths(
+        monkeypatch: pytest.MonkeyPatch) -> None:  # SSN-AC15, EXI-AC15
+    for name in ("claude", "agent-sdk", "messages-api", "antigravity"):
+        assert DECLARED[name].denies_judge_paths is False, name  # false until a pass is recorded
     assert Capabilities(name="x", binds_aliases=frozenset()).denies_judge_paths is False
+    assert with_judge_reach(CLAUDE, []).denies_judge_paths is False
+    assert with_judge_reach(CLAUDE, ["1.2.3"]).denies_judge_paths is True
+    assert standin("claude").capabilities().denies_judge_paths is True
+    for name in ("agent-sdk", "messages-api", "antigravity"):
+        assert standin(name).capabilities().denies_judge_paths is False, name
+    # the real executor reads the table: no version recorded, then one
+    assert ClaudeExecutor(bindings=BindingTable()).capabilities().denies_judge_paths is False
+    _recorded(monkeypatch, ["1.2.3"])
+    assert ClaudeExecutor(bindings=BindingTable()).capabilities().denies_judge_paths is True
 
 
 def test_ssn_ac15_the_executors_verb_prints_the_field(repo: Path) -> None:  # SSN-AC15
@@ -45,6 +61,9 @@ def test_ssn_ac15_the_executors_verb_prints_the_field(repo: Path) -> None:  # SS
     code, doc, err = cli(repo, blind(), "executors")
     assert code == 0, err
     assert doc["executors"][0]["capabilities"]["denies_judge_paths"] is False
+    code, doc, err = cli(repo, ClaudeExecutor(bindings=BindingTable()), "executors")
+    assert code == 0, err
+    assert doc["executors"][0]["capabilities"]["denies_judge_paths"] is False
 
 
 def test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before_any_call(repo: Path) -> None:  # GRD-AC17, task AC 5
@@ -52,6 +71,13 @@ def test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before
     out = go(repo, ex, two_step(workspace="in_place"))
     assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
     assert "claude" in out.message and "draft" in out.message  # the executor and the unit are named
+    assert ex.calls == []
+
+
+def test_grd_ac17_the_declared_claude_set_with_no_recorded_pass_is_refused_in_place(repo: Path) -> None:  # GRD-AC17
+    ex = ScriptedExecutor(caps=CLAUDE, steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    out = go(repo, ex, two_step(workspace="in_place"))
+    assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
     assert ex.calls == []
 
 

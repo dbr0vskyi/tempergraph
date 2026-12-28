@@ -3,10 +3,15 @@
 Release 1 registers `claude` only (ADR `first-release-ships-the-claude-executor-only`); the other three sets are declarations used by the scripted
 stand-ins and the conformance suite, so CON-AC5 and WFM-AC5 hold against all four before their
 adapters ship. A capability resting on an unrun probe is declared false (ADR `judge-isolation-per-executor`).
-`denies_judge_paths` is true for `claude` only; the other three declare it false (no adapter, EXI-B25).
+`denies_judge_paths` is declared false for all four, because no pass of the live check L-46 is recorded for any of
+them (EXI-B25; the other three have no adapter). `with_judge_reach` turns it true for an executor whose table lists a
+recorded version: `ClaudeExecutor.capabilities()` applies it with the versions under `judge_reach_recorded`.
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
 
 from tempergraph.contracts import Capabilities
 
@@ -25,7 +30,7 @@ CLAUDE = Capabilities(
     prompt_off_argv=True, streams_events=True, reports_actions=True, reports_tokens=True, reports_cost=True,
     enforces_step_tools=True, step_allow_rules=True, fresh_session=True,
     restricts_judge_tools=True,
-    denies_judge_paths=True,  # the launch sends deny rules for the state root (ECC-B10, GRD-B16)
+    denies_judge_paths=False,  # the launch sends the deny rules (ECC-B10, GRD-B16); true only once a pass of live check L-46 is recorded (EXI-B25), see `with_judge_reach`
     judge_mcp=True,  # the engine's filtering MCP proxy fronts a local server (ECC-B3); ADR a-judge-reaches-an-mcp-server-only-through-the-engines-filtering-proxy
     isolates_user_config=False,  # true once P-CC-1 is confirmed (ECC-B6)
     hosts_authoring_surface=True,
@@ -85,6 +90,11 @@ ANTIGRAVITY = Capabilities(
 )
 
 DECLARED: dict[str, Capabilities] = {c.name: c for c in (CLAUDE, AGENT_SDK, MESSAGES_API, ANTIGRAVITY)}
+
+
+def with_judge_reach(caps: Capabilities, recorded: Sequence[str]) -> Capabilities:
+    """`caps` with `denies_judge_paths` true when a pass of the live check is recorded (a version listed), else false."""
+    return replace(caps, denies_judge_paths=bool(recorded))
 
 
 def tool_names(caps: Capabilities, capability: str) -> tuple[str, ...]:

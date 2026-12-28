@@ -11,7 +11,7 @@ import pytest
 from tempergraph.api import Gate
 from tempergraph.constants import ExitCode
 from tempergraph.executors.capabilities import CLAUDE
-from tempergraph.executors.standins import ScriptedExecutor, standin
+from tempergraph.executors.standins import standin
 from tempergraph.model.validate import errors, validate
 from tempergraph.run.runner import resume
 
@@ -80,7 +80,7 @@ def test_a_child_that_ends_unmet_fails_the_units_gate_with_its_failing_criteria(
     ex = standin("claude", steps=[DRAFT, WORK], judges=[judge(), judge(), judge(UNMET)])  # the outcome gate says UNMET
     out = go(repo, ex, spec)
     assert out.exit_code is ExitCode.PAUSED and out.payload["unit"] == "setup/outcome"  # the child asks a person
-    out = resume(spec, "T-1", repo, registry(ScriptedExecutor(caps=CLAUDE)), decision=how, settings=NO_SLEEP)
+    out = resume(spec, "T-1", repo, registry(standin("claude")), decision=how, settings=NO_SLEEP)
     assert out.exit_code is ExitCode.PAUSED and out.payload is not None, (out.message, out.payload)
     assert out.payload["unit"] == "setup" and out.payload["kind"] == "budget"  # the unit's own gate, budget spent
     assert [b["criterion"] for b in out.payload["blockers"]] == ["done"]  # the child's failing final criterion

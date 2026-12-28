@@ -18,6 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from tempergraph import executor_compat
 from tempergraph.contracts import (
     Capabilities,
     ErrorKind,
@@ -32,7 +33,7 @@ from tempergraph.contracts import (
 )
 from tempergraph.executors import binding as binding_mod
 from tempergraph.executors import mcpconfig
-from tempergraph.executors.capabilities import CLAUDE, tool_names
+from tempergraph.executors.capabilities import CLAUDE, tool_names, with_judge_reach
 from tempergraph.executors.launcher import (
     LaunchSpec,
     RawOutcome,
@@ -556,7 +557,8 @@ class ClaudeExecutor:
 
     def capabilities(self) -> Capabilities:
         version = self._probe.version if self._probe else ""
-        return replace(CLAUDE, binds_aliases=CLAUDE.binds_aliases | self.binding.qualified(), version=version)
+        caps = with_judge_reach(CLAUDE, executor_compat.judge_reach_recorded(NAME))
+        return replace(caps, binds_aliases=CLAUDE.binds_aliases | self.binding.qualified(), version=version)
 
     def probe(self) -> ProbeReport:
         path = shutil.which(BINARY)

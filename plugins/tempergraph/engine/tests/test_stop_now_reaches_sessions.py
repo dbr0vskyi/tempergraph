@@ -15,7 +15,7 @@ import pytest
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.durability.control import NotLive, StopWatcher, TakenStop, request_stop
-from tempergraph.executors.standins import DECLARED
+from tempergraph.executors.standins import standin
 from tempergraph.run.runner import RunSettings, start
 from tempergraph.store.layout import run_dir, state_root_path
 
@@ -28,7 +28,7 @@ BOUND_S = 15.0
 
 
 def executor(out: Path, **kw: Any) -> LaunchingExecutor:
-    return LaunchingExecutor(caps=DECLARED["claude"], out_dir=out, **kw)
+    return LaunchingExecutor(caps=standin("claude").caps, out_dir=out, **kw)
 
 
 def writes_notes(req: SessionRequest) -> SessionResult:
