@@ -74,12 +74,13 @@ def test_the_childs_retries_and_trips_back_stay_within_its_own_budgets(tmp_path:
 
 @pytest.mark.parametrize("how", ["stop"])
 def test_a_child_that_ends_unmet_fails_the_units_gate_with_its_failing_criteria(
-        tmp_path: Path, repo: Path, how: str) -> None:  # SWF-AC1, AC 5
+        tmp_path: Path, repo: Path, how: str) -> None:  # SWF-AC1, AC 5, SSN-AC15
     register_workflow(home_dir(), tmp_path / "pkgs", "child", produces=["overview"])
     spec = parent(gate=Gate(retry_budget=0))
     ex = standin("claude", steps=[DRAFT, WORK], judges=[judge(), judge(), judge(UNMET)])  # the outcome gate says UNMET
     out = go(repo, ex, spec)
     assert out.exit_code is ExitCode.PAUSED and out.payload["unit"] == "setup/outcome"  # the child asks a person
+    # SSN-AC15: the stand-in claude set records a judge-reach pass, so a resume in place is not refused
     out = resume(spec, "T-1", repo, registry(standin("claude")), decision=how, settings=NO_SLEEP)
     assert out.exit_code is ExitCode.PAUSED and out.payload is not None, (out.message, out.payload)
     assert out.payload["unit"] == "setup" and out.payload["kind"] == "budget"  # the unit's own gate, budget spent

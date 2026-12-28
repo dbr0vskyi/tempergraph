@@ -28,6 +28,7 @@ BOUND_S = 15.0
 
 
 def executor(out: Path, **kw: Any) -> LaunchingExecutor:
+    # SSN-AC15: the stand-in claude set records a judge-reach pass, so a run in place is not refused
     return LaunchingExecutor(caps=standin("claude").caps, out_dir=out, **kw)
 
 
@@ -115,7 +116,7 @@ def assert_group_ended(seen: dict[str, Any]) -> None:
 
 
 def test_rct_ac13_now_ends_the_open_step_session(repo: Path, tmp_path: Path) -> None:
-    # RCT-AC13
+    # RCT-AC13, SSN-AC15 (the run in place on the stand-in claude set is not refused)
     ex = executor(tmp_path / "pids", hang_step=True, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: tmp_path / "pids" / "draft.1.step.pid.json")
     start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
