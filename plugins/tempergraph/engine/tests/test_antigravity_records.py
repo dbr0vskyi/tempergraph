@@ -51,7 +51,7 @@ def _section(text: str, heading: str) -> str:
 
 
 def test_eag_ac20_the_credential_note_says_what_was_seen_and_what_was_not():
-    # EAG-AC20
+    # EAG-AC20; AC 4 of the task
     note = _section(MAIN_SPEC.read_text(encoding="utf-8"), "### EAG-B34")
     assert "macOS" in note and "keychain" in note
     assert re.search(r"copying its sign-in files[^.]*did not work", note)

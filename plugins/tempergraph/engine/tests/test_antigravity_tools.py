@@ -85,7 +85,7 @@ def test_agt_ac2_the_pairs_are_the_three_seen_and_grep_search_has_none():
 
 
 def test_agt_ac3_no_name_of_either_set_is_mapped_two_ways():
-    # AGT-AC3
+    # AGT-AC3; AC 2 of the task
     assert mapped_two_ways(ANTIGRAVITY_TOOL_PAIRS, ANTIGRAVITY.tool_map) == []
     pairs = list(ANTIGRAVITY_TOOL_PAIRS)
     tool_map = dict(ANTIGRAVITY.tool_map)
@@ -100,7 +100,7 @@ def test_agt_ac3_no_name_of_either_set_is_mapped_two_ways():
 
 
 def test_agt_ac4_the_never_granted_list_is_the_spec_list_with_a_reason_each():
-    # AGT-AC4
+    # AGT-AC4; AC 3 of the task
     from_spec = spec_never_granted()
     assert "run_workflow" in from_spec and "browser_*" in from_spec and len(from_spec) == 19
     assert set(ANTIGRAVITY_NEVER_GRANTED) == from_spec

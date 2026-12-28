@@ -29,6 +29,8 @@
 - Row 2.4: the fact behind each assumed row's source was taken from the rows of the research note I read (A4 to A8, A28, A33, A36, A37, A39); `result_timeout`, `exit_timeout` and the others with no row that holds their wording say `hand-written, proposed wording`.
 - Specs outside the plan's front matter were not searched for behaviours that my source changes make false; the changed source files give nothing to someone outside (a constant in the capability table that no verb prints, and the stream reader's mapping, which keeps its three names).
 
+- On the second visit the five tests that carry AC 2, 3, 4, 5 and 7 gained "AC <n> of the task" in their comments, because they carried only spec ids; no assertion changed. `pytest`, `ruff` and `mypy` are still not installed here, so the preview could not start them.
+
 ## Rows of the plan
 
 All rows 1.1 to 3.3 are marked `✓ 2026-12-28` and the plan's status is `completed`.

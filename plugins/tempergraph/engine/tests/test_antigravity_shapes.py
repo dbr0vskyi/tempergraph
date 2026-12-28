@@ -427,7 +427,7 @@ PLANTED_KIND = {"home": "home", "tmp": "home", "drive": "home", "email": "email"
 
 @pytest.mark.parametrize("planted", sorted(PLANTED))
 def test_the_privacy_scan_finds_a_planted_value_of_each_kind_EAG_AC22(planted: str):
-    # EAG-AC22
+    # EAG-AC22; AC 7 of the task
     for source in (README, AGY / "observed" / "s01-init-text.jsonl"):
         text = source.read_text(encoding="utf-8")
         assert private_findings(text) == set(), f"{source.name} is not clean before the plant"
@@ -646,7 +646,7 @@ def status_problems(row: dict[str, Any], files: list[str], *, assumed_needs_file
 
 
 def test_every_status_cell_states_version_and_date_or_a_source_EAG_AC21_AGO_AC13_AGO_AC15():
-    # EAG-AC21, AGO-AC13, AGO-AC15
+    # EAG-AC21, AGO-AC13, AGO-AC15; AC 5 of the task
     shape_rows = table()
     exit_rows = exit_table()
     assert shape_rows and exit_rows
