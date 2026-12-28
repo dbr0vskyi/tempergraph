@@ -7,6 +7,7 @@ research A28 records. No test starts `agy` or a model session.
 
 from __future__ import annotations
 
+import importlib.util
 import io
 import json
 import os
@@ -317,6 +318,8 @@ def test_agk_ac9_only_standard_library_and_engine_modules_are_loaded_beyond_a_ba
     assert any(n.split(".")[0] == "tempergraph" for n in extra), "the engine's own package was not loaded"
     for name in extra:
         top = name.split(".")[0]
+        if top not in sys.stdlib_module_names and top != "tempergraph" and importlib.util.find_spec(top) is None:
+            continue  # `-X importtime` also lists a try that failed (Python 3.11's `copy` tries `org.python.core`)
         assert top in sys.stdlib_module_names or top == "tempergraph", f"{name} is loaded by the gatekeeper"
     # a package outside the standard library that this environment holds is not loaded
     assert "pytest" in sys.modules
