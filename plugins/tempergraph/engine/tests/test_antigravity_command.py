@@ -316,3 +316,37 @@ def test_eag_ac23_user_mode_keeps_the_operators_home_and_gives_deny_rules_by_set
         assert str(home) not in repr(built) and "PLANTED" not in repr(built)
     after = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in home.rglob("*") if p.is_file()}
     assert after == before
+
+
+def test_eag_ac19_a_planted_sign_in_is_not_copied_linked_or_carried(monkeypatch, tmp_path):
+    # EAG-AC19 (EAG-B34): with a sign-in file and a keychain folder in the operator's home, building a session's command
+    # makes, copies and links nothing and carries nothing of them
+    home = tmp_path / "operator-home"
+    (home / ".gemini" / "antigravity-cli" / "keychain").mkdir(parents=True)
+    sign_in = home / ".gemini" / "oauth_creds.json"
+    sign_in.write_text("PLANTED-SIGN-IN")
+    key = home / ".gemini" / "antigravity-cli" / "keychain" / "entry"
+    key.write_text("PLANTED-KEY")
+    keychain = key.parent
+    monkeypatch.setenv("HOME", str(home))
+
+    def snapshot():
+        return {p: p.is_symlink() for p in tmp_path.rglob("*")}
+
+    before = snapshot()
+    for built in (build(capabilities=("read", "shell"), shell_prefixes=("make",), in_worktree=True), build(read_only=True)):
+        assert not mod.is_refusal(built)
+        text = repr(built).lower()
+        for word in ("planted", "oauth_creds", "keychain", "token", "key", "home"):
+            assert word not in text, word
+    assert snapshot() == before
+    assert not sign_in.is_symlink() and sign_in.read_text() == "PLANTED-SIGN-IN"
+    assert not keychain.is_symlink() and key.read_text() == "PLANTED-KEY"
+
+    executors = Path(mod.__file__).parent
+    sources = sorted(executors.glob("antigravity*.py"))
+    assert sources
+    for source in sources:
+        src = source.read_text()
+        for call in ("shutil", "symlink", "os.link", "hardlink_to", "copytree", "copy2"):
+            assert call not in src, (source.name, call)
