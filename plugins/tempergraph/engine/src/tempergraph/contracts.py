@@ -693,6 +693,7 @@ class Capabilities:
     reports_cost: bool = False
     enforces_step_tools: bool = False
     restricts_judge_tools: bool = False
+    denies_judge_paths: bool = False  # the judge launch can hold the judge out of the state root (GRD-B16, SSN-B18)
     step_allow_rules: bool = False
     judge_mcp: bool = False
     isolates_user_config: bool = False
