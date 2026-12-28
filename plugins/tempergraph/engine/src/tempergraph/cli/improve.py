@@ -814,7 +814,8 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             name = a.executor or spec.default_executor
             if name not in env.registry.available():
                 raise _usage(f"executor {name!r} is not registered in this release (not_in_release)")
-            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name))
+            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name),
+                              cap_usd=_file_limits(root).get("analysis_cap_usd"))
             _out(env, a, rec, f"analysis {rec['analysis_id']}: {rec['state']}"
                  + (f" ({rec['refusal']})" if rec.get("refusal") else ""))
             return 0

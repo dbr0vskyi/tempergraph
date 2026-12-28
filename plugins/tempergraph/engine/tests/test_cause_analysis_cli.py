@@ -12,7 +12,6 @@ import pytest
 
 from tempergraph.catalog import Catalog
 from tempergraph.executors.standins import answer, standin
-from tempergraph.improve import params
 from tempergraph.improve import proposals as prp
 from tempergraph.package.loader import load
 from tempergraph.store.layout import state_root_path
@@ -92,8 +91,6 @@ def test_analyse_writes_a_record_can_ac1(world: tuple[Path, Catalog, str], capsy
 def test_analyse_refuses_before_a_session_can_ac2(world: tuple[Path, Catalog, str],
                                                    monkeypatch: pytest.MonkeyPatch) -> None:
     """CAN-AC2: an unknown cluster, an unknown executor and a zero cap exit 2 with no session and nothing written."""
-    from dataclasses import replace
-
     repo, catalog, cid = world
     root = state_root_path(repo)
     before = state_files(root)
@@ -102,14 +99,22 @@ def test_analyse_refuses_before_a_session_can_ac2(world: tuple[Path, Catalog, st
     assert code == 2 and "no cluster 'nope'" in err and "improve backlog" in err
     code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "nosuch", catalog=catalog)
     assert code == 2 and "nosuch" in err
-    monkeypatch.setitem(params.PARAMS, "analysis.cap_usd", replace(params.PARAMS["analysis.cap_usd"], value=0))
+    from tempergraph.settings import config_paths
+    from tempergraph.store.layout import home_path
+
+    path = config_paths(root, home_path())[0]
+    assert path is not None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.analysis_cap_usd": 0}}), encoding="utf-8")
+    before = state_files(root)
     code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
-    assert code == 2 and "improve analyse: analysis.cap_usd is 0, so no session starts" in err
+    assert code == 2 and "improve analyse: analysis_cap_usd is 0, so no session starts" in err
     assert not ran.calls and state_files(root) == before
-    monkeypatch.undo()
-    code, _, err = cli(repo, ex("no block", "none"), "improve", "analyse", WF, cid, "--executor", "claude",
-                       catalog=catalog)
+    path.unlink()
+    free = ex("no block", "none")
+    code, _, err = cli(repo, free, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
     assert code == 0, err  # a refused record is written and exits 0
+    assert free.calls and all(c.request.options.cost_cap_usd is None for c in free.calls)  # no file, no cost cap
     code, _, err = cli(repo, ex(f"{TICK}json\n{{\"no_cause_found\": true}}\n{TICK}"), "improve", "analyse", WF, cid,
                        "--executor", "claude", catalog=catalog)
     assert code == 0, err

@@ -57,6 +57,12 @@ def _ticket_cap(t: Mapping[str, Any]) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 50 else None
 
 
+def _related_max(t: Mapping[str, Any]) -> int | None:
+    """LLIM-B1: the ticket's `limits.loop_related_max`; None (every candidate is listed) when it holds none."""
+    v = (t.get("limits") or {}).get("loop_related_max")
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else None
+
+
 sleep = time.sleep
 FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.S)
 BRIEF = """You review the friction of one workflow run for a self-improvement loop.
@@ -821,7 +827,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             reported = []
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
                               now=filed_at, issue_cap=_ticket_cap(t), drafts=drafts,
-                              analyses_written=analyses, earlier=reported)
+                              analyses_written=analyses, earlier=reported,
+                              related_max=_related_max(t))
     report_rows: list[dict[str, Any]] = []
     try:  # LFS-B16, LFS-B17: after the send, in a guard of its own; a failure changes nothing that was sent
         from tempergraph.improve import reports

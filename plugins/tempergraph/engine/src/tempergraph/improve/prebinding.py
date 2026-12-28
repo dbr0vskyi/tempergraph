@@ -22,7 +22,6 @@ BIND = "tempergraph:bind="
 CRITERION_CAUSES = frozenset({"judge_blocked", "judge_unread_place", "judge_unverifiable",
                               "judge_repeated_block", "judge_flip"})  # SIL-B12: the cause's detail part is a criterion id
 CATEGORY_CAUSES = frozenset({"review_repeat", "artifact_observation"})  # PBD-B2: the detail part is a review category
-RELATED_MAX = 5
 LIVE = frozenset({"drafted", "trialling", "shown_better", "opened"})  # PBD-B13: a live proposal counts as open
 
 
@@ -36,7 +35,7 @@ class Found:
 
     @property
     def numbers(self) -> list[int]:
-        return sorted(int(i["number"]) for i in self.issues)[:RELATED_MAX]
+        return sorted(int(i["number"]) for i in self.issues)
 
 
 def is_token(text: str, word: str) -> bool:
@@ -215,10 +214,10 @@ def related(f: Mapping[str, Any], sources: Sequence[Source], commits: Sequence[s
     return [r for _, r in sorted(rows, key=lambda x: x[0])]
 
 
-def related_lines(items: Sequence[Mapping[str, Any]], unread: Sequence[str]) -> list[str]:
-    """PBD-B7, PBD-B14: the `## Possibly related` lines: the first five candidates with their source and fields, and
-    each source that could not be read; nothing when there is neither."""
-    shown = [f"- {r['ref']} ({r['source']}): {', '.join(r['fields'])}" for r in items[:RELATED_MAX]]
+def related_lines(items: Sequence[Mapping[str, Any]], unread: Sequence[str], limit: int | None = None) -> list[str]:
+    """PBD-B7, PBD-B14: the `## Possibly related` lines: every candidate (the first `limit` when one is given) with
+    their source and fields, and each source that could not be read; nothing when there is neither."""
+    shown = [f"- {r['ref']} ({r['source']}): {', '.join(r['fields'])}" for r in (items if limit is None else items[:limit])]
     gone = [f"- not read: {name}" for name in unread]
     return ["## Possibly related", *shown, *gone] if shown or gone else []
 
