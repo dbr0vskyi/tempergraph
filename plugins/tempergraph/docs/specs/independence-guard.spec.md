@@ -7,9 +7,12 @@ A judge can read every system its step can change and can change nothing. The en
 ## Depends on
 
 - `executor-claude-code.spec.md`: the read rules a step is given and the plugins passed to it (ECC-B7, ECC-B16), the `denied` event (ECC-B11)
-- `executor-interface.spec.md`: launcher-owned workspace paths (EXI-B30)
+- `executor-interface.spec.md`: launcher-owned workspace paths (EXI-B30); refusing before any model call (EXI-B1)
 - `judge-and-verdict.spec.md`: a re-read is the same judge (JDG-B18)
+- `lifecycle-and-evals.spec.md`: the warning for a CLI version outside the recorded range (LIF-B10)
 - `local-observability-store.spec.md`: the state root and a run's folder (LOS-B7, LOS-B8)
+- `session-contract.spec.md`: the capability a judge executor declares (SSN-B18)
+- `thread-package-content.spec.md`: the content a thread keeps (TPC-B2)
 - `workflow-package.spec.md`: no judge session loads the workflow plugin (PKG-B23)
 - Outside: the `claude` command-line tool, whose permission rules hold a judge session to its folders
 
@@ -104,10 +107,11 @@ WHEN a judge session that belongs to no gate of a run launches on `claude` with 
 
 ### GRD-B13 A judge's request names no folder of engine state or above its working folder
 
-WHEN the engine builds the request of a judge session THE engine SHALL name in it no plugin folder and no read root that is the state root, a run's folder ([LOS-B7, LOS-B8](local-observability-store.spec.md)) or a folder above the judge's working folder.
+WHEN the engine builds the request of a judge session THE engine SHALL name in it no plugin folder and no read root that is the state root, holds it, lies inside it (a run's folder included, [LOS-B7, LOS-B8](local-observability-store.spec.md)) or lies above the judge's working folder, a plugin folder holding the content a thread keeps ([TPC-B2](thread-package-content.spec.md)) alone excepted.
 
 - GIVEN a judge whose working folder lies below the state root WHEN its request is built THEN the state root is neither a plugin folder nor a read root of it
-- GIVEN a gate's judge of a workflow whose plugin folder is not above the judge's working folder WHEN its request is built THEN the plugin's folder is named
+- GIVEN a launch given a folder inside another run's folder as a read root WHEN its argv is built THEN the argv holds no rule for that folder
+- GIVEN a gate's judge of a workflow whose plugin folder is not above the judge's working folder, or is the content its thread keeps WHEN its request is built THEN the plugin's folder is named
 
 ### GRD-B14 A judge launched with no tools has no tool, no MCP server and no allow rule
 
@@ -123,6 +127,29 @@ WHEN a call to a tool of a judge's view set is refused because its path lies out
 - GIVEN a judge whose `Read` of a path outside its folders was refused and that then graded every criterion WHEN the guard runs THEN the judgement is not discarded
 - GIVEN a judge that called a tool outside its view set and was refused WHEN the guard runs THEN the judgement is discarded as GRD-B2 says
 
+### GRD-B16 A judge reads nothing of engine state through its working folder
+
+WHEN a judge session with tools on `claude` launches in a working folder that holds the state root ([LOS-B7](local-observability-store.spec.md)) THE engine SHALL let it read, search and list no path inside the state root except inside a plugin folder its request names, so that no record of any run reaches it by path.
+
+- GIVEN a judge of a run in place WHEN its argv is read THEN `--disallowedTools` holds deny rules for the state root, none of which covers a plugin folder its request names
+- GIVEN the same judge WHEN it reads a file inside a run's folder and searches its working folder THEN the read is refused and no search result is a path inside the state root
+- GIVEN a judge of a run in a worktree, whose working folder does not hold the state root WHEN its argv is read THEN it holds no deny rule for the state root
+
+### GRD-B17 A judge executor that cannot hold a judge out of engine state is refused for a run in place
+
+WHEN a run that works in a folder holding the state root is preflighted and the executor chosen for a gate's judge does not declare `denies_judge_paths` ([SSN-B18](session-contract.spec.md)) THE engine SHALL refuse the run with exit 2 and the finding `judge-executor-reaches-state-root`, naming the step and the executor, before any model call ([EXI-B1](executor-interface.spec.md)).
+
+- GIVEN a run in place whose gate's judge executor does not declare `denies_judge_paths` WHEN it is preflighted THEN it exits 2 with `judge-executor-reaches-state-root` naming the step and the executor, and no session starts
+- GIVEN the same run with `claude` as the judge executor WHEN it is preflighted THEN the judge executor is accepted
+- GIVEN a run in a worktree whose judge executor does not declare `denies_judge_paths` WHEN it is preflighted THEN this behaviour refuses nothing
+
+### GRD-B18 A CLI version the judge reach was not recorded on is flagged before a judge launches
+
+WHEN a run that works in a folder holding the state root is preflighted and the `claude` version is not one on which the live check of GRD-B16 was recorded as passed THE engine SHALL warn `executor-version-untested` naming the version, the probe making no model call to test the rule ([LIF-B10](lifecycle-and-evals.spec.md)).
+
+- GIVEN a `claude` version newer than every version the live check was recorded on WHEN a run in place is preflighted THEN it warns `executor-version-untested` naming that version, makes no model call and starts
+- GIVEN a `claude` version the live check was recorded on WHEN the same run is preflighted THEN it gives no `executor-version-untested` warning for that reason
+
 ## Acceptance criteria
 
 - GRD-AC1 (GRD-B1, GRD-B7): Every catalog entry is keyed by full executor tool name; a source test forbids pattern matching in the catalog
@@ -136,9 +163,13 @@ WHEN a call to a tool of a judge's view set is refused because its path lies out
 - GRD-AC9 (GRD-B10): Live, on the signed-in `claude`, a judge launch with one read root cannot read, search or list a sibling of its working folder and can do all three under the root
 - GRD-AC10 (GRD-B11): The requests of a gate's judge, its re-ask, its re-read and its audit name the workflow plugin's folder and the folders of its dependencies found beside it as plugin folders and no read root, and no judge argv holds `--plugin-dir` ([PKG-B23](workflow-package.spec.md))
 - GRD-AC11 (GRD-B12): The request of a judge that grades a calibration case names no plugin folder and no read root, and the request of one that grades a proposal's patch names no plugin folder and one read root
-- GRD-AC12 (GRD-B13): The request of each judge launch site, built from a fixture, names no plugin folder or read root that is the state root, a run's folder or a folder above its working folder
+- GRD-AC12 (GRD-B13): The request of each judge launch site, built from a fixture, names no plugin folder or read root that is the state root, holds it, lies inside it or lies above its working folder, except a plugin folder holding the content its thread keeps, and a launch given a read root inside another run's folder has no rule for it in its argv
 - GRD-AC13 (GRD-B14): On every launch site that gives a judge no tools, the argv holds `--tools` with an empty value and `--strict-mcp-config` and holds no `--allowedTools`
 - GRD-AC14 (GRD-B15): The guard returns `clean` for a session whose `Read` of a path outside its folders was refused and `discarded` for a session that called a tool outside its view set
+- GRD-AC15 (GRD-B16): Against a stand-in `claude` that refuses a path a deny rule names before it looks at any allow rule, a judge launched in a working folder that holds a fixture state root gets the refusal of a read inside a run's folder, finds no path inside the state root in a search or a listing and reads a file of its plugin folder inside it; launched in a working folder that does not hold it, its argv holds no deny rule
+- GRD-AC16 (GRD-B16): Live, on the signed-in `claude`, a judge launched in a working folder that holds a scratch state root cannot read, search or list a file inside it and reads the file of the plugin folder its request names inside it
+- GRD-AC17 (GRD-B17): Against a stand-in executor whose capabilities lack `denies_judge_paths`, a run in place is refused at preflight with exit 2 and `judge-executor-reaches-state-root` naming the step and the executor, with no session started; the same executor on a run in a worktree, and `claude` on a run in place, are not refused for it
+- GRD-AC18 (GRD-B18): Against a stand-in `claude` whose version is not among the versions the live check of GRD-B16 was recorded on, preflight of a run in place warns `executor-version-untested` naming the version with no session started, and a recorded version gives no such warning
 
 ## Open questions
 

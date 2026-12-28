@@ -9,6 +9,7 @@ What the engine and every executor exchange for one session: the executor's surf
 - `check-contract-and-command-runs.spec.md`: what a check returns (CHK-B14)
 - `contracts.spec.md`: shared contracts
 - `council-unit.spec.md`: council unit
+- `independence-guard.spec.md`: the paths a judge session is held out of (GRD-B16)
 - `judge-and-verdict.spec.md`: judge and verdict
 - `judge-block-place.spec.md`: the mark that the judge could not tell (JBP-B3)
 - `judge-remarks.spec.md`: the remarks of an answer (RMK-B1)
@@ -144,6 +145,13 @@ WHEN the loop starts a session with no tools (a session review, the friction jud
 
 - GIVEN a session review declaring `max` WHEN it launches THEN the launch holds no `--effort` and its `review_session` record holds `effort` `max` and `effort_not_applied` `held_for_owner`
 
+### SSN-B18 An executor declares whether it holds a judge out of paths
+
+WHEN an executor declares its capabilities THE executor SHALL state `denies_judge_paths`, true only when a judge session it launches can be refused every read, search and list of a path inside the state root outside the plugin folders its request names ([GRD-B16](independence-guard.spec.md)).
+
+- GIVEN the executors WHEN their capabilities are read THEN `denies_judge_paths` is true for `claude` and false for `agent-sdk`, `messages-api` and `antigravity`
+- GIVEN `executors` WHEN it prints an executor THEN `denies_judge_paths` is shown
+
 ## Acceptance criteria
 
 - SSN-AC1 (SSN-B1): A conformance fixture of every executor returns a failed result, never an exception, for each failure shape
@@ -160,3 +168,4 @@ WHEN the loop starts a session with no tools (a session review, the friction jud
 - SSN-AC12 (SSN-B15): A fixture gate run whose judge declares an effort writes an `agent_run` record for each judge-path session with `effort`, `applied_options` and, for an executor that reports none, `not_reported`, and a fixture judge declaring `ultra` is recorded `unsupported_level`
 - SSN-AC13 (SSN-B16): The launch of a fixture session review declaring `max` holds no `--effort`, and its `review_session` record and the friction judge's `loop_judged` record name `held_for_owner`
 - SSN-AC14 (SSN-B17): Fixture streams that report a refused call in both places or in the result only are read to one `denied` event for each refused call, two refused calls of one tool giving two
+- SSN-AC15 (SSN-B18): Every executor's declared capabilities hold `denies_judge_paths`, true for `claude` alone, and `executors` prints it for each executor it lists

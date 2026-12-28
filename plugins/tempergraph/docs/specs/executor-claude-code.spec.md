@@ -4,6 +4,12 @@
 
 The `claude` executor runs each step attempt and each judge run as one headless Claude Code session: `claude -p` with the prompt on stdin and a `stream-json` event stream on stdout. It implements the executor interface ([EXI](executor-interface.spec.md)) and maps the engine's neutral contracts ([CON](contracts.spec.md)) to Claude Code's flags; facts about the CLI come from [research `claude-code-cli-headless`](../research/claude-code-cli-headless.rsrch.md). It is the default judge executor, because it can hold a session to an exact read-only tool set by absence ([ADR `judge-isolation-per-executor`](../adr/judge-isolation-per-executor.adr.md)). Design notes and the probe history are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
+## Depends on
+
+- `independence-guard.spec.md`: the deny rules of a judge launch (GRD-B16)
+- `session-contract.spec.md`: the effort of a judge session (SSN-B14, SSN-B16)
+- `workspace-and-concurrency.spec.md`: the engine's scratch folder (WSP-B5)
+
 ## Behaviours
 
 ### ECC-B1 Declared shell
@@ -14,7 +20,7 @@ WHEN a step that declares `shell` with command prefixes launches in the engine's
 
 ### ECC-B2 Tool names and rules stay apart
 
-WHEN argv is built for any launch THE executor SHALL put tool names only in `--tools` or `--disallowedTools` and permission rules only in `--allowedTools`.
+WHEN argv is built for any launch THE executor SHALL put tool names only in `--tools` or `--disallowedTools`, deny rules only in `--disallowedTools` and allow rules only in `--allowedTools`.
 
 - GIVEN any step or judge launch WHEN its argv is read THEN no rule appears in `--tools` and no bare tool list in `--allowedTools`
 
@@ -24,7 +30,6 @@ WHEN a judge launches with MCP views THE executor SHALL set `--tools` to the map
 
 - GIVEN a view set `read`, `search`, `list` and `mcp:tracker/get_issue` WHEN the judge launches THEN `--tools` is `Read,Grep,Glob`, the private config lists one proxy in front of `tracker` offering only `get_issue`, and the mode is `dontAsk`
 - GIVEN views `mcp:tracker/get_issue` and `mcp:tracker/get_comments` on `tracker` and `mcp:wiki/get_page` on `wiki` WHEN the judge launches THEN the private config lists two proxies, one in front of `tracker` offering the two viewed tools and one in front of `wiki` offering `get_page`
-- GIVEN a stand-in `tracker` server that offers `get_issue` and `update_issue` and a view of `mcp:tracker/get_issue` only WHEN the proxy is asked to list its tools THEN it offers `get_issue` and not `update_issue`
 
 ### ECC-B4 Reported cost
 
@@ -71,7 +76,7 @@ WHEN a step session starts THE executor SHALL overlay `CLAUDE_BASH_MAINTAIN_PROJ
 
 ### ECC-B10 Judge launch
 
-WHEN a judge launches THE executor SHALL send `claude -p --output-format stream-json --verbose`; `--bare` when P-CC-1 passed, else `--setting-sources ""`; `--model <bound judge model>`; `--effort <the request's effort>` when it declares one the CLI lists, and none on a tool-less session (SSN-B14, SSN-B16); `--tools` with `Read,Grep,Glob` plus the built-in views; `--disallowedTools "mcp__*"` when there is no MCP view, else the private MCP config of ECC-B3; the MCP flags of ECC-B18; `--permission-mode dontAsk`; and `--allowedTools` with only `Read(./**)`, a read rule per plugin folder and read root (ECC-B7), the other built-in views, the MCP view names and read-only command rules when opted in; lay judge-only credentials from the operator's credentials profile over the environment; and never send a judge `--fallback-model`, `--resume`, `--continue` or a write tool.
+WHEN a judge launches THE executor SHALL send `claude -p --output-format stream-json --verbose`; `--bare` when P-CC-1 passed, else `--setting-sources ""`; `--model <bound judge model>`; `--effort <the request's effort>` when it declares one the CLI lists, and none on a tool-less session (SSN-B14, SSN-B16); `--tools` with `Read,Grep,Glob` plus the built-in views; `--disallowedTools "mcp__*"` when there is no MCP view, else the private MCP config of ECC-B3; the deny rules of GRD-B16 in `--disallowedTools`; the MCP flags of ECC-B18; `--permission-mode dontAsk`; and `--allowedTools` with only `Read(./**)`, a read rule per plugin folder and read root (ECC-B7), the other built-in views, the MCP view names and read-only command rules when opted in; lay judge-only credentials from the operator's credentials profile over the environment; and never send a judge `--fallback-model`, `--resume`, `--continue` or a write tool.
 
 - GIVEN a judge with no MCP view WHEN it launches THEN argv holds `--disallowedTools "mcp__*"`
 - GIVEN a judge with an MCP view WHEN it launches THEN argv holds no `--disallowedTools "mcp__*"`
@@ -112,9 +117,6 @@ WHEN a step session, a retry of it or a judge session launches THE executor SHAL
 - GIVEN a pipeline that signs `claude` in with `CLAUDE_CODE_OAUTH_TOKEN` and `CLAUDE_CONFIG_DIR` WHEN a step and a judge launch THEN both names reach both sessions
 - GIVEN a host holding `CLAUDE_CODE_SUBAGENT_MODEL=haiku` and not `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` WHEN a step bound to model `sonnet` launches THEN its environment holds `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` and `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1`
 - GIVEN a judge credentials profile holding `CLAUDE_CODE_OAUTH_TOKEN` and a host holding `CLAUDE_CODE_SESSION_ID` WHEN the judge launches THEN its environment holds the profile's token and no `CLAUDE_CODE_SESSION_ID`
-- GIVEN a retry of a step declaring `read` WHEN it launches THEN `--tools` is `Read`
-- GIVEN any step or judge launch WHEN its argv is read THEN it holds no `--add-dir`
-
 ### ECC-B16 Steps are isolated from user-scope configuration
 
 WHEN a step session or a retry of it launches THE executor SHALL load no user-scope setting, plugin, skill or hook of the machine it runs on, only the repository's project settings, and SHALL pass by path the workflow plugin ([PKG-B23](workflow-package.spec.md)) and each plugin that plugin's manifest names under `dependencies` that is found beside it, as a sibling folder of that name or as the newest version folder of that name in Claude Code's plugin cache; a dependency found nowhere is left out.
@@ -195,7 +197,7 @@ WHEN a step launches THE executor SHALL deny each skill that `system/init` lists
 - ECC-AC1 (ECC-B1, ECC-B2, ECC-B7, ECC-B8, ECC-B9): Argv for every launch shape is built from constants and the binding table only (source-scan and planted-canary tests)
 - ECC-AC2 (ECC-B4, ECC-B11): Each stream mapping is covered by a recorded-stream fixture that yields the normalized event
 - ECC-AC3 (ECC-B5, ECC-B12): Each failure classification is covered by a fixture and classified without reading prose beyond the one exact match
-- ECC-AC4 (ECC-B3, ECC-B10): A judge launch with tools holds `Read(./**)` and never contains a write tool, a `Read`, `Grep` or `Glob` rule without a path, `--fallback-model` or `--resume`
+- ECC-AC4 (ECC-B3, ECC-B10): A judge launch with tools holds `Read(./**)` and the deny rules of GRD-B16 when they apply, and never contains a write tool, a `Read`, `Grep` or `Glob` rule without a path, `--fallback-model` or `--resume`
 - ECC-AC5 (ECC-B6, ECC-B13, ECC-B14): The probe results are recorded for the pinned CLI version before the executor is marked live-proven
 - ECC-AC6 (ECC-B7, ECC-B8, ECC-B14): Argv and environment scans of a step, a retry and a judge launch from a planted host environment find `--tools` on the step and the retry, `--add-dir` on none of the three, no planted `CLAUDECODE` or `CLAUDE_*` name in any of the three environments except the ones ECC-B14 keeps, and the planted `ANTHROPIC_*`, proxy and certificate names present in each; the step's read rule is `Read(./**)` with no bare `Read`, `Grep` or `Glob` rule
 - ECC-AC7 (ECC-B3, ECC-B10): Against stand-in MCP servers, a judge launch whose view set holds `mcp:<server>/<tool>` views has `--tools` of the mapped built-in views only, `--strict-mcp-config` with a private `--mcp-config` that lists exactly one filtering proxy per viewed server, mode `dontAsk` and no `--disallowedTools "mcp__*"`, and each proxy offers only the viewed tools of its server when asked to list its tools
