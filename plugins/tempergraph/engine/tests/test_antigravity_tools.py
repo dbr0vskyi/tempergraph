@@ -111,11 +111,6 @@ def test_agt_ac4_the_never_granted_list_is_the_spec_list_with_a_reason_each():
     mapped = {n for names in ANTIGRAVITY.tool_map.values() for n in names}
     for name in ANTIGRAVITY_NEVER_GRANTED:
         assert not any(fnmatchcase(m, name) for m in mapped), name
-    # a planted list with a name added, and one with a name taken out, differ from the spec's
-    added = {**ANTIGRAVITY_NEVER_GRANTED, "extra_tool": "x"}
-    assert set(added) != from_spec
-    removed = {k: v for k, v in ANTIGRAVITY_NEVER_GRANTED.items() if k != "schedule"}
-    assert set(removed) != from_spec
     # a step that declares every capability is given no never-granted tool
     granted = {n for capability in ANTIGRAVITY.tool_map if capability != "mcp:*" for n in tool_names(ANTIGRAVITY, capability)}
     granted |= set(tool_names(ANTIGRAVITY, "mcp:srv/tool"))

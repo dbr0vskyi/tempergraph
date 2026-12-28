@@ -282,7 +282,7 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 - EAG-AC16 (EAG-B26): The observed result with a denied action gives one `denied` event for it and a `result` event with `ok` true, and the observed result with none gives no `denied` event
 - EAG-AC17 (EAG-B8, EAG-B33): The declared capabilities of `antigravity` hold `step_allow_rules`, `restricts_judge_tools`, `enforces_step_tools`, `isolates_user_config` and `judge_mcp` false, and a test pins all five
 - EAG-AC18 (EAG-B32): The observed soft denial gives a `denied` event named `run_command`, a denial of a pair no row holds gives the display name unchanged, and, with no failed call of either name in the session's call record, a session result built from each and given to the gate lists `run_command` with the capability `shell` and the display name with no capability, each with the class `unclassified` ([HUM-B24](gate-and-human.spec.md)) and a fix that names feedback and offers no grant ([RST-B29](run-settings-and-overrides.spec.md))
-- EAG-AC19 (EAG-B34): A session home made beside a planted sign-in file and a planted keychain folder in the operator's home holds no copy of the file, no link to the folder and no key
+- EAG-AC19 (EAG-B34): The command built for a session, beside a planted sign-in file and a planted keychain folder in the operator's home, makes, copies and links no file and carries no credential in its arguments or environment
 - EAG-AC20 (EAG-B34): The note under EAG-B34 says that on macOS the tool signed in from the keychain and copying its sign-in files did not work, and says that Linux and Windows were not seen
 - EAG-AC21 (EAG-B35): Every row of the table of shapes is marked observed with a version, a date and recorded lines, or assumed with a source and a fixture file or the word `hand-written`, and a test refuses a row of neither kind
 - EAG-AC22 (EAG-B36): A scan of every fixture and of the table of shapes finds no home folder, e-mail address, key or absolute path of a machine, shown by one of each planted in a copy
@@ -292,3 +292,4 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 
 - Is account-based use as a child process permitted for the operator's account type, or must API-key mode be the only supported auth? Owner: owner.
 - Should the executor use the Agent Client Protocol server (`agy acp`) instead of stream-json once its contract is read? Owner: executor implementer.
+- Where the executor makes a session home, does a test beside a planted sign-in file and a planted keychain folder in the operator's home show that the home holds no copy of the file, no link to the folder and no key (EAG-B34)? Owner: the change that makes the home.
