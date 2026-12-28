@@ -113,17 +113,17 @@ From [executor-antigravity.spec.md](../specs/executor-antigravity.spec.md).
 - The gatekeeper answers only `deny`: an `allow` from a hook was reported ignored in print mode, while `deny` was honoured (research `antigravity-cli-headless` A16).
 - The engine's timeout is the bound; `--print-timeout` is set slightly above it only as a second stop if the engine dies.
 
-Probes, to be run by the owner on the pinned version with a throwaway workspace; none has run.
+Probes, to be run by the owner on the pinned version with a throwaway workspace. A proof of concept on `agy` 1.5.15 (macOS, 2026-11-23, issue #86) ran parts of four of them; a result seen only in part is marked partial, and none is confirmed. Facts and sources are in [research `antigravity-cli-headless`](antigravity-cli-headless.rsrch.md) (rows A26 to A40). Nothing was seen on 1.6.4.
 
 | Id | Fact to confirm | Unlocks | Result |
 |---|---|---|---|
-| P-AG-1 | With `HOME` pointed at a session home, `agy` reads settings, hooks and MCP config only from there, and authenticates (API-key mode or copied sign-in) | isolated mode | not run |
-| P-AG-2 | A PreToolUse hook runs in headless stream mode and its `deny` blocks every tool, subagent tools included | gatekeeper | not run |
+| P-AG-1 | With `HOME` pointed at a session home, `agy` reads settings, hooks and MCP config only from there, and authenticates (API-key mode or copied sign-in) | isolated mode | partial (1.5.15, macOS, 2026-11-23, issue #86): `HOME` was honoured; on macOS the tool signed in from the keychain, copied sign-in files failed and a link to the keychain folder worked; API-key mode, Linux and Windows not seen (A26, A27) |
+| P-AG-2 | A PreToolUse hook runs in headless stream mode and its `deny` blocks every tool, subagent tools included | gatekeeper | partial (1.5.15, 2026-11-23, issue #86): a hook ran headless and its `deny` blocked `write_file`, `run_command`, `run_workflow` and `invoke_subagent`; a hook that crashes or times out not tested (A28) |
 | P-AG-3 | A subagent inherits the session's rules and hooks, and cannot be given write tools by the model | `restricts_judge_tools` | not run |
 | P-AG-4 | Default and behaviour of `--print-timeout`; status and exit of a timed-out turn | timeout layering | not run |
-| P-AG-5 | A stream-json session never continues an earlier conversation of the workspace | `fresh_session` | not run |
+| P-AG-5 | A stream-json session never continues an earlier conversation of the workspace | `fresh_session` | seen (1.5.15, 2026-11-23, issue #86): each stream-json run got a new conversation id (A35) |
 | P-AG-6 | The tool name `agy` reports for an MCP tool, in `init.tools` and `step_update.tool_name` | MCP view catalog | not run |
-| P-AG-7 | The values of `result.error.type` for auth, quota and model errors | classification | not run |
+| P-AG-7 | The values of `result.error.type` for auth, quota and model errors | classification | partial (1.5.15, 2026-11-23, issue #86; 1.6.0, 2026-12-18, fixtures): no result carries `error.type`, `error` is a plain string; the signed-out error was seen on 1.5.15, quota never (A36, A37) |
 | P-AG-8 | `permissions.allow` `command(<prefix>)` entries are honoured in stream mode on the pinned version | `step_allow_rules` | not run |
 | P-AG-9 | The tool that loads a skill from `.agents/skills/`, and whether a permission rule can scope it to one skill | `skill:` capability | not run |
 | P-AG-10 | Whether `agy` loads a plugin folder placed under the isolated config home (`~/.gemini/config/plugins/<plugin>/skills/`) | workflow skills on `antigravity` (PKG) | not run |

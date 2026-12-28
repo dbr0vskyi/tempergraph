@@ -293,7 +293,7 @@ def test_no_assumed_row_for_a_shape_an_observed_fixture_shows_EAG_AC3():
     assert not (ASSUMED_KEYS & seen), sorted(ASSUMED_KEYS & seen)
     for row in table():
         if row["key"] in OBSERVED_KEYS:
-            nums = {int(x) for x in re.findall(r"\d+", row["status"])}
+            nums = {int(x) for x in re.findall(r"\d+", row["status"].partition(";")[2])}  # after the version and the date
             files = {int(Path(p).name[1:3]) for p, _ in row["refs"]}
             assert files <= nums, f"{row['key']}: scenario numbers {sorted(files - nums)} missing from its status"
 
@@ -341,11 +341,29 @@ def test_the_parser_reads_the_table_the_way_each_row_says_EAG_AC3():
 
 # --- privacy of fixtures and table (AC 6) ---------------------------------
 
-HOME = re.compile(r"(/home/[^\s\"/]+|/Users/[^\s\"/]+|C:\\Users|~/)")
+HOME = re.compile(
+    r"(/home/[^\s\"/]+|/Users/[^\s\"/]+|/tmp/|/var/|/private/|/mnt/|/opt/|(?<![A-Za-z0-9])[A-Za-z]:\\|~/)")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 HEX = re.compile(r"\b[0-9a-fA-F]{32,}\b")
 B64 = re.compile(r"[A-Za-z0-9+/]{32,}={0,2}")
 GEMINI = re.compile(r"\.gemini")
+KINDS = ("home", "email", "hex", "b64", "gemini")
+
+
+def private_findings(text: str) -> set[str]:
+    """The kinds of private value a text holds: a machine path, an e-mail address, a key or a `.gemini` folder (EAG-AC22)."""
+    found = set()
+    if HOME.search(text):
+        found.add("home")
+    if EMAIL.search(text):
+        found.add("email")
+    if HEX.search(text):
+        found.add("hex")
+    if any(not re.fullmatch(r"[0-9a-fA-F]+", m.group()) for m in B64.finditer(text)):  # a long hex run is a hex key only
+        found.add("b64")
+    if GEMINI.search(text):
+        found.add("gemini")
+    return found
 
 PLACEHOLDER = re.compile(r"^<[a-z-]+>$")
 WORDS = {
@@ -386,12 +404,34 @@ def _all_texts() -> list[tuple[str, str]]:
     return out
 
 
-@pytest.mark.parametrize("pattern", [HOME, EMAIL, HEX, B64, GEMINI], ids=["home", "email", "hex", "b64", "gemini"])
-def test_fixtures_and_table_hold_no_private_pattern_AC6(pattern: re.Pattern[str]):
+@pytest.mark.parametrize("kind", KINDS)
+def test_fixtures_and_table_hold_no_private_pattern_AC6(kind: str):
     texts = _all_texts()
     assert len(texts) > 1
     for name, text in texts:
-        assert not pattern.search(text), f"{name} matches {pattern.pattern}"
+        assert kind not in private_findings(text), f"{name} holds a private value of kind {kind}"
+
+
+PLANTED = {  # EAG-AC22: one value of each kind a fixture or the table must never hold
+    "home": "a file at /home/alice/project/notes.txt",
+    "tmp": "a file at /tmp/run-1/out.txt",
+    "drive": "a file at D:\\data\\out.txt",
+    "email": "write to someone@example.com",
+    "hex": "key 0123456789abcdef0123456789abcdef0123",
+    "b64": "key QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo2",
+    "gemini": "the .gemini folder",
+}
+PLANTED_KIND = {"home": "home", "tmp": "home", "drive": "home", "email": "email", "hex": "hex", "b64": "b64",
+                "gemini": "gemini"}
+
+
+@pytest.mark.parametrize("planted", sorted(PLANTED))
+def test_the_privacy_scan_finds_a_planted_value_of_each_kind_EAG_AC22(planted: str):
+    # EAG-AC22; AC 7 of the task
+    for source in (README, AGY / "observed" / "s01-init-text.jsonl"):
+        text = source.read_text(encoding="utf-8")
+        assert private_findings(text) == set(), f"{source.name} is not clean before the plant"
+        assert private_findings(text + "\n" + PLANTED[planted] + "\n") == {PLANTED_KIND[planted]}, (planted, source.name)
 
 
 def test_observed_text_values_are_placeholders_words_or_fixed_wording_AC6():
@@ -535,7 +575,8 @@ def test_the_rule_denied_row_is_observed_with_no_wording_AGO_AC17():
 
     (row,) = [r for r in exit_table() if r["key"] == "exit_rule_denied"]
     assert (row["exit"], row["wording"], row["class"], row["shape"]) == (0, None, "rule_denied", "deny_rule")
-    assert row["fixtures"] == ["observed/s06-deny-rule.jsonl"] and row["status"] == "observed (scenario 6)"
+    version, date = readme_version_and_date()
+    assert row["fixtures"] == ["observed/s06-deny-rule.jsonl"] and row["status"] == f"observed ({version}, {date}; scenario 6)"
     (const,) = [s for s in agy.SHAPE_ROWS if s.key == "exit_rule_denied"]
     assert (const.exit_code, const.wording, const.class_word, const.observed) == (0, None, "rule_denied", True)
 
@@ -551,6 +592,102 @@ def test_every_class_word_has_a_row_and_each_row_is_one_constant_AGO_AC15():
         c = constants[r["key"]]
         assert (c.exit_code, c.wording, c.class_word) == (r["exit"], r["wording"], r["class"]), r["key"]
         assert c.observed == r["status"].startswith("observed"), r["key"]
+
+
+# --- what each Status cell says: version and date, or source (EAG-AC21, AGO-AC13, AGO-AC15) ------------------
+
+RESEARCH = (Path(__file__).resolve().parents[4] / "plugins" / "tempergraph" / "docs" / "research"
+            / "antigravity-cli-headless.rsrch.md")
+OBSERVED_STATUS = re.compile(r"^observed \((\d+\.\d+\.\d+), (\d{4}-\d{2}-\d{2}); scenarios? \d+(, \d+)*\)$")
+ASSUMED_STATUS = re.compile(r"^assumed, not observed \((.+)\)$")
+
+
+def readme_version_and_date() -> tuple[str, str]:
+    """The version and the date the README states once, for every observed row."""
+    text = README.read_text(encoding="utf-8")
+    version = re.search(r"version (\d+\.\d+\.\d+)", text)
+    date = re.search(r"probe of (\d{4}-\d{2}-\d{2})", text)
+    assert version and date, "the README states no version or no date of the probe"
+    return version.group(1), date.group(1)
+
+
+def research_rows() -> set[str]:
+    return set(re.findall(r"^\| (A\d+) \|", RESEARCH.read_text(encoding="utf-8"), flags=re.MULTILINE))
+
+
+def status_problems(row: dict[str, Any], files: list[str], *, assumed_needs_file: bool) -> list[str]:
+    """What is wrong with the Status cell of a row and the fixture files it names; nothing when it is sound."""
+    status, key = row["status"], row["key"]
+    observed = OBSERVED_STATUS.match(status)
+    assumed = ASSUMED_STATUS.match(status)
+    if observed:
+        problems = []
+        if (observed.group(1), observed.group(2)) != readme_version_and_date():
+            problems.append(f"{key}: the version and the date are not the README's")
+        if not files or not all(f.startswith("observed/") for f in files):
+            problems.append(f"{key}: an observed row names only files of observed/")
+        return problems
+    if assumed:
+        problems = []
+        source = assumed.group(1)
+        cited = set(re.findall(r"\bA\d+\b", source))
+        if not (cited or re.search(r"issue #\d+", source) or "hand-written" in source):
+            problems.append(f"{key}: an assumed row names no research row, issue or hand-written source")
+        if cited - research_rows():
+            problems.append(f"{key}: the research rows {sorted(cited - research_rows())} do not exist")
+        if any(f.startswith("observed/") for f in files):
+            problems.append(f"{key}: an assumed row names a file of observed/")
+        if assumed_needs_file and not files:
+            problems.append(f"{key}: an assumed shape row names a file of assumed/")
+        if any(not f.startswith("assumed/") for f in files):
+            problems.append(f"{key}: an assumed row names a file outside assumed/")
+        return problems
+    return [f"{key}: the status is neither observed (version, date; scenarios) nor assumed, not observed (source)"]
+
+
+def test_every_status_cell_states_version_and_date_or_a_source_EAG_AC21_AGO_AC13_AGO_AC15():
+    # EAG-AC21, AGO-AC13, AGO-AC15; AC 5 of the task
+    shape_rows = table()
+    exit_rows = exit_table()
+    assert shape_rows and exit_rows
+    problems: list[str] = []
+    for r in shape_rows:
+        problems += status_problems(r, [p for p, _ in r["refs"]], assumed_needs_file=True)
+    for r in exit_rows:
+        problems += status_problems(r, r["fixtures"], assumed_needs_file=False)
+    assert problems == []
+
+
+def test_a_status_cell_with_no_version_no_source_or_a_missing_research_row_is_refused_EAG_AC21():
+    version, date = readme_version_and_date()
+    good_observed = {"key": "k", "status": f"observed ({version}, {date}; scenarios 1, 2)"}
+    good_assumed = {"key": "k", "status": "assumed, not observed (A4; hand-written)"}
+    assert status_problems(good_observed, ["observed/s01-init-text.jsonl"], assumed_needs_file=True) == []
+    assert status_problems(good_assumed, ["assumed/results.jsonl"], assumed_needs_file=True) == []
+    refused = [
+        ({"key": "k", "status": "observed (scenarios 1, 2)"}, ["observed/s01-init-text.jsonl"]),  # no version
+        ({"key": "k", "status": f"observed ({version}, {date})"}, ["observed/s01-init-text.jsonl"]),  # no scenario
+        ({"key": "k", "status": f"observed (9.9.9, {date}; scenario 1)"}, ["observed/s01-init-text.jsonl"]),
+        ({"key": "k", "status": f"observed ({version}, {date}; scenario 1)"}, ["assumed/results.jsonl"]),
+        ({"key": "k", "status": "seen"}, ["observed/s01-init-text.jsonl"]),  # neither kind
+        ({"key": "k", "status": "assumed, not observed (a guess)"}, ["assumed/results.jsonl"]),  # no source
+        ({"key": "k", "status": "assumed, not observed (A999)"}, ["assumed/results.jsonl"]),  # no such research row
+        ({"key": "k", "status": "assumed, not observed (A4)"}, ["observed/s01-init-text.jsonl"]),  # names an observed file
+        ({"key": "k", "status": "assumed, not observed (A4)"}, []),  # an assumed shape row names no file
+    ]
+    for row, files in refused:
+        assert status_problems(row, files, assumed_needs_file=True), row
+
+
+def test_an_error_result_holds_a_plain_string_and_no_typed_error_field_AGO_AC7():
+    # AGO-AC7
+    for name in ("s07-error-no-init.jsonl", "s08-error-empty-conversation.jsonl", "s14-error-plain-form.json"):
+        stream, _ = load(AGY / "observed" / name)
+        (obj,) = [json.loads(raw) for _, raw in stream]
+        result = obj.get("result", obj)
+        assert isinstance(result["error"], str), name
+        assert result["finished_reason"] == "error", name
+        assert not [k for k in result if k != "error" and ("type" in k or "code" in k)], name
 
 
 # --- the third table: spellings the engine emits (AGC-AC8) -------------------------------------------------
