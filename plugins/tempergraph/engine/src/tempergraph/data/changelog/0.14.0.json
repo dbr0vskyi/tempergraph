@@ -202,6 +202,28 @@
       "line": "The Antigravity executor's documents now say what its tool was seen to do and which tools are never given; it still cannot be chosen.",
       "group": "Groundwork, not built yet",
       "note": "The capability table beside the Antigravity entry now says which of the two sets of tool names each entry uses, holds the pairs seen under both names, and lists the tools never granted to a session with a reason each, and a test pins that list to the specification. The fixtures' README gives each observed result shape its version and date and each assumed one its source, and a test scans it and the fixtures for a machine path, an address or a key. No executor registers any of it and no verb prints it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.14.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The prompt audit accepts both sets of tool names of the Antigravity executor and flags a tool it never grants, with the reason.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the audit reads the names from the executor's declaration, which no verb prints and no registered executor reaches; the findings for a claude step and every setting stay as they were"
+      },
+      "proof": [
+        "PRA-AC10",
+        "PRA-AC11",
+        "PRA-AC12",
+        "PRA-AC13"
+      ],
+      "line": "The prompt audit accepts both sets of Antigravity tool names and flags a tool it never grants; the executor still cannot be chosen.",
+      "group": "Groundwork, not built yet",
+      "note": "For a step on the Antigravity executor, a prompt that names a tool of its tool list or the step-side name of a pair is no longer reported as naming another executor's tool, and a prompt that names a tool the executor never grants, such as a name that starts with the browser prefix it declares, is reported with the reason the declaration gives. The names and reasons are read from the declaration when the audit runs, so a change to the table changes what is accepted. The findings for a claude step are the same, and a name that no executor's tool map holds is still not flagged. The executor is not registered, so no run or setting changes."
     }
   ],
   "release": {
