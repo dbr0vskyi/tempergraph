@@ -1715,13 +1715,15 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
         command_limits = _command_limits(env, settled)
     except SettingsRefused as exc:
         findings, rows, digest = exc.findings, [], None
-    cap_key = "run.loop_issue_cap"  # ICAP-B18: no row for the key means no cap, said as the word and never a number
-    no_cap = not findings and not any(r["key"] == cap_key for r in rows) and (not a.key or fnmatch.fnmatch(cap_key, a.key))
+    # ICAP-B18, LLIM-B2: no row for a cap key means no cap, said as the word and never a number
+    no_cap = [] if findings else [k for k in ("loop_issue_cap", *rst.LOOP_LIMIT_KEYS)
+                                  if not any(r["key"] == f"run.{k}" for r in rows)
+                                  and (not a.key or fnmatch.fnmatch(f"run.{k}", a.key))]
     if a.key:
         rows = [r for r in rows if fnmatch.fnmatch(r["key"], a.key)]
     _emit(env, {"schema_version": 1, "workflow": spec.name, "settings_digest": digest, "rows": rows,
                 "command_limits": command_limits,
-                **({"loop_issue_cap": "none"} if no_cap else {}),
+                **dict.fromkeys(no_cap, "none"),
                 "findings": [{"code": f.code, "message": f.message} for f in findings]})
     return int(ExitCode.USAGE) if findings else 0
 

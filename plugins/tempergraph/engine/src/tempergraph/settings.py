@@ -238,6 +238,15 @@ CATALOG: dict[str, Entry] = {
     "loop_autonomy": Entry(RUN, _choice("record", "file", "propose", "trial")),
     # new loop issues per repository and UTC day; no default: no cap is in force while no layer sets it (ICAP-B1)
     "loop_issue_cap": Entry(RUN, _int(0, 50)),
+    # the loop's other limits: none has a value until a layer gives one (LLIM-B1); a given 0 is kept as given
+    "loop_min_room_usd": Entry(RUN, _float(0, open_lo=False)),
+    "analysis_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "trial_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "monthly_trial_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "review_run_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "review_run_share": Entry(RUN, _float(0, 1, open_lo=False)),
+    "review_max_sessions": Entry(RUN, _int(0, 1_000_000)),
+    "loop_related_max": Entry(RUN, _int(0, 1_000_000)),
     "loop_effort": Entry(RUN, _choice("low", "medium", "high", "xhigh", "max"), "max"),  # their effort (SIL-B17)
     "auto_reopen": Entry(RUN, _int(0, 10), 0),
     "workspace": Entry(RUN, _choice("auto", "in_place", "worktree"), "auto"),
@@ -712,11 +721,41 @@ def package_cap(spec: WorkflowSpec) -> int | None:
     return None
 
 
+LIMIT_KEYS = ("loop_min_room_usd", "analysis_cap_usd", "trial_cap_usd", "monthly_trial_cap_usd",
+              "review_run_cap_usd", "review_run_share", "review_max_sessions", "loop_related_max")
+LOOP_LIMIT_KEYS = ("daily_cap_usd", *LIMIT_KEYS)  # the nine caps; `daily_cap_usd` is a workflow field
+
+
+def package_limits(spec: WorkflowSpec) -> dict[str, float]:
+    """LLIM-B3: the eight keys of the package's `improvement` object that the catalog accepts; any other value, a
+    missing file or a file that cannot be read declares nothing."""
+    root = getattr(spec, "package_root", None)
+    if root is None:
+        return {}
+    try:
+        block = json.loads((Path(root) / "tempergraph.json").read_text(encoding="utf-8"))["improvement"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    if not isinstance(block, dict):
+        return {}
+    out: dict[str, float] = {}
+    for key in LIMIT_KEYS:
+        if key in block:
+            try:
+                out[key] = CATALOG[key].check(block[key])
+            except SettingError:
+                continue
+    return out
+
+
 def _package_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:
+    layer: dict[str, dict[str, Any]] = {}
     cap = package_cap(spec)
-    if cap is None:
-        return {"package": {}}
-    return {"package": {"run.loop_issue_cap": {"value": cap, "ref": "improvement.issue_cap"}}}
+    if cap is not None:
+        layer["run.loop_issue_cap"] = {"value": cap, "ref": "improvement.issue_cap"}
+    for key, value in package_limits(spec).items():
+        layer[f"run.{key}"] = {"value": value, "ref": f"improvement.{key}"}
+    return {"package": layer}
 
 
 def _workflow_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:

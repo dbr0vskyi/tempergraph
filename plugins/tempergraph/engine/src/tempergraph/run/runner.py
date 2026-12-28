@@ -677,6 +677,7 @@ def loop_filing(root: Path, spec: WorkflowSpec, task_id: str, settings: RunSetti
     held: str | None = None
     # ICAP-B2: the cap in force at this exit; the package's cap (else none) when the settings cannot be resolved
     issue_cap: int | None = rst.package_cap(spec)
+    limits: dict[str, float] = dict(rst.package_limits(spec))  # LLIM-B6: only the keys that are given
     if options is not None:
         try:  # as `status` resolves a snapshot (RST-B27): a files error or any failure leaves the setting unread
             files = rst.load_files(root, (settings.home if settings else None) or home_path())
@@ -686,9 +687,11 @@ def loop_filing(root: Path, spec: WorkflowSpec, task_id: str, settings: RunSetti
                 held = str(got) if got else None
                 cap = values.get("loop_issue_cap")
                 issue_cap = cap if isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50 else None
+                limits = {k: v for k in rst.LOOP_LIMIT_KEYS if (v := values.get(k)) is not None}
         except Exception:  # noqa: BLE001 - the hold is best effort; the loop never stops a run
             held = None
             issue_cap = rst.package_cap(spec)
+            limits = dict(rst.package_limits(spec))
     # LFS-B1, LFS-B3, LFS-B5: the thread's value of `run.loop_dry_run` (its snapshot, no file read), else the legacy rule
     value, layer = False, ""
     if options is not None:
@@ -705,7 +708,7 @@ def loop_filing(root: Path, spec: WorkflowSpec, task_id: str, settings: RunSetti
     if dry and not value:
         source = "argument"  # the engine's own flag or a log written before the setting
     return {"dry_run": dry, "dry_source": source, "lift": layer == "flag" and not value, "loop_autonomy": held,
-            "issue_cap": issue_cap}
+            "issue_cap": issue_cap, "limits": limits}
 
 
 def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary: Mapping[str, Any],
