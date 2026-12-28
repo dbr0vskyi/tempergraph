@@ -139,16 +139,16 @@ WHEN a judge session with tools on `claude` launches in a working folder that ho
 
 WHEN a run that works in a folder holding the state root is preflighted and the executor chosen for a gate's judge does not declare `denies_judge_paths` ([SSN-B18](session-contract.spec.md)) THE engine SHALL refuse the run with exit 2 and the finding `judge-executor-reaches-state-root`, naming the step and the executor, before any model call ([EXI-B1](executor-interface.spec.md)).
 
-- GIVEN a run in place whose gate's judge executor does not declare `denies_judge_paths` WHEN it is preflighted THEN it exits 2 with `judge-executor-reaches-state-root` naming the step and the executor, and no session starts
-- GIVEN the same run with `claude` as the judge executor WHEN it is preflighted THEN the judge executor is accepted
+- GIVEN a run in place whose gate's judge executor does not declare `denies_judge_paths`, as `claude` does while no pass of the live check of GRD-B16 is recorded WHEN it is preflighted THEN it exits 2 with `judge-executor-reaches-state-root` naming the step and the executor, and no session starts
+- GIVEN the same run whose judge executor declares `denies_judge_paths` WHEN it is preflighted THEN the judge executor is accepted
 - GIVEN a run in a worktree whose judge executor does not declare `denies_judge_paths` WHEN it is preflighted THEN this behaviour refuses nothing
 
 ### GRD-B18 A CLI version the judge reach was not recorded on is flagged before a judge launches
 
 WHEN a run that works in a folder holding the state root is preflighted and the `claude` version is not one on which the live check of GRD-B16 was recorded as passed THE engine SHALL warn `executor-version-untested` naming the version, the probe making no model call to test the rule ([LIF-B10](lifecycle-and-evals.spec.md)).
 
-- GIVEN a `claude` version newer than every version the live check was recorded on WHEN a run in place is preflighted THEN it warns `executor-version-untested` naming that version, makes no model call and starts
-- GIVEN a `claude` version the live check was recorded on WHEN the same run is preflighted THEN it gives no `executor-version-untested` warning for that reason
+- GIVEN `claude` with the live check recorded as passed on one version and a newer version probed WHEN a run in place is preflighted THEN it warns `executor-version-untested` naming the newer version, makes no model call and starts
+- GIVEN the version the live check was recorded on WHEN the same run is preflighted THEN it gives no `executor-version-untested` warning for that reason
 
 ## Acceptance criteria
 
@@ -167,9 +167,9 @@ WHEN a run that works in a folder holding the state root is preflighted and the 
 - GRD-AC13 (GRD-B14): On every launch site that gives a judge no tools, the argv holds `--tools` with an empty value and `--strict-mcp-config` and holds no `--allowedTools`
 - GRD-AC14 (GRD-B15): The guard returns `clean` for a session whose `Read` of a path outside its folders was refused and `discarded` for a session that called a tool outside its view set
 - GRD-AC15 (GRD-B16): Against a stand-in `claude` that refuses a path a deny rule names before it looks at any allow rule, a judge launched in a working folder that holds a fixture state root gets the refusal of a read inside a run's folder, finds no path inside the state root in a search or a listing and reads a file of its plugin folder inside it; launched in a working folder that does not hold it, its argv holds no deny rule
-- GRD-AC16 (GRD-B16): Live, on the signed-in `claude`, a judge launched in a working folder that holds a scratch state root cannot read, search or list a file inside it and reads the file of the plugin folder its request names inside it
-- GRD-AC17 (GRD-B17): Against a stand-in executor whose capabilities lack `denies_judge_paths`, a run in place is refused at preflight with exit 2 and `judge-executor-reaches-state-root` naming the step and the executor, with no session started; the same executor on a run in a worktree, and `claude` on a run in place, are not refused for it
-- GRD-AC18 (GRD-B18): Against a stand-in `claude` whose version is not among the versions the live check of GRD-B16 was recorded on, preflight of a run in place warns `executor-version-untested` naming the version with no session started, and a recorded version gives no such warning
+- GRD-AC16 (GRD-B16): Live, on the signed-in `claude`, a judge launched in a working folder that holds a scratch state root cannot read, search or list a file inside it and reads the file of the plugin folder its request names inside it, and its pass is recorded with the Claude Code version it ran on
+- GRD-AC17 (GRD-B17): Against a stand-in executor whose capabilities lack `denies_judge_paths`, a run in place is refused at preflight with exit 2 and `judge-executor-reaches-state-root` naming the step and the executor, with no session started, and so is a run in place whose judge executor is `claude` while no pass of the live check of GRD-B16 is recorded; the same stand-in on a run in a worktree, and a stand-in that declares the capability on a run in place, are not refused for it
+- GRD-AC18 (GRD-B18): Against a stand-in `claude` that declares `denies_judge_paths` and whose version is not among the versions the live check of GRD-B16 was recorded on, preflight of a run in place warns `executor-version-untested` naming the version with no session started, and a recorded version gives no such warning
 
 ## Open questions
 
