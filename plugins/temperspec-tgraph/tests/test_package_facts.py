@@ -1,4 +1,4 @@
-"""The seven package facts that state what a step's prompt tells its session (GCR-B3). Each phrase is matched in lower
+"""The package facts that state what a step's prompt tells its session (GCR-B3). Each phrase is matched in lower
 case with spacing ignored. A fact is no criterion of a gate: this file is what proves it."""
 
 from __future__ import annotations
@@ -24,6 +24,11 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                              "write no test that only searches a document's text",
                                              "extend that test's case and add the criterion's id to it instead of "
                                              "writing its twin")),
+    "ts-code-carries": ("code.md,phase.md", ("carries a criterion's id only if it fails when any result, case or "
+                                             "clause of that criterion is absent",
+                                             "open the criterion's own text (the spec's line for the id, or the "
+                                             "task's criterion in the triage note)",
+                                             "when you add an id to a test you already wrote")),
     "ts-plan-reading": ("plan.md", ("start from the hand-off's reading list",
                                     "open another file only for what the list does not answer")),
     "ts-code-once": ("code.md", ("after each phase, run only the test files that the phase's rows name",
@@ -101,6 +106,29 @@ def test_ts_code_once_the_code_prompt_runs_each_command_once(tmp_path: Path) -> 
 
 def test_ts_code_onetest_both_prompts_that_write_tests_carry_the_rule(tmp_path: Path) -> None:  # ts-code-onetest
     _prove("ts-code-onetest", tmp_path)
+
+
+def test_ts_code_carries_both_prompts_that_write_tests_tag_only_a_test_that_fails_on_any_absent_result(
+    tmp_path: Path,
+) -> None:  # ts-code-carries, AC 1, AC 2
+    _prove("ts-code-carries", tmp_path)
+    pattern, phrases = SAYS["ts-code-carries"]
+    for name in pattern.split(","):
+        text = " ".join((PROMPTS / name).read_text(encoding="utf-8").split()).lower()
+        for phrase in phrases:
+            assert text.count(phrase) == 1, (name, phrase)
+
+
+def test_ts_code_carries_is_a_row_of_the_code_spec_and_the_spec_is_within_its_budget() -> None:
+    # ts-code-carries, AC 4
+    spec = ROOT / "docs" / "specs" / "code.spec.md"
+    text = spec.read_text(encoding="utf-8")
+    section6, _, section7 = text.partition("## 7. Package facts")
+    assert section7, "the spec has no section 7"
+    assert "- [ ] ts-code-carries " in section7
+    assert "ts-code-carries" not in section6
+    assert len(text.splitlines()) <= 400
+    assert len(text.encode("utf-8")) <= 30_720
 
 
 def test_ts_code_preview_the_code_prompt_runs_through_the_preview(tmp_path: Path) -> None:  # ts-code-preview
