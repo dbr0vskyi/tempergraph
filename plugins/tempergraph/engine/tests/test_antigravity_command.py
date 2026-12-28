@@ -319,7 +319,7 @@ def test_eag_ac23_user_mode_keeps_the_operators_home_and_gives_deny_rules_by_set
 
 
 def test_eag_ac19_a_planted_sign_in_is_not_copied_linked_or_carried(monkeypatch, tmp_path):
-    # EAG-AC19 (EAG-B34): with a sign-in file and a keychain folder in the operator's home, building a session's command
+    # EAG-AC19 (EAG-B34), AC 4: with a sign-in file and a keychain folder in the operator's home, building a session's command
     # makes, copies and links nothing and carries nothing of them
     home = tmp_path / "operator-home"
     (home / ".gemini" / "antigravity-cli" / "keychain").mkdir(parents=True)
