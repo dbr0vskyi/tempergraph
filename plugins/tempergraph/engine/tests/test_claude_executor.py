@@ -562,7 +562,9 @@ def test_ecc_ac7_run_judge_with_mcp_views_through_the_stand_in(tmp_path: Path, m
     state = tmp_path / "state"
     (state / "scratch").mkdir(parents=True)
     ex = ClaudeExecutor(bindings=BindingTable())
-    res = ex.run_judge(req(tmp_path, kind="judge", alias="large", session_dir=state / "runs" / "w" / "t" / "sessions" / "k"),
+    (tmp_path / "ws").mkdir()  # a working folder that does not hold the state root: no deny rule (GRD-B16)
+    res = ex.run_judge(req(tmp_path / "ws", kind="judge", alias="large",
+                           session_dir=state / "runs" / "w" / "t" / "sessions" / "k"),
                        ViewSet(tools=("Read", "Grep", "Glob", "mcp__tracker__get_issue")), EventSink())
     argv = json.loads(rec.read_text())["argv"]
     assert res.ok
@@ -845,3 +847,52 @@ def test_ecc_ac10_a_dependency_found_nowhere_is_left_out(tmp_path: Path) -> None
     bare = tmp_path / "bare"  # no manifest at all: the plugin alone
     argv, _ = step_argv(req(tmp_path, plugin_dir=bare), "sonnet", None, FLAGS)
     assert plugin_flags(argv) == [str(bare)]
+
+
+def test_ecc_ac4_judge_argv_sends_deny_rules_in_the_one_disallowed_value(tmp_path: Path) -> None:
+    # ECC-AC4 (ECC-B10, GRD-B16): the deny rules follow `mcp__*` in `--disallowedTools`, alone when an MCP config is
+    # sent, never in `--allowedTools`; none given leaves the value as it was; a tool-less judge sends none
+    deny = [_read_rule(tmp_path / "state" / "runs"), _read_rule(tmp_path / "state" / "config")]
+    plain = ViewSet(tools=("Read", "Grep", "Glob"))
+    argv = judge_argv(plain, "opus", isolated=False, deny=deny)
+    assert flag(argv, "--disallowedTools") == ",".join(["mcp__*", *deny])
+    assert not set(deny) & set(_rules(argv))
+    assert flag(judge_argv(plain, "opus", isolated=False), "--disallowedTools") == "mcp__*"
+    with_mcp = ViewSet(tools=("Read", "mcp__tracker__get_issue"))
+    argv = judge_argv(with_mcp, "opus", isolated=False, mcp_config=tmp_path / "mcp.json", deny=deny)
+    assert flag(argv, "--disallowedTools") == ",".join(deny)
+    assert not set(deny) & set(_rules(argv))
+    assert "--disallowedTools" not in judge_argv(with_mcp, "opus", isolated=False, mcp_config=tmp_path / "mcp.json")
+    argv = judge_argv(ViewSet(tool_less=True), "opus", isolated=False, deny=deny)
+    assert flag(argv, "--disallowedTools") == "mcp__*" and not [a for a in argv if "runs" in a]
+
+
+def _step_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path,
+                 path: str) -> tuple[list[str], SessionResult]:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    rec = tmp_path / "rec.json"
+    call = {"call": {"tool": "Read", "path": path, "id": "c-1"}}
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), call, S.text("ok"), S.result()]})
+    work.mkdir(parents=True, exist_ok=True)
+    res = ClaudeExecutor(bindings=BindingTable()).run_step(
+        req(work, tools=("read",), session_dir=state / "runs" / "w" / "t" / "sessions" / "k"), EventSink())
+    return list(json.loads(rec.read_text())["argv"]), res
+
+
+def test_wsp_ac36_a_step_in_place_keeps_its_read_of_the_state_root(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # WSP-AC36 (WSP-B25): a step of a run in place (working folder holds the state root) sends no deny rule for it, so
+    # its read of its own run's records is served; a step of a run in a worktree reads nothing outside its workspace
+    repo = tmp_path / "repo"
+    state = repo / ".tempergraph"
+    (state / "runs" / "w" / "t").mkdir(parents=True)
+    (state / "runs" / "w" / "t" / "events.jsonl").write_text("x")
+    argv, res = _step_launch(tmp_path, monkeypatch, repo, state, ".tempergraph/runs/w/t/events.jsonl")
+    assert flag(argv, "--allowedTools") == "Read(./**)"
+    assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree"
+    assert [c.ok for c in res.tool_calls] == [True]
+    (tmp_path / "outside.txt").write_text("x")
+    wt_argv, wt = _step_launch(tmp_path / "wt-rec", monkeypatch, tmp_path / "wt", state, "../outside.txt")
+    assert flag(wt_argv, "--allowedTools") == "Read(./**)"
+    assert flag(wt_argv, "--disallowedTools") == "EnterWorktree,ExitWorktree"
+    assert [c.ok for c in wt.tool_calls] == [False]

@@ -245,6 +245,136 @@ def test_grd_ac13_sil_ac5_the_friction_judge_is_launched_with_no_tools(
     assert flag(argv, "--tools") == "" and "--strict-mcp-config" in argv and "--allowedTools" not in argv
 
 
+def _state_fixture(repo: Path) -> tuple[Path, Path]:
+    """A state root with two runs in `repo`; returns it and the plugin folder one thread holds (TPC-B2)."""
+    state = repo / ".tempergraph"
+    held = state / "runs" / "w" / "t" / "content" / "pkg"
+    write(held, ".claude-plugin/plugin.json", {"name": "pkg"})
+    (held / "marker.md").write_text("marker")
+    (state / "runs" / "w" / "t" / "sessions" / "k").mkdir(parents=True)
+    (state / "runs" / "w" / "other").mkdir(parents=True)
+    (state / "runs" / "w" / "other" / "events.jsonl").write_text("secret")
+    (state / "runs" / "x" / "y").mkdir(parents=True)
+    (state / "runs" / "x" / "y" / "z.txt").write_text("secret")
+    (state / "config").mkdir()
+    (state / "manifest.json").write_text("{}")
+    return state, held
+
+
+def _launch(tmp: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path, views: ViewSet,
+            calls: list[tuple[str, str]] = (), **kw: Any) -> tuple[list[str], list[str] | None, Any]:
+    """`run_judge` against the scripted stand-in; returns the argv, what the last Grep/Glob listed and the result."""
+    tmp.mkdir(parents=True, exist_ok=True)
+    rec, saved = tmp / "rec.json", tmp / "files.json"
+    lines: list[Any] = [S.init()]
+    lines += [{"call": {"tool": t, "path": p, "id": f"c-{n}", "save": str(saved)}} for n, (t, p) in enumerate(calls)]
+    S.fake_claude(tmp, monkeypatch, {"record": str(rec), "lines": [*lines, S.text("ok"), S.result()]})
+    work.mkdir(parents=True, exist_ok=True)
+    req = SessionRequest(kind="judge", prompt="p", workdir=work, alias="medium", session_key="k",
+                         session_dir=state / "runs" / "w" / "t" / "sessions" / "k", **kw)
+    res = ClaudeExecutor(bindings=BindingTable()).run_judge(req, views, EventSink())
+    listed = json.loads(saved.read_text()) if saved.exists() else None
+    return list(json.loads(rec.read_text())["argv"]), listed, res
+
+
+def _denies(argv: list[str]) -> list[str]:
+    return [r for r in (flag(argv, "--disallowedTools") or "").split(",") if r.startswith("Read(")]
+
+
+def test_grd_ac15_a_judge_in_a_folder_that_holds_the_state_root_is_denied_the_rest_of_it(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC15 (GRD-B16), ECC-AC4: one rule for each entry of the state root, and of each folder on the way to the plugin
+    # folder, that is not on that way; a read inside another run is refused, a search and a listing show no path inside
+    # the state root outside the plugin folder, and the plugin folder is still read
+    state, held = _state_fixture(repo)
+    plugin = held
+    calls = [("Read", ".tempergraph/runs/x/y/z.txt"), ("Read", ".tempergraph/runs/w/other/events.jsonl"),
+             ("Read", ".tempergraph/runs/w/t/content/pkg/marker.md"), ("Grep", "."), ("Glob", ".")]
+    argv, listed, res = _launch(tmp_path / "a", monkeypatch, repo, state, ViewSet(tools=RULES), calls,
+                                plugin_dir=plugin)
+    expect = {read_rule(state / "runs" / "x"), read_rule(state / "runs" / "w" / "other"),
+              read_rule(state / "runs" / "w" / "t" / "sessions"), read_rule(state / "config"),
+              f"Read(/{(state / 'manifest.json').resolve().as_posix()})"}
+    assert set(_denies(argv)) == expect and len(_denies(argv)) == len(expect)
+    assert not [r for r in allowed(argv) if r in expect]
+    assert [c.ok for c in res.tool_calls] == [False, False, True, True, True]
+    assert listed is not None
+    inside = [f for f in listed if state.resolve() in Path(f).parents]
+    assert inside and all(held.resolve() in Path(f).parents for f in inside)
+
+
+def test_grd_ac15_a_request_with_no_folder_inside_the_state_root_gets_one_rule_for_all_of_it(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC15 (GRD-B16)
+    state, _ = _state_fixture(repo)
+    argv, listed, _ = _launch(tmp_path / "b", monkeypatch, repo, state, ViewSet(tools=RULES), [("Grep", ".")])
+    assert _denies(argv) == [read_rule(state)]
+    assert listed is not None and not [f for f in listed if state.resolve() in Path(f).parents]
+
+
+def test_grd_ac15_no_rule_for_a_worktree_a_folder_that_is_not_above_the_state_root_or_a_tool_less_judge(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC15 (GRD-B16): the rule is for a working folder that holds the state root only
+    state, _ = _state_fixture(repo)
+    for n, work in enumerate((tmp_path / "worktree", state / "scratch", tmp_path / "beside")):
+        argv, _, _ = _launch(tmp_path / f"c{n}", monkeypatch, work, state, ViewSet(tools=RULES))
+        assert _denies(argv) == [], work
+    argv, _, _ = _launch(tmp_path / "d", monkeypatch, repo, state, ViewSet(tool_less=True))
+    assert _denies(argv) == [] and flag(argv, "--disallowedTools") == "mcp__*"
+
+
+def test_grd_ac12_a_root_inside_the_state_root_is_left_out_unless_it_is_held_content(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC12 (GRD-B13): the state root, a folder that holds it, another run's folder, the session's own run folder
+    # and a folder above the working folder are left out; the folder a thread holds and a sibling are kept
+    state, held = _state_fixture(repo)
+    sibling = tmp_path / "sibling"
+    work = repo / "sub"
+    for bad in (state, repo, tmp_path, state / "runs" / "w" / "other", state / "runs" / "w" / "t",
+                state / "runs" / "w" / "t" / "sessions" / "k", state / "runs"):
+        argv, _, _ = _launch(tmp_path / "r", monkeypatch, work, state, ViewSet(tools=RULES),
+                             read_roots=(bad, held, sibling))
+        assert allowed(argv) == ["Read(./**)", read_rule(held), read_rule(sibling)], bad
+        argv, _, _ = _launch(tmp_path / "p", monkeypatch, work, state, ViewSet(tools=RULES), plugin_dir=bad)
+        assert allowed(argv) == ["Read(./**)"], bad
+
+
+def test_grd_ac12_every_launch_site_names_no_path_inside_the_state_root_but_its_held_content(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC12 (GRD-B13), ECC-AC4, task AC 2: the gate judge, its re-ask, the calibration judge, the proposal judge and
+    # the friction judge name what they named before; with no state root in the working folder the argv has no deny rule
+    state = state_root_path(repo).resolve()
+    _, _, calls = gate_calls(tmp_path, repo)
+    kinds = {c.request.kind for c in calls}
+    assert {"judge", "judge_reask"} <= kinds
+    held = held_of(repo)
+    for call in calls:
+        req = call.request
+        assert req.plugin_dir == held and not req.read_roots, req.kind
+        named = [Path(p).resolve() for p in (req.plugin_dir, *req.read_roots) if p is not None]
+        assert all(p == held or state not in p.parents and p != state for p in named), req.kind
+        assert not _denies(argv_of(req, call.views, tmp_path / f"s{req.kind}", monkeypatch)), req.kind
+    from tempergraph.improve import calibration as cal
+
+    spec = load(minimal_package(tmp_path / "c"))
+    g, _, _ = cal.gate_spec(spec, "draft")
+    ws = tmp_path / "subject"
+    ws.mkdir()
+    subj = cal.Subject(case_id="c1", variant="base", request="Release 1.2", account="", references={}, subject={},
+                       out_of_reach=(), criteria_order=tuple(c.id for c in g.criteria if c.id), workspace=ws)
+    cex = standin("claude", judges=[judge(verdict_block("MET", "MET"))])
+    cal.judge_once(spec, "draft", subj, cex, "calib.1")
+    (ccall,) = cex.calls
+    assert ccall.request.plugin_dir is None and not ccall.request.read_roots
+    assert not _denies(argv_of(ccall.request, ccall.views, tmp_path / "cal", monkeypatch, workdir=tmp_path / "calws"))
+    root = tmp_path / ".tempergraph"
+    fex = standin("claude", judges=[judge_says(0.5)])
+    child.process(friction_ticket(root, 1), registry(fex), MemoryCodeHost())
+    (fcall,) = fex.calls
+    assert fcall.views is not None and fcall.views.tool_less
+    assert not fcall.request.plugin_dir and not fcall.request.read_roots
+
+
 def test_ecc_ac4_the_session_reviewer_and_the_artifact_review_stay_tool_less(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # ECC-AC4, task AC 6: both launch with ViewSet(tool_less=True) (review.py:791, artifact review through the same call)

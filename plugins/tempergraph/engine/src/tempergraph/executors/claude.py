@@ -246,11 +246,13 @@ def judge_effort(req: SessionRequest, views: ViewSet) -> tuple[str | None, tuple
 
 
 def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config: Path | None = None,
-               plugins: Sequence[Path] = (), read_roots: Sequence[Path] = (), effort: str | None = None) -> list[str]:
-    """ECC-B10, GRD-B10. With MCP views and a private config (ECC-B3), `--tools` still holds the built-in views only and
-    the MCP views are admitted by name from the strict config; without a config the judge gets no MCP tool at all.
+               plugins: Sequence[Path] = (), read_roots: Sequence[Path] = (), effort: str | None = None,
+               deny: Sequence[str] = ()) -> list[str]:
+    """ECC-B10, GRD-B10, GRD-B16. With MCP views and a private config (ECC-B3), `--tools` still holds the built-in views
+    only and the MCP views are admitted by name from the strict config; without a config the judge gets no MCP tool at all.
     `--allowedTools` holds `Read(./**)`, a path rule for each plugin folder and read root, the built-in views other
-    than `Read`, `Grep` and `Glob` by name, then the MCP names."""
+    than `Read`, `Grep` and `Glob` by name, then the MCP names. `deny` rules (a deny beats an allow) go in the one
+    `--disallowedTools` value after `mcp__*`, or alone when a config is sent; a tool-less judge sends none."""
     argv = [BINARY, *BASE_ARGV]
     argv += ["--bare"] if isolated else ["--setting-sources", ""]
     if model is not None:
@@ -267,9 +269,11 @@ def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config:
     # what no rule allows, so it is allowed by name; `Read`, `Grep` and `Glob` never are (GRD-B10)
     paths += [t for t in tools if t not in JUDGE_TOOLS]
     if mcp_config is not None and mcp:
-        return argv + ["--tools", ",".join(tools), "--strict-mcp-config", "--mcp-config", str(mcp_config),
-                       "--permission-mode", "dontAsk", "--allowedTools", ",".join([*paths, *mcp])]
-    argv += ["--tools", ",".join(tools), "--strict-mcp-config", "--disallowedTools", "mcp__*",
+        argv += ["--tools", ",".join(tools), "--strict-mcp-config", "--mcp-config", str(mcp_config)]
+        if deny:
+            argv += ["--disallowedTools", ",".join(deny)]
+        return argv + ["--permission-mode", "dontAsk", "--allowedTools", ",".join([*paths, *mcp])]
+    argv += ["--tools", ",".join(tools), "--strict-mcp-config", "--disallowedTools", ",".join(["mcp__*", *deny]),
              "--permission-mode", "dontAsk",
              "--allowedTools", ",".join(paths)]
     return argv
@@ -281,15 +285,72 @@ def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
     the run's folder below the state root, so the state root, the run's folder and any folder around them go."""
     work = req.workdir.resolve()
     records = Path(req.session_dir).resolve() if req.session_dir is not None else None
+    state = _state_root_of(req)
 
     def kept(d: Path) -> bool:
         r = Path(d).resolve()
         if records is not None and (r == records or r in records.parents):
             return False
+        if state is not None and (r == state or r in state.parents):
+            return False
+        if state is not None and state in r.parents and not _held_content(r, state):
+            return False  # GRD-B13: inside the state root, only the content a thread keeps is named
         return r == work or r not in work.parents
 
     plugins = plugin_dirs(Path(req.plugin_dir)) if req.plugin_dir is not None else []
     return [d for d in plugins if kept(d)], [Path(d) for d in req.read_roots if kept(Path(d))]
+
+
+def _state_root_of(req: SessionRequest) -> Path | None:
+    """The state root, from the session's folder `<root>/runs/<workflow>/<task>/sessions/<key>` (LOS-B9); None when the
+    request's session folder has no such shape."""
+    if req.session_dir is None:
+        return None
+    parts = Path(req.session_dir).resolve().parents
+    if len(parts) > 4 and parts[0].name == "sessions" and parts[3].name == "runs":
+        return parts[4]
+    return None
+
+
+def _held_content(folder: Path, state: Path) -> bool:
+    """Whether `folder` lies in `runs/<workflow>/<task>/content/<name>` of the state root: the content a thread keeps."""
+    rel = folder.relative_to(state).parts
+    return len(rel) >= 5 and rel[0] == "runs" and rel[3] == "content"
+
+
+def judge_deny_rules(req: SessionRequest, plugins: Sequence[Path], read_roots: Sequence[Path]) -> list[str]:
+    """GRD-B16, ECC-B10: `Read` deny rules (which also reach Grep and Glob) for the state root when the judge's working
+    folder holds it strictly inside; none otherwise. A folder the request names inside the state root (held content) is
+    left readable: each entry of the state root, and of each folder on the way to it, that is not on that way gets one
+    rule. With no such folder, one rule covers the whole state root."""
+    state = _state_root_of(req)
+    work = req.workdir.resolve()
+    if state is None or state == work or work not in state.parents:
+        return []
+    keeps = [Path(d).resolve() for d in (*plugins, *read_roots)]
+    keeps = [k for k in keeps if state in k.parents]
+    if not keeps:
+        return [read_rule(state)]
+    rules: list[str] = []
+
+    def walk(folder: Path) -> None:
+        try:
+            entries = sorted(folder.iterdir())
+        except OSError:
+            return
+        for entry in entries:
+            real = entry.resolve()
+            if any(real == k or k in real.parents for k in keeps):
+                continue  # held content itself, or inside it
+            if any(real in k.parents for k in keeps):
+                walk(entry)  # on the way to held content
+            elif entry.is_dir():
+                rules.append(read_rule(entry))
+            else:
+                rules.append(f"Read(/{real.as_posix()})")
+
+    walk(state)
+    return rules
 
 
 def _money(v: float) -> str:
@@ -589,17 +650,18 @@ class ClaudeExecutor:
         usable = {s: t for s, t in viewed.items() if mcpconfig.classify(s, servers) == "proxiable"}
         base = mcpconfig.scratch_base(req.session_dir) if usable else None
         plugins, roots = _judge_folders(req)
+        deny = [] if views.tool_less else judge_deny_rules(req, plugins, roots)  # GRD-B16
         effort, applied, word = judge_effort(req, views)
         if not usable or base is None:  # no proxy can be given: the launch is the read-only one, with no MCP tool
             argv = judge_argv(views, model, isolated=CLAUDE.isolates_user_config, plugins=plugins, read_roots=roots,
-                              effort=effort)
+                              effort=effort, deny=deny)
             return replace(self._run(req, argv, applied, env, sink, idle_s=None),  # judges never get an idle limit (EXI-B4)
                            effort_not_applied=word)
         offered = [t for t in views.tools if not t.startswith("mcp__")]
         offered += [f"mcp__{s}__{t}" for s, tools in usable.items() for t in tools]
         with mcpconfig.private_config(usable, servers, base) as cfg:  # removed on every exit path (SEC-B12)
             argv = judge_argv(replace(views, tools=tuple(offered)), model, isolated=CLAUDE.isolates_user_config,
-                              mcp_config=cfg, plugins=plugins, read_roots=roots, effort=effort)
+                              mcp_config=cfg, plugins=plugins, read_roots=roots, effort=effort, deny=deny)
             res = self._run(req, argv, applied, env, sink, idle_s=None)
         return replace(_mask_private(res), effort_not_applied=word)
 
