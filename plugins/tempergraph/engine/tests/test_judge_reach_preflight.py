@@ -81,6 +81,15 @@ def test_grd_ac17_the_declared_claude_set_with_no_recorded_pass_is_refused_in_pl
     assert ex.calls == []
 
 
+def test_grd_ac17_the_real_claude_executor_on_the_shipped_table_is_refused_in_place(repo: Path) -> None:  # GRD-AC17
+    class SignedIn(ClaudeExecutor):
+        def probe(self) -> ProbeReport:  # no binary on a test machine; the capabilities stay the real ones
+            return ProbeReport(ok=True, version="1.0.0", reason="ok")
+
+    out = go(repo, SignedIn(bindings=BindingTable()), two_step(workspace="in_place"))
+    assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
+
+
 def test_grd_ac17_a_judge_that_denies_is_accepted_in_place(repo: Path) -> None:  # GRD-AC17
     ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
     assert go(repo, ex, two_step(workspace="in_place")).exit_code is ExitCode.FINISHED
