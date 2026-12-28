@@ -850,7 +850,7 @@ def test_ecc_ac10_a_dependency_found_nowhere_is_left_out(tmp_path: Path) -> None
 
 
 def test_ecc_ac4_judge_argv_sends_deny_rules_in_the_one_disallowed_value(tmp_path: Path) -> None:
-    # ECC-AC4 (ECC-B10, GRD-B16): the deny rules follow `mcp__*` in `--disallowedTools`, alone when an MCP config is
+    # ECC-AC4 (ECC-B10, GRD-B16), task AC 3: the deny rules follow `mcp__*` in `--disallowedTools`, alone when an MCP config is
     # sent, never in `--allowedTools`; none given leaves the value as it was; a tool-less judge sends none
     deny = [_read_rule(tmp_path / "state" / "runs"), _read_rule(tmp_path / "state" / "config")]
     plain = ViewSet(tools=("Read", "Grep", "Glob"))
@@ -881,8 +881,9 @@ def _step_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, work: Path, st
 
 def test_wsp_ac36_a_step_in_place_keeps_its_read_of_the_state_root(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # WSP-AC36 (WSP-B25): a step of a run in place (working folder holds the state root) sends no deny rule for it, so
-    # its read of its own run's records is served; a step of a run in a worktree reads nothing outside its workspace
+    # WSP-AC36 (WSP-B25), task AC 6: a step of a run in place (working folder holds the state root) sends
+    # no deny rule for it, so its read of its own run's records is served; a step of a run in a worktree
+    # reads nothing outside its workspace
     repo = tmp_path / "repo"
     state = repo / ".tempergraph"
     (state / "runs" / "w" / "t").mkdir(parents=True)

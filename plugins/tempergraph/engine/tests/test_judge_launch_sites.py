@@ -283,7 +283,7 @@ def _denies(argv: list[str]) -> list[str]:
 
 def test_grd_ac15_a_judge_in_a_folder_that_holds_the_state_root_is_denied_the_rest_of_it(
         tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC15 (GRD-B16), ECC-AC4: one rule for each entry of the state root, and of each folder on the way to the plugin
+    # GRD-AC15 (GRD-B16), ECC-AC4, task AC 1: one rule for each entry of the state root, and of each folder on the way to the plugin
     # folder, that is not on that way; a read inside another run is refused, a search and a listing show no path inside
     # the state root outside the plugin folder, and the plugin folder is still read
     state, held = _state_fixture(repo)
@@ -325,8 +325,9 @@ def test_grd_ac15_no_rule_for_a_worktree_a_folder_that_is_not_above_the_state_ro
 
 def test_grd_ac12_a_root_inside_the_state_root_is_left_out_unless_it_is_held_content(
         tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC12 (GRD-B13): the state root, a folder that holds it, another run's folder, the session's own run folder
-    # and a folder above the working folder are left out; the folder a thread holds and a sibling are kept
+    # GRD-AC12 (GRD-B13), task AC 7: the state root, a folder that holds it, another run's folder, the
+    # session's own run folder and a folder above the working folder are left out; the folder a thread
+    # holds and a sibling are kept
     state, held = _state_fixture(repo)
     sibling = tmp_path / "sibling"
     work = repo / "sub"

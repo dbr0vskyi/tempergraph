@@ -47,7 +47,7 @@ def test_ssn_ac15_the_executors_verb_prints_the_field(repo: Path) -> None:  # SS
     assert doc["executors"][0]["capabilities"]["denies_judge_paths"] is False
 
 
-def test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before_any_call(repo: Path) -> None:  # GRD-AC17
+def test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before_any_call(repo: Path) -> None:  # GRD-AC17, task AC 5
     ex = blind(steps=[DRAFT, REVIEW], judges=[judge(), judge()])
     out = go(repo, ex, two_step(workspace="in_place"))
     assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
@@ -88,7 +88,7 @@ def _untested(rep: Any) -> list[Any]:
 
 
 def test_grd_ac18_a_version_the_reach_was_not_recorded_on_is_flagged_in_place(
-        monkeypatch: pytest.MonkeyPatch) -> None:  # GRD-AC18
+        monkeypatch: pytest.MonkeyPatch) -> None:  # GRD-AC18, task AC 4
     rep, ex = _reach_report("9.9.9")
     found = _untested(rep)
     assert len(found) == 1 and "9.9.9" in found[0].message
