@@ -32,7 +32,8 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ts-code-clauses": ("code.md,phase.md", ("a row is built when every clause of its change cell has its line in the "
                                              "named file, not when its tests pass",
                                              "make the change its change cell states in the named file, every clause "
-                                             "of it, a clause that no test reaches included, and nothing beyond it",
+                                             "of it and nothing beyond it",
+                                             "a clause that no test reaches is part of the row",
                                              "before you write the completed marks, find, for each row you built, "
                                              "the line of the row's file that holds each clause of the row's change "
                                              "cell (each case of a test row being a clause), and build any clause "
