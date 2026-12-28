@@ -13,6 +13,7 @@ What the code gate asks of the tests that prove a change's acceptance criteria, 
 
 - The list of changed source files and the reading budget in the check evidence: `judge-reading.spec.md`
 - The proof rule for the attempt of one phase: `phase-coding.spec.md`
+- What the code prompt and the phase prompt tell the session about the ids a test carries: `code.spec.md`
 
 ## Behaviours
 
@@ -129,6 +130,14 @@ WHEN the code gate briefs its judge THE code gate SHALL tell the judge to name, 
 - GIVEN the brief of the code gate's judge WHEN a person reads it THEN it tells the judge to name each test that the check evidence marks as a lead, as a flag or as no flag, in its grade of `ts-code-realpath` or of `ts-code-flagged`
 - GIVEN the brief WHEN a person reads it THEN it asks for no answer about a test that the evidence does not mark as a lead
 
+### CRT-B17 A test carries a criterion only by that criterion's own id
+
+WHEN the code check looks in a test file for a test that carries a criterion THE code check SHALL count a test whose name or a comment on it holds that criterion's own id (`AC <n>` for an acceptance criterion of the task, in any letter case and with a space, an underscore or nothing between `AC` and the number; the id as written for a criterion of a spec) and no test that holds only another id, such as `AC 12` for `AC 1` or a spec criterion's id for a task criterion.
+
+- GIVEN a test whose name holds `ac_1` and a test whose name holds `ac_12` WHEN the code check looks for the test that carries `AC 1` THEN it counts the first and not the second
+- GIVEN a test whose comment holds `CRT-AC1` and no other id WHEN the code check looks for the test that carries `AC 1` THEN it counts no test
+- GIVEN a test whose comment holds both `CRT-AC1` and `AC 1` WHEN the code check looks for the test that carries `CRT-AC1` and for the test that carries `AC 1` THEN it counts that test for each
+
 ## Acceptance criteria
 
 - CRT-AC1 (CRT-B1): In a stand-in run, the code check fails naming `AC 1` for a test row that proves it when no test of the row's file carries `AC 1` and when the only test that carries it is skipped, and makes no finding about `AC 1` for a test that carries it and runs
@@ -148,3 +157,4 @@ WHEN the code gate briefs its judge THE code gate SHALL tell the judge to name, 
 - CRT-AC15 (CRT-B5, CRT-B6): The recorded check cases of the shapes that a lead can read, each reduced to the test and the code that writes what it reads, hold the test as it was before its fix, for which a stand-in run lists a lead, and the test through a public entry point, for which it lists none
 - CRT-AC16 (CRT-B8, CRT-B10): The code judge's recorded calibration cases hold, for each of five shapes of bypassing test (a record's file written by hand where the code that writes it changes the content; a state or a finding built by hand with a field or a form no producer writes; the start of a process replaced by a stand-in whose result row is written by hand; an input handed to a function that a run derives from its own state; input lines invented in a form that a run never writes), one case whose test is flagged and one case, over the same code, whose test is through a public entry point and is not flagged
 - CRT-AC17 (CRT-B16): The code judge's brief tells the judge to name each test that the check evidence marks as a lead, as a flag or as no flag, in its grade of `ts-code-realpath` or of `ts-code-flagged`, and asks for no answer about a test that the evidence does not mark as a lead
+- CRT-AC18 (CRT-B17): In a stand-in run, a test that the code report names for `AC 1` counts when its name holds `ac_1` or a comment on it holds `AC 1`, and does not count when it holds only `AC 12` or only the id of a spec criterion; a test that holds both `AC 1` and the id of a spec criterion that a row of the plan proves counts for each
