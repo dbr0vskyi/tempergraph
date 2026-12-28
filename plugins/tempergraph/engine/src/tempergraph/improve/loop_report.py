@@ -19,8 +19,8 @@ from tempergraph.improve import defect_figures, loop_summary, mutes, params
 from tempergraph.improve.loop_reads import Reads
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
-FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "stable.daily_cap_usd", "trial.cap_usd",
-                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs", "effect.window_runs",
+FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "daily_cap_usd", "trial_cap_usd",
+                 "monthly_trial_cap_usd", "reliability.min_labels", "rate.min_runs", "effect.window_runs",
                  "defects.agent_may_file")
 
 
@@ -295,5 +295,8 @@ def text(doc: Mapping[str, Any]) -> str:
             lines.append(f"  cluster {c['cluster_id']} {c['side']} {c['unit'] or '-'} {c['cause']}: {c['runs']} runs, "
                          + (f"current {rates.row_text(now)}" if now else "no current rate"))
     for p in doc["params"]:
-        lines.append(f"  param {p['name']} = {p['value']} ({p['provenance']}, {p['source']})")
+        if p["kind"] == "cap":
+            lines.append(f"  param {p['name']} (cap, {p['why']})")
+        else:
+            lines.append(f"  param {p['name']} = {p['value']} ({p['kind']}, {p['provenance']}, {p['source']})")
     return "\n".join(lines) + "\n"

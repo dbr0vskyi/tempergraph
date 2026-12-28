@@ -122,10 +122,28 @@ def _golden(name: str, got: str) -> None:
 
 FIXES = {"alpha": 1, "beta": 1, "demo": 2}  # the fix records `build` writes, by workflow
 PARAMS = [("cost.window_days", 30, "release 1 default"), ("proposals.label_value", 5, "PRP-B12"),
-          ("stable.daily_cap_usd", 50, "SIL-B19, SIL-B20"), ("trial.cap_usd", 200, "PRP-B7"),
-          ("trial.monthly_cap_usd", 500, "PRP-B11, release 1 default"), ("reliability.min_labels", 20, "FBK-B11, FBK-B12"),
+          ("daily_cap_usd", None, "SIL-B19, SIL-B20"), ("trial_cap_usd", None, "PRP-B7"),
+          ("monthly_trial_cap_usd", None, "PRP-B11"), ("reliability.min_labels", 20, "FBK-B11, FBK-B12"),
           ("rate.min_runs", 10, "CRV-B7"), ("effect.window_runs", 10, "IMD-B25")]
 AGENT_PARAM = ("defects.agent_may_file", 1, "owner_decision", "PPD-B21")  # the one parameter set by a decision
+
+
+def _why(name: str) -> str:
+    from tempergraph.improve import params
+
+    return params.PARAMS[name].why
+
+
+def _param_json(n: str, v: float | None, s: str) -> dict[str, Any]:
+    if v is None:
+        return {"name": n, "kind": "cap", "why": _why(n), "source": s}
+    return {"name": n, "kind": "threshold", "why": _why(n), "value": v, "provenance": "default_no_data", "source": s}
+
+
+def _param_line(n: str, v: float | None, s: str) -> str:
+    if v is None:
+        return f"  param {n} (cap, {_why(n)})"
+    return f"  param {n} = {v} (threshold, default_no_data, {s})"
 HELD_NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 
 
@@ -175,9 +193,9 @@ def expected_document() -> dict[str, Any]:
                           "current_rate": _rate(w)} for cid, k in _cluster_ids(w)],
             "label_coverage": {"reliable": 0.0, "unmeasured": 1.0, "unreliable": 0.0} if w == "demo" else None})
     return {"schema_version": 1, "since": None, "workflows": workflows,
-            "params": [{"name": n, "value": v, "provenance": "default_no_data", "source": s} for n, v, s in PARAMS]
-                      + [{"name": AGENT_PARAM[0], "value": AGENT_PARAM[1], "provenance": AGENT_PARAM[2],
-                          "source": AGENT_PARAM[3]}]}
+            "params": [_param_json(n, v, s) for n, v, s in PARAMS]
+                      + [{"name": AGENT_PARAM[0], "kind": "threshold", "why": _why(AGENT_PARAM[0]),
+                          "value": AGENT_PARAM[1], "provenance": AGENT_PARAM[2], "source": AGENT_PARAM[3]}]}
 
 
 def expected_text() -> str:
@@ -200,8 +218,8 @@ def expected_text() -> str:
         for cid, k in _cluster_ids(w):
             rate = (f"current 0.1.0: {THREADS} of {THREADS} runs, 100.0%" if w == "demo" else "no current rate")
             lines.append(f"  cluster {cid} workflow draft cause-{k}: {THREADS} runs, {rate}")
-    lines += [f"  param {n} = {v} (default_no_data, {s})" for n, v, s in PARAMS]
-    lines.append(f"  param {AGENT_PARAM[0]} = {AGENT_PARAM[1]} ({AGENT_PARAM[2]}, {AGENT_PARAM[3]})")
+    lines += [_param_line(n, v, s) for n, v, s in PARAMS]
+    lines.append(f"  param {AGENT_PARAM[0]} = {AGENT_PARAM[1]} (threshold, {AGENT_PARAM[2]}, {AGENT_PARAM[3]})")
     return "\n".join(lines) + "\n"
 
 

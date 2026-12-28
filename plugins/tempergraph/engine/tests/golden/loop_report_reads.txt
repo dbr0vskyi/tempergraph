@@ -53,12 +53,12 @@ demo: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   cluster be72f2737963059e workflow draft cause-1: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%
   cluster d7ae1b117bb7db94 workflow draft cause-2: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%
   cluster d9598534662f7cfe workflow draft cause-5: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%
-  param cost.window_days = 30 (default_no_data, release 1 default)
-  param proposals.label_value = 5 (default_no_data, PRP-B12)
-  param stable.daily_cap_usd = 50 (default_no_data, SIL-B19, SIL-B20)
-  param trial.cap_usd = 200 (default_no_data, PRP-B7)
-  param trial.monthly_cap_usd = 500 (default_no_data, PRP-B11, release 1 default)
-  param reliability.min_labels = 20 (default_no_data, FBK-B11, FBK-B12)
-  param rate.min_runs = 10 (default_no_data, CRV-B7)
-  param effect.window_runs = 10 (default_no_data, IMD-B25)
-  param defects.agent_may_file = 1 (owner_decision, PPD-B21)
+  param cost.window_days = 30 (threshold, default_no_data, release 1 default)
+  param proposals.label_value = 5 (threshold, default_no_data, PRP-B12)
+  param daily_cap_usd (cap, a person's bound on the loop's spend in one day; none unless given)
+  param trial_cap_usd (cap, a person's bound on what one trial may cost; none unless given)
+  param monthly_trial_cap_usd (cap, a person's bound on what trials may cost in a month; none unless given)
+  param reliability.min_labels = 20 (threshold, default_no_data, FBK-B11, FBK-B12)
+  param rate.min_runs = 10 (threshold, default_no_data, CRV-B7)
+  param effect.window_runs = 10 (threshold, default_no_data, IMD-B25)
+  param defects.agent_may_file = 1 (threshold, owner_decision, PPD-B21)

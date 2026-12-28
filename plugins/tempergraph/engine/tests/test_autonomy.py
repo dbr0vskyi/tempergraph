@@ -346,7 +346,8 @@ def test_report_loop(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IM
     assert w["loop_spend"]["trials"]["estimated"] == 4.0 and w["loop_spend"]["children"]["reported"] > 0
     assert w["issue_precision"]["value"] is None and w["issue_precision"]["not_derived"]
     assert w["label_coverage"] == {"reliable": 0.5, "unmeasured": 0.5, "unreliable": 0.0}
-    assert {p["name"] for p in doc["params"]} >= {"stable.daily_cap_usd"}
+    cap = next(p for p in doc["params"] if p["name"] == "daily_cap_usd")
+    assert cap["kind"] == "cap" and "value" not in cap
     code, out, _ = cli(repo, None, "report", "--loop", "all", "--json")
     assert code == 0 and out["workflows"][0]["workflow"] == "demo"
     code, out, _ = cli(repo, None, "report", "--loop")

@@ -12,12 +12,13 @@ from tempergraph.improve.proposals import ProposalError
 
 
 def test_cap_parameter_can_ac13() -> None:
-    """CAN-AC13: `analysis.cap_usd` is 5 with provenance `default_no_data`, source CAN-B26."""
-    p = params.PARAMS["analysis.cap_usd"]
-    assert p.value == 5
-    assert p.provenance == "default_no_data"
+    """CAN-AC13: `analysis_cap_usd` is a cap that holds no value, source CAN-B26; no built-in size remains."""
+    p = params.PARAMS["analysis_cap_usd"]
+    assert p.kind == "cap" and p.value is None
     assert "CAN-B26" in p.source
-    assert params.value("analysis.cap_usd") == 5
+    assert "analysis.cap_usd" not in params.PARAMS
+    with pytest.raises(KeyError):
+        params.value("analysis_cap_usd")
 
 
 FIELDS = ("analysis_id", "workflow", "cluster_id", "base_version", "author", "at", "state", "refusal", "spend")
