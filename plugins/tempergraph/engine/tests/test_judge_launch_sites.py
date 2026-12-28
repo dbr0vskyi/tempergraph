@@ -345,10 +345,39 @@ def test_grd_ac12_every_launch_site_names_no_path_inside_the_state_root_but_its_
     # GRD-AC12 (GRD-B13), ECC-AC4, task AC 2: the gate judge, its re-ask, the calibration judge, the proposal judge and
     # the friction judge name what they named before; with no state root in the working folder the argv has no deny rule
     state = state_root_path(repo).resolve()
+    from tempergraph.improve import proposals as prp
+
+    ppkg = minimal_package(repo / "workflows")  # the proposal judge, before any run leaves a state root
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "package")
+    pex = proposer_ex({"prompts/draft.md": PROMPT})
+    prp.propose(state_root_path(repo), load(ppkg), CLUSTER, pex)
+    (pcall,) = [c for c in pex.calls if c.kind != "step"]
+    assert pcall.request.plugin_dir is None and len(pcall.request.read_roots) == 1
+    proot = Path(pcall.request.read_roots[0]).resolve()
+    assert proot != state and state not in proot.parents and proot not in state.parents
+    assert not _denies(argv_of(pcall.request, pcall.views, tmp_path / "sprop", monkeypatch,
+                               workdir=tmp_path / "propws"))
     _, _, calls = gate_calls(tmp_path, repo)
     kinds = {c.request.kind for c in calls}
     assert {"judge", "judge_reask"} <= kinds
     held = held_of(repo)
+    # the re-read of a gate judge, launched as its judge is
+    from .test_judge_reread import CLEAN, block
+
+    rpkg = minimal_package(tmp_path / "market-rr")
+    marked = block([("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=True, summary="open notes.md")
+    rex = standin("claude", steps=[writes_notes],
+                  judges=[judge(marked), judge(CLEAN), judge(verdict_block("MET"), sid="j-outcome")])
+    start(load(rpkg), "R-3", {"request": "v1.2"}, repo, registry(rex), NO_SLEEP)
+    (reread,) = [c for c in rex.calls if c.request.kind == "judge_reread"]
+    # the audit request is the gate judge's request with its kind changed
+    first = next(c for c in calls if c.request.kind == "judge")
+    audit = dataclasses.replace(first.request, kind="judge_audit")
+    extra = [(reread.request, reread.views, held_of(repo, "R-3")), (audit, first.views, held)]
+    for req, views, own in extra:
+        assert req.plugin_dir == own and not req.read_roots, req.kind
+        assert not _denies(argv_of(req, views, tmp_path / f"s{req.kind}", monkeypatch)), req.kind
     for call in calls:
         req = call.request
         assert req.plugin_dir == held and not req.read_roots, req.kind
