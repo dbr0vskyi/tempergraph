@@ -50,7 +50,8 @@ def row(executor: str, version: str | None) -> dict[str, Any]:
 def finding(executor: str, version: str | None) -> Finding | None:
     """For preflight: a warning when the probed version lies outside the recorded range."""
     r = row(executor, version)
-    if r["state"] == "outside":        return Finding("executor-version-untested", None, f"{executor} {version} is outside the versions its facts "
+    if r["state"] == "outside":
+        return Finding("executor-version-untested", None, f"{executor} {version} is outside the versions its facts "
                        f"were recorded for ({r['range']}); capabilities are projected", "warning")
     return None
 
