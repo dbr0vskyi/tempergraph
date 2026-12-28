@@ -50,6 +50,8 @@ def _under(path: Path, folders: list[Path]) -> bool:
 def _call(call: dict, args: list[str]) -> None:
     """A scripted Read, Grep or Glob: served under a folder the CLI may read, else refused (GRD-B10).
 
+    ECC-AC4: the `--disallowedTools` deny rules of the argv are honoured here, proved by tests/test_claude_executor.py
+    and tests/test_judge_launch_sites.py.
     GRD-AC8: the refusal is the `permission_denied` line that tests/test_judge_denied_reads.py proves.
     With a deny rule in the argv, a deny wins over an allow, and a Grep or Glob over a folder is answered with the files
     under it minus the denied ones: the `files` of the tool result, also written as JSON to the call's `save` path.
