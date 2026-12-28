@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The `antigravity` executor runs each step attempt as one headless Antigravity CLI session: `agy` in streaming mode, the prompt sent as one `stream-json` user event on standard input and the event stream read from standard output, under the [executor interface](executor-interface.spec.md). Facts about the CLI come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md). `agy` reports tokens but no cost, takes inline settings for one invocation of which only deny rules were observed to take effect ([AGC](executor-antigravity-command.spec.md)), a list that serves the operator's own home and replaces no part of the isolated home ([ADR `a-deny-list-given-by-settings-serves-the-operators-own-home`](../adr/a-deny-list-given-by-settings-serves-the-operators-own-home.adr.md)), has no per-invocation flag for hooks or MCP servers, keeps its config home under `~/.gemini`, and its plan mode is not an enforcement boundary. So the executor restricts a session through those deny rules and, for what they cannot do, through an isolated session home with generated configuration and an engine-owned gatekeeper hook ([ADR `isolated-config-home-for-antigravity`](../adr/isolated-config-home-for-antigravity.adr.md)), and declares judge restriction false until probes P-AG-1 to P-AG-3 confirm that design; until then its steps are judged on an executor that can restrict tools ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)). The probes P-AG-1 to P-AG-10, none confirmed, are listed in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md) under EAG. Workflow authors and operators who choose this executor depend on what it declares.
+The `antigravity` executor runs each step attempt as one headless Antigravity CLI session: `agy` in streaming mode, the prompt sent as one `stream-json` user event on standard input and the event stream read from standard output, under the [executor interface](executor-interface.spec.md). Facts about the CLI come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md). `agy` reports tokens but no cost, takes inline settings for one invocation (only deny rules were observed to take effect, [AGC](executor-antigravity-command.spec.md)), has no per-invocation flag for hooks or MCP servers, keeps its config home under `~/.gemini`, and its plan mode is not an enforcement boundary. A deny list given by those settings serves the operator's own home and replaces no part of the isolated home ([ADR `a-deny-list-given-by-settings-serves-the-operators-own-home`](../adr/a-deny-list-given-by-settings-serves-the-operators-own-home.adr.md)). So the executor restricts a session through that deny list and, for what it cannot do, through an isolated session home with generated configuration and an engine-owned gatekeeper hook ([ADR `isolated-config-home-for-antigravity`](../adr/isolated-config-home-for-antigravity.adr.md)), and declares judge restriction false until probes P-AG-1 to P-AG-3 confirm that design; until then its steps are judged on an executor that can restrict tools ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)). The probes P-AG-1 to P-AG-10, none confirmed, are listed in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md) under EAG. Workflow authors and operators who choose this executor depend on what it declares.
 
 ## Depends on
 
@@ -54,10 +54,10 @@ WHEN a session runs in isolated mode THE executor SHALL create a private folder 
 
 ### EAG-B11 User mode
 
-WHEN isolation is not confirmed THE executor SHALL keep the operator's own home, write nothing into it, give the deny rules of [AGC-B6](executor-antigravity-command.spec.md) by `--settings` and no other configuration, and record `isolation = user`.
+WHEN isolation is not confirmed THE executor SHALL keep the operator's own home, write nothing into it, give the deny rules by `--settings` as [AGC-B3](executor-antigravity-command.spec.md) and [AGC-B6](executor-antigravity-command.spec.md) say, and record `isolation = user`.
 
 - GIVEN P-AG-1 not confirmed WHEN a step session is recorded THEN its record says `isolation = user`
-- GIVEN P-AG-1 not confirmed WHEN a step session is launched THEN its home is the operator's own, nothing is written into that home and its arguments hold `--settings` with deny rules only
+- GIVEN P-AG-1 not confirmed WHEN a step session is launched THEN its home is the operator's own and nothing is written into that home
 
 ### EAG-B5 Gatekeeper denies
 
@@ -246,7 +246,7 @@ WHEN a session home is made THE executor SHALL place no credential in it, neithe
 - GIVEN a cached sign-in of the operator WHEN a session home is made THEN the home holds no copy of it and no link to the folder that holds it
 - GIVEN a session of any kind WHEN its arguments and environment are read THEN neither holds a key or a token
 
-On macOS `agy` 1.5.15 signed in from the login keychain, copying its sign-in files into a private home did not work, linking the home's keychain folder to the operator's worked, and API-key mode was not tried; what a private home needs on Linux and on Windows is not yet seen ([research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md), A27).
+On macOS `agy` 1.5.15 signed in from the login keychain, copying its sign-in files into a private home did not work, linking the home's keychain folder to the operator's worked, and API-key mode was not tried; what a private home needs on Linux and on Windows was not seen ([research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md), A27).
 
 ### EAG-B35 The table of shapes says what was seen
 
@@ -258,9 +258,9 @@ WHEN a shape of `agy` output is a row of the table of shapes kept with the fixtu
 
 ### EAG-B36 Fixtures hold no path of a machine
 
-WHEN a recorded line is kept as a fixture THE executor SHALL keep it with each absolute path of a machine, each home folder, e-mail address and key replaced by a placeholder.
+WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixtures and the table SHALL hold a placeholder in place of each absolute path of a machine, home folder, e-mail address and key in that text.
 
-- GIVEN a recorded line that names the probe's workspace by an absolute path WHEN it is kept THEN the path in the fixture is a placeholder of a workspace
+- GIVEN a recorded line that names the probe's workspace by an absolute path WHEN its fixture is read THEN the path is a placeholder of a workspace
 - GIVEN every fixture and the table of shapes WHEN they are scanned THEN no home folder, e-mail address, key or absolute path of a machine is found
 
 ## Acceptance criteria
@@ -286,7 +286,7 @@ WHEN a recorded line is kept as a fixture THE executor SHALL keep it with each a
 - EAG-AC20 (EAG-B34): The note under EAG-B34 says that on macOS the tool signed in from the keychain and copying its sign-in files did not work, and says that Linux and Windows were not seen
 - EAG-AC21 (EAG-B35): Every row of the table of shapes is marked observed with a version, a date and recorded lines, or assumed with a source and a fixture file or the word `hand-written`, and a test refuses a row of neither kind
 - EAG-AC22 (EAG-B36): A scan of every fixture and of the table of shapes finds no home folder, e-mail address, key or absolute path of a machine, shown by one of each planted in a copy
-- EAG-AC23 (EAG-B11): The arguments given for a session in user mode hold `--settings` with the deny rules of AGC-B6 and no other configuration, and nothing is read from or written into the operator's home, shown with a planted home folder
+- EAG-AC23 (EAG-B11): A step session in user mode keeps the operator's own home and leaves every file in it as it was, and is given its deny rules by `--settings` ([AGC-AC2](executor-antigravity-command.spec.md)), shown with a planted home folder
 
 ## Open questions
 

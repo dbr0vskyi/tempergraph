@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The names the `agy` CLI gives its tools, the pairs the `antigravity` executor knows between them, and the tools it never grants a session. `agy` names a tool in two sets: the list names of the tool list its `init` line reports (`view_file`, `write_to_file`, ...) and the step names that its tool steps and its hook calls carry, which are also the actions of its permission rules for files (`read_file`, `write_file`, `edit_file`, `run_command`). The sets agree on some tools and differ on others. What a tool does is taken from the probes and pages of [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md), and a reason that rests on a tool's name alone is marked so there. A tool that neither the tool map nor the list of never-granted tools names is outside every allow-list ([EAG-B5](executor-antigravity.spec.md)).
+The names the `agy` CLI gives its tools, the pairs the `antigravity` executor knows between them, and the tools it never grants a session. `agy` names a tool in two sets: the list names of the tool list its `init` line reports (`view_file`, `write_to_file` and others) and the step names that its tool steps and its hook calls carry (`read_file`, `write_file`, `edit_file`, `run_command`). Its permission rules for files take the step names as their actions, and its permission rule for the shell is spelled `command(*)`. The sets agree on some tools and differ on others. What a tool does is taken from the probes and pages of [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md), and a reason that rests on a tool's name alone is marked so there. A tool that neither the tool map nor the list of never-granted tools names is outside every allow-list ([EAG-B5](executor-antigravity.spec.md)).
 
 ## Depends on
 
@@ -23,12 +23,12 @@ WHEN the `antigravity` executor declares its tool map ([EAG-B9](executor-antigra
 - GIVEN the declared tool map WHEN the entry for `read` is read THEN it names `view_file` and says its names are list names
 - GIVEN the declared tool map WHEN the entry for MCP tools is read THEN it says that it is a permission-rule spelling of neither set
 
-### AGT-B2 A tool seen under two names is a pair
+### AGT-B2 A tool seen in both sets is a pair
 
-WHEN the tool list of `init` and the tool steps and hooks of `agy` have been seen to name one tool differently THE executor SHALL declare its list name and its step name as a pair, which for the tools seen are `view_file` and `read_file`, `write_to_file` and `write_file`, and `run_command`, which both sets spell alike, and declare no pair for a tool seen under one name only.
+WHEN the executor declares its pairs THE executor SHALL declare as a pair the list name and the step name of each tool that `agy` was seen to name in both its tool list and its tool steps and hooks, which for the tools seen are `view_file` and `read_file`, `write_to_file` and `write_file`, and `run_command`, which both sets spell alike, and declare no pair for a tool seen under one name only.
 
 - GIVEN the list name `write_to_file` WHEN its pair is read THEN the step name is `write_file`
-- GIVEN the list name `grep_search`, which no step was seen to carry under another name WHEN its pair is read THEN there is none
+- GIVEN the list name `grep_search`, which no tool step or hook was seen to carry WHEN its pair is read THEN there is none
 
 ### AGT-B3 A name is mapped one way
 
@@ -79,4 +79,4 @@ WHEN the executor declares the tools it never grants THE executor SHALL include 
 - AGT-AC1 (AGT-B1): The declaration of `antigravity` says that each entry of its tool map but the one for MCP tools uses list names, and says that the MCP entry is a permission-rule spelling of neither set
 - AGT-AC2 (AGT-B2): The declared pairs are exactly `view_file` with `read_file`, `write_to_file` with `write_file` and `run_command` with `run_command`, and a list name with no step name seen has no pair
 - AGT-AC3 (AGT-B3): A test fails when a name of either set is paired with two names of the other set or stands under two capabilities, shown by a table with one such name planted in each place
-- AGT-AC4 (AGT-B4, AGT-B5, AGT-B6, AGT-B7, AGT-B8, AGT-B9): The tools declared never granted are exactly the tools these behaviours name, each with a one-line reason, none is named by an entry of the tool map ([EAG-B9](executor-antigravity.spec.md)), and a test fails when the declared list and the list of these behaviours differ or a name is in both lists
+- AGT-AC4 (AGT-B4, AGT-B5, AGT-B6, AGT-B7, AGT-B8, AGT-B9): The tools declared never granted are exactly the tools these behaviours name, each with a one-line reason, none is named by an entry of the tool map ([EAG-B9](executor-antigravity.spec.md)), and a test fails when the declared list and the list of these behaviours differ or a name of the declared list is also in the tool map
