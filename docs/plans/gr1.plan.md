@@ -49,20 +49,53 @@ specs: [plugins/tempergraph/docs/specs/independence-guard.spec.md, plugins/tempe
 Goal: a judge with tools launched in a working folder that holds the state root carries deny rules for it, a step in place carries none, and the stand-in `claude` shows the effect on read, search and list.
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R4 | `plugins/tempergraph/engine/tests/fixtures/standin_cli.py` | ECC-AC4 | The stand-in `claude` reads the `--disallowedTools` value of its argv: a `Read(/<abs>/**)` rule there refuses a scripted Read, Grep or Glob whose path lies under that folder with the same `permission_denied` line, and the deny wins over an allow rule for the same folder; a scripted Grep or Glob over a folder is answered with the files under it minus the denied folders (a new `files` result in the tool result content), so a test reads what a search or listing returns. A scenario with no deny rule is served exactly as before | | A scripted call in an argv with no deny rule is served and refused exactly as before |
+| 1.2 | test | R1, R4, R9 | `plugins/tempergraph/engine/tests/test_claude_executor.py` | ECC-AC4 | `judge_argv` given deny rules sends them in the one `--disallowedTools` value after `mcp__*` (and alone in that value when an MCP config is sent), never in `--allowedTools`; given none, the value is `mcp__*` or absent exactly as today; a tool-less judge sends no `--disallowedTools` deny rule | | |
+| 1.3 | test | R1, R4, R9 | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py` | GRD-AC15 | Through `run_judge` against the recording and the scripted stand-in: a judge whose working folder holds a fixture state root with two runs and a plugin folder under `runs/<workflow>/<task>/content/<name>` gets, in `--disallowedTools`, one `Read(...)` rule for each entry of the state root, and of each folder on the way to the plugin folder, that is not on that way, and no rule that covers the plugin folder; a scripted Read inside another run's folder is refused, a Grep and a Glob from the working folder return no path inside the state root outside the plugin folder, and a Read of a plugin folder file is served; a request that names no such folder gets one rule for the whole state root; a judge in a working folder that does not hold the state root (a worktree; a folder outside git inside or beside the state root) and a tool-less judge get no deny rule | | |
+| 1.4 | test | R2, R9 | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py` | GRD-AC12 | A read root or plugin folder of a request that is the state root, holds it, lies inside it (another run's folder, the folder of the session's own run) or lies above the working folder is left out of the argv; a folder under `runs/<workflow>/<task>/content/` is kept; a sibling of the state root is kept | | |
+| 1.5 | test | R3 | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py` | GRD-AC12 | One test pins the request each launch site builds (gate judge, re-ask, re-read, audit, calibration, proposal, friction, session reviewer): its `plugin_dir`, `read_roots`, tool-less flag and, with no state root in the working folder, its argv, equal to what the existing launch-site tests above it assert; no request names a path inside the state root outside its held content folder | | The request and the argv of each launch site are what they were before the change |
+| 1.6 | test | R8, R9 | `plugins/tempergraph/engine/tests/test_claude_executor.py` | WSP-AC36 | `step_argv` of a step in place that declares `read` sends `--allowedTools` `Read(./**)` and a `--disallowedTools` value with no state-root rule, so its read of the state root is as before; a step of a run in a worktree sends the same rules and a scripted read of a path outside its workspace is refused by the stand-in | | A step launch's argv is the same as before, for a step in place and in a worktree |
+| 1.7 | code | R1, R2, R4, R8 | `plugins/tempergraph/engine/src/tempergraph/executors/claude.py` | | `judge_argv` takes `deny: Sequence[str] = ()` and puts the rules in `--disallowedTools` (after `mcp__*` where ECC-B10 sends it; alone when an MCP config is sent; never for a tool-less judge); a new function builds the rules from the request: it finds the state root from `req.session_dir` (the run's folder lies below it), returns none unless the working folder holds the state root strictly inside it, and otherwise lists the entries of the state root as `Read(/<abs>/**)` rules, descending along the way to each plugin folder or read root that lies inside the state root and ruling every sibling on that way, or one rule for the whole state root when none does; `_judge_folders` also drops a plugin folder or read root that is the state root, lies inside it outside `runs/<workflow>/<task>/content/`, or holds it; `run_judge` passes the rules at both `judge_argv` calls (lines 594 and 601); `step_argv` and `run_step` build and send no such rule, so a step in place keeps its read of the state root (WSP-B25). No test pins the `judge_argv` signature by position (searched `tests/`) | | |
+
 ### Phase 2: A judge executor that cannot deny is refused for a run in place
 
 Goal: `denies_judge_paths` is declared and printed, and a start or resume in place whose gate's judge executor lacks it exits 2 with `judge-executor-reaches-state-root` before any model call.
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R7, R9 | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py` | SSN-AC15 | New file. `DECLARED` has `denies_judge_paths` true for `claude` and false for `agent-sdk`, `messages-api` and `antigravity`; the `Capabilities` default is false; the document `tempergraph executors` prints (through the CLI entry point with the stand-in registry) holds the field for each executor | | |
+| 2.2 | test | R7, R9 | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py` | GRD-AC17 | Through `start` and `resume` with a scripted executor whose capabilities are `CLAUDE` with `denies_judge_paths` false, on a scratch repository: a run in place whose gate judges on it ends with exit 2 and the code `judge-executor-reaches-state-root` naming the step and the executor, and the executor's `calls` list is empty (no model call); the same run with `claude` capabilities is accepted; the same run in a worktree is not refused; a resume of a thread whose stored workspace record is in place is refused the same way | | |
+| 2.3 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/contracts.py` | | `Capabilities` gains `denies_judge_paths: bool = False` after `restricts_judge_tools` (keyword-only dataclass, so no position changes); no test constructs `Capabilities` by position or lists its fields (searched `tests/`: `test_launcher_owned.py` builds it by keyword, the antigravity tests loop over named flags) | | |
+| 2.4 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/executors/capabilities.py` | | `CLAUDE` declares `denies_judge_paths=True` with a comment that the launch sends the deny rules (ECC-B10, GRD-B16); `AGENT_SDK`, `MESSAGES_API` and `ANTIGRAVITY` declare it false (no adapter), and the module docstring says so | | |
+| 2.5 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/executors/preflight.py` | | A new function `judge_reach_findings(rep, registry, *, in_place)` that preflight's callers apply once the working folder is known: for each unit in `rep.judges` whose judge executor's capabilities lack `denies_judge_paths` and `in_place` is true, it appends a refusal `judge-executor-reaches-state-root` naming the unit and the executor; with `in_place` false it adds nothing; `preflight()` keeps its signature and body | | |
+| 2.6 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/run/runner.py` | | `start` calls `judge_reach_findings` after `resolve_workspace` (line 972; `in_place` is `plan.mode == "in_place"`) and refuses with the first finding through `_refuse` (exit 2) before anything is created; `resume` calls it after `preflight` (line 1288) with `in_place` read from the stored `values["workspace"]["mode"]`; the code step checks `cli/main.py` line 873, `run/rerun.py` line 189 and `cli/schedule_cli.py` line 741 for a start path that skips both and reports what it finds | | |
 
 ### Phase 3: A CLI version the reach was not recorded on is flagged
 
 Goal: preflight of a run in place warns `executor-version-untested` for a `claude` version not listed under `judge_reach_recorded`, with no model call.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R6, R9 | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py` | GRD-AC18 | With a stand-in `claude` of version `9.9.9` (a version no table lists) and a run in place, the findings of `judge_reach_findings` hold a warning `executor-version-untested` naming `9.9.9`, the stand-in records no session, and a version the test writes into the table's `judge_reach_recorded` (by monkeypatching the table) gives no such warning; a run in a worktree gets none; a probe that is not ok adds none | | |
+| 3.2 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/data/executor_compat.json` | | The `claude` entry gains `"judge_reach_recorded": []` (versions the live row L-46 passed on, filled by the owner's run) | | |
+| 3.3 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/executor_compat.py` | | A new `reach_finding(executor, version)` returns the `executor-version-untested` warning, naming the version and saying the judge reach was not recorded, when the executor has a `judge_reach_recorded` list and the version is not in it; none for an executor with no such list or an empty version | | |
+| 3.4 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/executors/preflight.py` | | `judge_reach_findings` takes the probed versions from `rep.probes` and, with `in_place` true, appends `reach_finding` of each judge executor to `rep.warnings` once, with no model call | | |
+
 ### Phase 4: The live check and the notes
 
 Goal: the live row L-46 and its probe test exist, the author skill's capability list names the new field, and the open version's change notes carry the entry.
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 4.1 | test | R5 | `plugins/tempergraph/engine/tests/live/test_probes.py` | GRD-AC16 | Add `test_p_cc_15_judge_reach_excludes_the_state_root` (marked `live` like its neighbours, model `haiku`, cost capped): a judge launched with the engine's own argv through `run_judge` in a working folder that holds a scratch state root with a run folder and a plugin folder under `runs/<workflow>/<task>/content/`, reads, searches and lists nothing inside the state root and reads the plugin folder's marker; it prints the CLI version it ran on. Live, run once at the landing by the owner, never by a gate | | A live test of the judge reach; no gate runs it |
+| 4.2 | docs | R5 | `plugins/tempergraph/docs/plans/live-checks.plan.md` | | Add the check row L-46 after L-45 (line 74): P-CC-15, GRD-AC16, the test `test_p_cc_15_judge_reach_excludes_the_state_root`, the expected result (Read, Grep and Glob inside the state root refused or empty, the plugin folder's marker served), the ids GRD-B16, GRD-AC16; add its result row after L-45's (line 124) with the date and version cells empty for the owner, who also fills `judge_reach_recorded` in `executor_compat.json` with the passing version | | |
+| 4.3 | docs | R7 | `plugins/tempergraph/skills/author/references/steps-and-executors.md` | | The list of capability fields (line 25 names `restricts_judge_tools`) gains `denies_judge_paths`: whether a run in place can use the executor as its judge, because the launch can hold the judge out of the state root | | |
+| 4.4 | docs | R10 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Append the entry `E0.14.0-9` after `E0.14.0-8`: audience `operator`, kind `behaviour`, breaking false, surface `capability`, migrate action `none` with a reason (nothing in a workflow changes; a run in place whose judge executor lacks `denies_judge_paths` is refused), proof `GRD-AC15`, `GRD-AC17`, `SSN-AC15`, a `subject`, `line` and `note` saying that a judge of a run in place reads no engine state through its working folder, that `denies_judge_paths` exists and `executors` prints it, and that such a run whose judge executor lacks it is refused with `judge-executor-reaches-state-root`; the code step runs `python .github/check-versions.py` | | |
 
 ## 3. Verification
 
@@ -70,6 +103,17 @@ Weight: light
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 - `python .github/check-versions.py`
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_claude_executor.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 6 | `plugins/tempergraph/engine/tests/test_claude_executor.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 7 | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 8 | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
