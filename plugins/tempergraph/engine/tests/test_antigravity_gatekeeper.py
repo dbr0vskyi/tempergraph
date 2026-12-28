@@ -140,6 +140,31 @@ def test_agk_ac4_a_call_that_cannot_be_read_is_denied(tmp_path, stdin):
     assert_denied(decide(tmp_path, stdin, holding))
 
 
+def test_agk_ac4_a_name_over_128_characters_is_denied_and_logged_as_a_hyphen(tmp_path):
+    # AGK-AC4, AGK-AC7: the log never holds a name of unbounded length
+    long, edge = "a" * 129, "a" * 128
+    log = tmp_path / "decisions.log"
+    allow = allow_file(tmp_path, [long, edge])
+    assert_denied(run_gate(encode(hook_call(long)), allow=allow, log=log))
+    assert_allowed(run_gate(encode(hook_call(edge)), allow=allow, log=log))
+    assert log.read_bytes() == b"- deny\n" + edge.encode() + b" allow\n"
+
+
+def test_agk_ac7_concurrent_decisions_leave_whole_lines(tmp_path):
+    # AGK-AC7: one line per decision, no two interleaved
+    log = tmp_path / "decisions.log"
+    argv = [sys.executable, "-m", MODULE, "--allow-list", str(allow_file(tmp_path, ["view_file"])), "--log", str(log)]
+    stdin = encode(hook_call("read_file"))
+    procs = [subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+             for _ in range(24)]
+    for proc in procs:
+        assert proc.stdin is not None
+        proc.stdin.write(stdin)
+        proc.stdin.close()
+    assert [proc.wait(timeout=60) for proc in procs] == [0] * 24
+    assert log.read_bytes() == b"read_file allow\n" * 24
+
+
 def test_agk_ac4_an_object_with_only_a_tool_call_that_holds_a_name_is_read(tmp_path):
     # AGK-AC4 boundary: the other fields of the call are not needed
     assert_allowed(decide(tmp_path, {"toolCall": {"name": "read_file"}}, ["view_file"]))

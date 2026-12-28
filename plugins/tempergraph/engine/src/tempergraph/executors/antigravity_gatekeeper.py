@@ -24,6 +24,7 @@ from typing import Any
 
 REASON = "The Antigravity gatekeeper denied this tool call."
 NO_NAME = "-"
+MAX_NAME = 128  # characters; a tool's name is far shorter, and the name is the only call text the log holds
 
 
 def _argument(argv: Sequence[str], flag: str) -> str | None:
@@ -46,7 +47,7 @@ def _call_name(raw: bytes) -> str | None:
     if not isinstance(tool_call, dict):
         return None
     name = tool_call.get("name")
-    if not isinstance(name, str) or not name or name == NO_NAME:
+    if not isinstance(name, str) or not name or name == NO_NAME or len(name) > MAX_NAME:
         return None
     if any(char.isspace() or not char.isprintable() for char in name):
         return None

@@ -42,10 +42,11 @@ WHEN a hook call carries a never-granted name, which is the name of a tool that 
 
 ### AGK-B4 A call that cannot be read is denied
 
-WHEN the standard input is empty, is not JSON, is not an object that holds a `toolCall` object, or holds a `toolCall` whose `name` is missing, is not a string, is empty, is a single hyphen or holds a whitespace or control character, THE gatekeeper SHALL answer `deny` as AGK-B2 says, whatever the allow-list holds.
+WHEN the standard input is empty, is not JSON, is not an object that holds a `toolCall` object, or holds a `toolCall` whose `name` is missing, is not a string, is empty, is a single hyphen, is longer than 128 characters or holds a whitespace or control character, THE gatekeeper SHALL answer `deny` as AGK-B2 says, whatever the allow-list holds.
 
 - GIVEN an empty standard input WHEN the gatekeeper runs THEN it answers `deny`
 - GIVEN a `toolCall` whose `name` is `-` and an allow-list that holds `-` WHEN the gatekeeper runs THEN it answers `deny`
+- GIVEN a `toolCall` whose `name` is 129 characters long and an allow-list that holds it WHEN the gatekeeper runs THEN it answers `deny` and the log gains the line `- deny`
 - GIVEN a JSON object whose only field is a `toolCall` that holds the `name` `read_file`, and an allow-list of `view_file`, WHEN the gatekeeper runs THEN it answers nothing
 
 ### AGK-B5 A failure of its own is a deny
@@ -96,7 +97,7 @@ WHEN the gatekeeper is started for one hook call THE gatekeeper SHALL end with i
 - AGK-AC1 (AGK-B1): A gatekeeper run as a process on a hook call answers nothing and exits with code 0 for a call whose name is an entry of the allow-list, for a call that carries the step name paired with an entry and for a call to a tool with no pair whose name is an entry
 - AGK-AC2 (AGK-B2): A gatekeeper run as a process answers `deny`, with one reason that holds no part of the call and nothing else on its standard output, for a call whose name is no entry and not the step name paired with an entry, for any call under an empty allow-list and for a call whose name an entry matches only as a pattern
 - AGK-AC3 (AGK-B3): A gatekeeper whose allow-list holds the name of each tool that [AGT-B4](executor-antigravity-tools.spec.md) never grants, and a name that begins with the text before the `*` of a name there, answers `deny` for a call that carries each of them
-- AGK-AC4 (AGK-B4): Each of an empty input, input that is not valid UTF-8, input that is not JSON, a JSON array, an object with no `toolCall`, a `toolCall` with no `name`, and a `name` that is not a string, is empty, is a single hyphen or holds a whitespace or control character is answered `deny` and never with nothing, also when the allow-list holds the name
+- AGK-AC4 (AGK-B4): Each of an empty input, input that is not valid UTF-8, input that is not JSON, a JSON array, an object with no `toolCall`, a `toolCall` with no `name`, and a `name` that is not a string, is empty, is a single hyphen, is longer than 128 characters or holds a whitespace or control character is answered `deny` and never with nothing, also when the allow-list holds the name
 - AGK-AC5 (AGK-B5): Each of an allow-list file that is missing, one that is not valid UTF-8, one that is not JSON, one that is not an array, one that holds an entry that is not a string, a missing `--allow-list` argument and an error raised inside the decision is answered `deny` and never with nothing
 - AGK-AC6 (AGK-B6): The gatekeeper run with `python -m` and both arguments on a hook input of the shape that research A28 records answers nothing for a call that the array in the file after `--allow-list` holds, and answers `deny` for the same call when the file holds an array that does not hold it
 - AGK-AC7 (AGK-B7): A call whose arguments, `cwd`, `lastUserInput` and `transcriptPath` each hold a planted string leaves one more line in the decision log, ended by a line feed, that holds the name (a hyphen for a call with no name), one space and `allow` for an answer of nothing or `deny` for an answer of `deny`, and none of the planted strings, for an allowed, a denied and an unreadable call
