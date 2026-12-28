@@ -51,7 +51,7 @@ def test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before
     ex = blind(steps=[DRAFT, REVIEW], judges=[judge(), judge()])
     out = go(repo, ex, two_step(workspace="in_place"))
     assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
-    assert "claude" in out.message
+    assert "claude" in out.message and "draft" in out.message  # the executor and the unit are named
     assert ex.calls == []
 
 
@@ -97,6 +97,24 @@ def test_grd_ac18_a_version_the_reach_was_not_recorded_on_is_flagged_in_place(
     table = {"claude": {**executor_compat.table()["claude"], "judge_reach_recorded": ["9.9.9"]}}
     monkeypatch.setattr(executor_compat, "table", lambda: table)
     assert _untested(_reach_report("9.9.9")[0]) == []
+
+
+def _outcome_untested(out: Any) -> list[str]:
+    return [w for w in out.warnings if w.startswith("executor-version-untested") and "judge reach" in w]
+
+
+def test_grd_ac18_the_warning_reaches_the_outcome_of_a_start_in_place(repo: Path) -> None:  # GRD-AC18, task AC 4
+    probe = ProbeReport(ok=True, version="9.9.9", reason="ok")
+    ex = standin("claude", probe_report=probe, steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    out = go(repo, ex, two_step(workspace="in_place"))
+    assert out.exit_code is ExitCode.FINISHED, out.message  # a warning never refuses
+    found = _outcome_untested(out)
+    assert len(found) == 1 and "9.9.9" in found[0], out.warnings
+    # the same version in a worktree gives the outcome no such warning
+    other = standin("claude", probe_report=probe, steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    done = go(repo, other, two_step(workspace="worktree"), task="T-2")
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    assert _outcome_untested(done) == []
 
 
 def test_grd_ac18_no_flag_in_a_worktree_or_for_a_failed_probe() -> None:  # GRD-AC18
