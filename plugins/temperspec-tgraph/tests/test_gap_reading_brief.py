@@ -135,14 +135,62 @@ def test_grb_ac6_reading_stops_only_after_the_claims_of_absence_have_passed_the_
     assert _missing(old, phrases) == phrases
 
 
+def _item(brief: str, n: int) -> str:
+    """The numbered item `n` of the procedure: from its number to the next numbered item or the end."""
+    match = re.search(rf"(?ms)^{n}\. .*?(?=^\d+\. |\Z)", _procedure(brief))
+    assert match is not None, f"the procedure has no item {n}"
+    return match.group(0)
+
+
+def _retry_paragraph(brief: str) -> str:
+    for part in re.split(r"(?m)^## ", brief):
+        if part.startswith("When a previous attempt was not accepted"):
+            return part
+    raise AssertionError("the brief has no paragraph on a previous attempt")
+
+
+def test_grb_ac7_a_citation_comes_from_a_place_the_session_opened(tmp_path: Path) -> None:
+    # GRB-AC7, AC 1, AC 2
+    step = [
+        "open each place it cites with the read tool at the lines it cites",
+        "copy the lines and ids from what you opened",
+        "never from a search hit or from an earlier attempt",
+        "opens every place you cite and refuses a citation that misstates its place",
+    ]
+    search = ["a search finds a place and the read tool opens it"]
+    clause = ["a file listed as not read that exists is opened with the read tool and cited"]
+    old_step_2 = (
+        "2. Read the code the row concerns. Read narrowly: search for ids and names first, read the line ranges "
+        "you need instead of whole files, and stop only after the row has its answer and each claim of absence "
+        "in it has passed step 8."
+    )
+    first, retry = _attempts(tmp_path)
+    for brief in (first, retry):
+        procedure = _procedure(brief)
+        assert _missing(_item(brief, 9), step) == []
+        assert _missing(re.sub(r"(?ms)^9\. .*?(?=^## |\Z)", "", procedure), step) == step  # item 9 cut
+        assert _missing(_item(brief, 2), search) == []
+        assert _missing(old_step_2, search) == search  # item 2 as it read before
+        paragraph = _retry_paragraph(brief)
+        assert _missing(paragraph, clause) == []
+        stale = paragraph.replace(clause[0], "a file listed as not read that exists is read and cited")
+        assert _missing(stale, clause) == clause  # the clause as it read before
+        assert brief.index("\n9. ") < brief.index("## What a program checks")  # outside the counted section
+    sentences = [s for s in (_fold(x) for x in re.split(r"\.\s", first)) if len(s.split()) >= 8]
+    assert len(sentences) == len(set(sentences))  # no sentence of eight words or more stands twice
+    text = (PACKAGE / "prompts" / "read_gap.md").read_text(encoding="utf-8")
+    braces = set(re.findall(r"\{[^}]*\}", text))
+    assert braces == {"{task_id}", "{triage_note}", "{item_id}", "{item}"}
+
+
 def test_ac4_the_spec_of_the_brief_stays_within_its_budget_and_each_behaviour_has_a_criterion() -> None:  # AC 4
     path = PACKAGE / "docs" / "specs" / "gap-reading-brief.spec.md"
     text = path.read_text(encoding="utf-8")
     assert len(text.splitlines()) <= 400 and len(text.encode("utf-8")) <= 30720
     behaviours = re.findall(r"(?m)^### (GRB-B\d+) ", text)
-    assert behaviours == [f"GRB-B{n}" for n in range(1, 8)]
+    assert behaviours == [f"GRB-B{n}" for n in range(1, 9)]
     criteria = re.findall(r"(?m)^- (GRB-AC\d+) \(([^)]*)\):", text)
-    assert [c[0] for c in criteria] == [f"GRB-AC{n}" for n in range(1, 7)]
+    assert [c[0] for c in criteria] == [f"GRB-AC{n}" for n in range(1, 8)]
     named = {b.strip() for _, ids in criteria for b in ids.split(",")}
     assert set(behaviours) <= named
 
