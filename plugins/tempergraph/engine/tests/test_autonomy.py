@@ -38,8 +38,8 @@ def test_day_spend_and_room(tmp_path: Path) -> None:
     t = {"workflow": "demo", "mode": "stable", "daily_cap_usd": 50}
     assert autonomy.room(t, tmp_path) == 13.0
     assert autonomy.room({**t, "mode": "dev"}, tmp_path) is None  # dev mode: judges and reviews are not capped
-    assert autonomy.daily_cap("stable", None) == 50 and autonomy.daily_cap("stable", 10) == 10
-    # a limit binds where one is in force: a person's setting in any mode, the default in stable mode (LOP-B1)
+    assert autonomy.daily_cap("stable", None) is None and autonomy.daily_cap("stable", 10) == 10
+    # a limit binds where one is in force: one a person gave, in any mode (LLIM-B4)
     assert autonomy.daily_cap("dev", None) is None and autonomy.daily_cap("dev", 10) == 10
     assert autonomy.day_room(t, tmp_path) == 13.0 and autonomy.day_room({**t, "mode": "dev"}, tmp_path) == 13.0
     assert autonomy.day_room({"workflow": "demo", "mode": "dev"}, tmp_path) is None
@@ -79,7 +79,7 @@ def stable_ticket(repo: Path, task: str, monkeypatch: pytest.MonkeyPatch, **extr
 
 
 def test_daily_cap_skips_the_judges_and_records(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-B19, SIL-B20, SIL-AC10
-    stable_ticket(repo, "A-1", monkeypatch)
+    stable_ticket(repo, "A-1", monkeypatch, daily_cap_usd=50.0)
     root = repo / ".tempergraph"
     ledger(root, {"kind": "loop", "workflow": "demo", "cost": {"reported": 50.0}})
     ex = standin("claude")  # no scripted judge: a judge session would fail the test
@@ -94,7 +94,7 @@ def test_daily_cap_leaves_a_count_met_finding_not_judged(repo: Path, monkeypatch
     # SIL-AC35 (SIL-B35, SIL-B20), AC 6: the pattern count alone files nothing when the cap skipped the judge
     from tempergraph.improve import record
 
-    stable_ticket(repo, "A-4", monkeypatch)
+    stable_ticket(repo, "A-4", monkeypatch, daily_cap_usd=50.0)
     root = repo / ".tempergraph"
     doc = json.loads(tickets()[0].read_text())
     mine = [f for f in record.read_findings(root, "demo", "A-4") if f.get("fingerprint") in doc["fingerprints"]]
