@@ -56,9 +56,26 @@ What to compare:
 
 ## Verification
 
-- `cd plugins/tempergraph/engine && python -m pytest tests/test_antigravity_optin.py -n 0`: passed (11 tests, run in phase 7 only; the code step runs the rest)
+Phase runs (plain commands, the test files each phase's rows name):
+
+- phase 1: `test_antigravity_tools.py` and `test_antigravity_command.py` passed (17 tests)
+- phase 2: `test_antigravity_models.py` passed (9 tests)
+- phase 3: `test_antigravity_executor.py` passed (12 tests); `test_antigravity_classify.py` and `test_antigravity_shapes.py` passed in the earlier attempt and were not run again
+- phase 4: `test_antigravity_admission.py` and `test_antigravity_detail.py` passed (24 tests); `ruff check` clean on the changed files
+- phase 5: `test_antigravity_optin.py` and `test_antigravity_containment.py` passed (20 tests)
+- phase 6: `test_antigravity_run.py` and `test_antigravity_gate.py` passed (20 tests)
+- phase 7: `test_antigravity_optin.py` passed (11 tests)
+
+The plan's verification commands (`python -m pytest`, `ruff check src tests`, `mypy`, `python .github/check-versions.py --base origin/main --head HEAD`) run once through the engine's preview at the end of this visit; the gate runs them itself.
 
 ## Deviations
 
-- The migrate action of the change note is `none`: a non-`none` action needs a step with a text that names the entry
+- The migrate action of the change note (row 7.1 says `migrate`) is `none`: a non-`none` action needs a step with a text that names the entry
   (RLC), and nothing here changes for an existing workflow.
+- Test-first order in phase 7: the earlier attempt committed the change note and guide before the test of row 7.1; it is in history and cannot be redone without rewriting commits.
+- Phase 3 (open choices): the executor's constructor takes optional `binary`, `bindings`, `stop` and `grace_s`; `last_outcome` holds the class word; the prompt goes in as one JSON user line of `LINE_SHAPE`.
+- Phase 4: the `missing` and `signed_out` words come from an optional `probe_refusal` hook on the executor in preflight's probe; `restricts_judge_tools` is added beside the existing judge-executor-unrestricted finding through an optional `judge_refusal` property; `enforce_tools` and `strict_permissions` are read as the confinement requirement; `observe/detail.py` also copies the marks in `_public_session`, because the public entry takes an allow-list; admission and model-listing logic sits in `antigravity_admission.py` and in `AntigravityExecutor.admit` (row 4.5).
+- Phase 5: `optin.py` also skips operator-layer cells whose ref starts with `workflow:` (a workflow's own profile), so workflow data cannot opt in; a test proves it. `schedule_cli.py` and the preflight call near `cli/main.py:1368` have no opt-in because no row names them.
+- Phase 6: the changed-file test reads the class word `workspace_changed` of the first session by wrapping `AntigravityExecutor._launch`, because the run record does not carry the class word; the retry check is a slice assertion on the second session, because the stand-in leaves the file changed and the retry sees no new difference.
+- Phase 3 (usage test): the usage test of row 3.2 also asserts that neither a reported nor an estimated cost is a number, so the cost line counts the session unmeasured and incomplete (EAD-AC9).
+- No spec was found false by these changes; the specs read beyond the plan's front matter are none beyond those it lists.
