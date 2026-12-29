@@ -25,7 +25,12 @@ FORBIDDEN_ARGS = {
     CONVERSATION_ARG, "--resume", "--disable-slash-commands",
 }
 TOOL_CAPS = ("read", "search", "list", "edit", "write", "shell", "web_fetch", "web_search", "subagent")
-NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search", "subagent")
+NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search")
+NO_OTHER_DENIED = "no other tool is denied: no rule spelling that denies another tool was observed"
+
+
+def not_denied_lines(result):
+    return [e for e in result.unenforced if ": not denied, " in e]
 
 
 def build(**over):
@@ -191,6 +196,28 @@ def test_agc_ac4_denies_and_unenforced_per_capability():  # AGC-AC4; AC 11 (both
     assert as_json(build(read_only=True, capabilities=("read", "search", "list"))) == golden("readonly-session.golden.json")
 
 
+def test_agc_ac9_never_granted_tools_are_listed_as_not_denied():  # AGC-AC9; AC 4
+    from tempergraph.executors.capabilities import ANTIGRAVITY_NEVER_GRANTED as never
+
+    assert len(never) == 21
+    results = accepted()
+    assert results
+    for _f, r in results:
+        assert len(not_denied_lines(r)) == 21
+        for name, reason in never.items():
+            assert f"{name}: not denied, {reason}" in r.unenforced
+        assert r.unenforced.count(NO_OTHER_DENIED) == 1
+        assert set(r.settings["permissions"]["deny"]) <= set(DENY)
+    ro = build(read_only=True)
+    assert "run_workflow: not denied, runs arbitrary Python" in ro.unenforced
+    assert any(e.startswith("invoke_subagent: not denied") for e in ro.unenforced)
+    assert any(e.startswith("manage_inbox: not denied") for e in ro.unenforced)
+    step = build(capabilities=("edit", "write"), in_worktree=True)
+    assert set(not_denied_lines(step)) == set(not_denied_lines(ro))
+    # a refusal holds none of it
+    assert not hasattr(build(read_only=True, requires_confinement=True), "unenforced")
+
+
 def test_agc_ac4_each_capability_alone_shapes_the_denies():  # AGC-AC4; AC 4
     write_pair = ["write_file(*)", "edit_file(*)"]
     for cap in TOOL_CAPS:
@@ -244,10 +271,14 @@ def test_agc_ac5_confinement_refused_or_reach_listed():  # AGC-AC5; AC 5
         assert any("reads outside the workspace" in e for e in ok.unenforced)
         writes = any("writes outside the workspace" in e for e in ok.unenforced)
         assert writes is (not c.get("read_only", False))
-    # a step with writes and commands both denied is not refused
+    # a step that declares none of edit, write and shell has no writing capability: confinement is refused (AGC-B16)
     closed = build(capabilities=("read",), in_worktree=True, requires_confinement=True)
-    assert not mod.is_refusal(closed)
-    assert not any("writes outside the workspace" in e for e in closed.unenforced)
+    assert mod.is_refusal(closed) and closed.code == "confinement_unavailable"
+    assert mod.is_refusal(build(capabilities=(), requires_confinement=True))
+    # a step that declares edit in a worktree and requires confinement is refused as the cases list has it
+    assert mod.is_refusal(build(capabilities=("edit",), in_worktree=True, requires_confinement=True))
+    # a step with only shell, outside any writing deny, is still decided by its open commands
+    assert mod.is_refusal(build(capabilities=("shell",), requires_confinement=True))
 
 
 def test_agc_ac6_skills_and_mcp_are_unmapped_not_unenforced():  # AGC-AC6

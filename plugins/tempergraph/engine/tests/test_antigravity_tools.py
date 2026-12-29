@@ -29,7 +29,6 @@ LIST_NAMES_OF_EAG_B9 = {
     "read": ("view_file",), "search": ("grep_search",), "list": ("list_dir", "find_by_name"),
     "edit": ("replace_file_content", "multi_replace_file_content"), "write": ("write_to_file",),
     "shell": ("run_command",), "web_fetch": ("read_url_content",), "web_search": ("search_web",),
-    "subagent": ("invoke_subagent",),
 }
 
 
@@ -132,8 +131,10 @@ def test_agt_ac3_no_name_of_either_set_is_mapped_two_ways():
 def test_agt_ac4_the_never_granted_list_is_the_spec_list_with_a_reason_each():
     # AGT-AC4; AC 3 of the task
     from_spec = spec_never_granted()
-    assert "run_workflow" in from_spec and "browser_*" in from_spec and len(from_spec) == 19
+    assert "run_workflow" in from_spec and "browser_*" in from_spec and len(from_spec) == 21
+    assert {"invoke_subagent", "manage_inbox"} <= from_spec
     assert set(ANTIGRAVITY_NEVER_GRANTED) == from_spec
+    assert tool_names(ANTIGRAVITY, "subagent") == ()
     for name, reason in ANTIGRAVITY_NEVER_GRANTED.items():
         assert reason.strip() and "\n" not in reason, name
     mapped = {n for names in ANTIGRAVITY.tool_map.values() for n in names}
@@ -142,7 +143,7 @@ def test_agt_ac4_the_never_granted_list_is_the_spec_list_with_a_reason_each():
     # a step that declares every capability is given no never-granted tool
     granted = {n for capability in ANTIGRAVITY.tool_map if capability != "mcp:*" for n in tool_names(ANTIGRAVITY, capability)}
     granted |= set(tool_names(ANTIGRAVITY, "mcp:srv/tool"))
-    assert "invoke_subagent" in granted
+    assert "invoke_subagent" not in granted
     for name in ANTIGRAVITY_NEVER_GRANTED:
         assert not any(fnmatchcase(g, name) for g in granted), name
 

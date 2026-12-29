@@ -81,7 +81,7 @@ ANTIGRAVITY = Capabilities(
         "read": ("view_file",), "search": ("grep_search",), "list": ("list_dir", "find_by_name"),
         "edit": ("replace_file_content", "multi_replace_file_content"), "write": ("write_to_file",),
         "shell": ("run_command",), "web_fetch": ("read_url_content",), "web_search": ("search_web",),
-        "subagent": ("invoke_subagent",), "mcp:*": ("mcp({server}/{tool})",),
+        "mcp:*": ("mcp({server}/{tool})",),
     },
     unattended_credentials=frozenset({"api_key"}),  # `interactive_login` is refused until P-SCH-3 confirms it (TCK-B19)
 )
@@ -115,11 +115,13 @@ ANTIGRAVITY_NEVER_GRANTED: dict[str, str] = {
     "call_mcp_tool": "calls an MCP tool by name outside the declared mcp capabilities",
     "list_resources": "reads from an MCP server outside the declared mcp capabilities",
     "read_resource": "reads from an MCP server outside the declared mcp capabilities",
+    "invoke_subagent": "starts an agent whose own tools the engine does not see",
     "define_subagent": "creates an agent with tools the engine did not grant",
     "manage_subagents": "lists or ends agents outside the step",
     "send_message": "sends a message to other agents",
     "schedule": "sets timers and cron jobs that outlive the session",
     "manage_task": "acts on background tasks that outlive the step",
+    "manage_inbox": "acts on an inbox that no capability names",
     "ask_question": "asks a person, and nobody answers during a run",
     "ask_permission": "asks a person, and nobody answers during a run",
     "ask_custom_permission": "asks a person, and nobody answers during a run",
