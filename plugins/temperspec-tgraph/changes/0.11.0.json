@@ -150,6 +150,26 @@
       "line": "The expand step now finds the lines each row needs with a search and reads those, so it opens every file its check asks for.",
       "group": "Code gate and outcome gate",
       "note": "The expand prompt now tells the step to open, with the read tool, each existing file of a row it writes and of a row it leaves as it is whose Completed cell is empty, whether or not its visit names a row. A read of part of a file counts as opening it in any session of the visit, and a search of a file never does. The step finds the lines a row needs with a search and reads those lines, because a file read whole for one row can leave no room for the files of the rows after it."
+    },
+    {
+      "id": "E0.11.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code judge's brief tells it to grade a related spec from its whole statement, kept in the places document, and to read every behaviour that concerns the changed code",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one brief and its tests change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "JPL-AC11",
+        "JPL-AC12"
+      ],
+      "line": "The code gate now judges a related spec from its whole text, not a cut part, and reads each behaviour the change touches.",
+      "group": "Code gate and outcome gate",
+      "note": "The brief of the code gate's judge now names the places document that keeps the whole statement of each related spec and tells the judge to open it when the evidence it reads is cut. The judge also reads every behaviour of a related spec that concerns the changed code, not only the behaviours the statement lists."
     }
   ],
   "release": {

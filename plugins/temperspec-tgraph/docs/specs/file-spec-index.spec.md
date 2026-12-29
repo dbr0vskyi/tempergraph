@@ -109,6 +109,13 @@ WHEN the evidence of the code check lists fewer related specs than the check fou
 - GIVEN a change with 9 related specs and evidence that lists all 9 WHEN the code check runs THEN the evidence says nothing of related specs left out
 - GIVEN a run that edited no spec and a plan that names 8 specs, of which the evidence lists 5 WHEN the code check runs THEN the evidence says that 3 were left out
 
+### FSI-B13 A long statement keeps every behaviour and counts its names
+
+WHEN the statement of a related spec, with the touched names of the behaviours it lists, would be longer than 4,000 characters THE check SHALL give the id and the lines of every behaviour it lists and, in place of their touched names, the number of different touched names followed by the word `names`.
+
+- GIVEN a related spec whose 3 behaviours name the changed file `src/a.py` WHEN the code check lists the spec THEN its statement gives each id, its lines and `src/a.py`, and no number of names
+- GIVEN a related spec whose behaviours name the changed file `src/a.py` and a function the run touched, so many that the statement with those names would be longer than 4,000 characters WHEN the code check lists the spec THEN its statement gives the id and the lines of every one of those behaviours, no touched name and the number 2 followed by `names`
+
 ## Acceptance criteria
 
 - FSI-AC1 (FSI-B1): A plan check that reads the index on a fixture repository leaves the repository's files as it found them, and a check after a spec is edited reads the spec as edited
@@ -123,3 +130,4 @@ WHEN the evidence of the code check lists fewer related specs than the check fou
 - FSI-AC10 (FSI-B10): The outcome check's fact `collateral-edits` holds the number of specs reported under `ts-collateral`, and `0` for a run that edited no spec
 - FSI-AC11 (FSI-B11): In a fixture run of the package through its public run entry, a change whose related specs include one that names a changed source file and one that names none gives the judge's input a statement for each: for the first, the ids of the behaviours and the lines of the spec that name the file, and for the second, that it names none, with the numbers of touched files, modules and identifiers and of behaviours searched
 - FSI-AC12 (FSI-B12): The evidence of the code check of a fixture change says how many related specs it left out when it lists fewer than the check found, says nothing of related specs left out when it lists all it found, and says the same of the specs the plan names when the run edited no spec
+- FSI-AC13 (FSI-B13): The statement of a fixture related spec whose touched names would make it longer than 4,000 characters gives the id and the lines of every behaviour it lists and, in place of the names, the number of different touched names followed by `names`, and the statement of a fixture related spec within 4,000 characters gives the touched names of each behaviour and no number of names

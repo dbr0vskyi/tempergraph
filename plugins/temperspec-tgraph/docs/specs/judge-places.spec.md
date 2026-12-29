@@ -8,9 +8,9 @@ What the evidence of the code gate gives its judge for the places a grade rests 
 
 - `plan-rows.spec.md`: the task row and its file (PRW-B1)
 - `criterion-tests.spec.md`: the tests that the evidence lists under `Criterion tests` (CRT-B7)
-- `file-spec-index.spec.md`: the statement of each related spec and the count of those left out (FSI-B11, FSI-B12)
+- `file-spec-index.spec.md`: the statement of each related spec, its form when it is long and the count of those left out (FSI-B11, FSI-B12, FSI-B13)
 - `judge-reading.spec.md`: the changed source files and their budget (JRD-B1, JRD-B2), the grade of a file beyond it (JRD-B4), the check's finding as the line behind a grade (JRD-B7) and the mark of a place the judge did not open (JRD-B9)
-- `../../../tempergraph/docs/specs/gate-readers.spec.md`: a gate's readers, the order of their sessions and the judge's, what a reader is given, the results and the reasons an item was not read, and the verdict that no reader changes (RDR-B1, RDR-B5, RDR-B8, RDR-B10, RDR-B12, RDR-B13)
+- `../../../tempergraph/docs/specs/gate-readers.spec.md`: a gate's readers, the order of their sessions and the judge's, what a reader is given, the results and the reasons an item was not read, the cut of the evidence in the judge's prompt and its marker, and the verdict that no reader changes (RDR-B1, RDR-B5, RDR-B8, RDR-B10, RDR-B11, RDR-B12, RDR-B13)
 - `../../../tempergraph/docs/specs/judge-unopened-places.spec.md`: the pause when every failing blocker rests on a place the judge did not open (JUO-B5)
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: a blocker graded UNVERIFIABLE is an unresolved gap (JDG-B13)
 
@@ -19,6 +19,7 @@ What the evidence of the code gate gives its judge for the places a grade rests 
 - The list of changed source files, their reading budget and the grade of a source file beyond it: `judge-reading.spec.md`
 - What the statement of a related spec holds and the count of related specs left out: `file-spec-index.spec.md`
 - The order of a gate's readers and its judge, the heading and the reasons of the results, and the verdict that a reader neither passes nor fails: `../../../tempergraph/docs/specs/gate-readers.spec.md`
+- The size at which the engine cuts the evidence in the judge's prompt and the marker that names the characters it left out: `../../../tempergraph/docs/specs/gate-readers.spec.md`
 - The pause for a failing blocker that rests on a place the judge did not open, and its one re-read: `../../../tempergraph/docs/specs/judge-unopened-places.spec.md`
 
 ## Behaviours
@@ -108,6 +109,30 @@ WHEN a place beyond the budget of its kind has no reader's result in the judge's
 - GIVEN evidence that says 3 related specs were left out WHEN the judge follows its brief THEN it grades UNVERIFIABLE `ts-code-related`, naming the number 3, unless it names the place of a defect it found
 - GIVEN a criterion that rests only on places that have a reader's result or that the judge opened WHEN the judge grades it THEN the places that nobody read do not limit that grade
 
+### JPL-B12 The places document keeps the whole statement of each related spec
+
+WHEN the change has a place THE code check SHALL write the places document `.tempergraph/places/code.md` and keep in it, for each related spec whose statement the evidence gives, everything the statement says and the touched names of each behaviour it lists, whatever the length of the statement ([FSI-B13](file-spec-index.spec.md)).
+
+- GIVEN a change with a place and a related spec whose touched names would make its statement longer than 4,000 characters WHEN the code check writes the places document THEN the document gives for that spec the id, the lines and the touched names of each behaviour it lists, though the statement in the evidence gives a number of names
+- GIVEN a change with a place and so many related specs that the evidence is longer than the engine shows the judge ([RDR-B11](../../../tempergraph/docs/specs/gate-readers.spec.md)) WHEN the code check writes the places document THEN the document gives the whole statement of every related spec whose statement the evidence gives
+- GIVEN a change with no place WHEN the code check runs THEN it writes no places document and the evidence says that the change has no place
+
+### JPL-B13 The judge grades from the whole statement and never from a cut one
+
+WHEN the evidence that the judge reads holds the engine's marker of omitted characters ([RDR-B11](../../../tempergraph/docs/specs/gate-readers.spec.md)) or a statement that gives a number of names in place of its names ([FSI-B13](file-spec-index.spec.md)) THE code gate SHALL tell its judge to grade `ts-code-related` for each related spec from the whole statement kept in the places document `.tempergraph/places/code.md` (JPL-B12) and never from a cut one.
+
+- GIVEN the brief of the code gate's judge WHEN it is read THEN it names `.tempergraph/places/code.md` as the file that keeps the whole statement of each related spec and tells the judge to open it when the evidence it reads holds the marker of omitted characters or a statement that gives a number of names in place of its names
+- GIVEN the same brief WHEN it is read THEN it tells the judge to grade `ts-code-related` for each related spec from the whole statement and never from a cut one, quoting a line of the whole statement behind the grade
+- GIVEN evidence that holds no marker of omitted characters and no statement that gives a number of names WHEN the judge follows its brief THEN it grades each related spec from the statement the evidence gives, as JPL-B8 says
+
+### JPL-B14 The judge reads every behaviour the statement lists and the others that concern the changed code
+
+WHEN the code gate briefs its judge THE code gate SHALL tell it to read, in each related spec that the check does not settle, every behaviour that the whole statement lists and every other behaviour that concerns the changed code, that is, whose result the changed code produces or changes.
+
+- GIVEN the brief of the code gate's judge WHEN it is read THEN it tells the judge to open each behaviour that the whole statement of a related spec lists
+- GIVEN the same brief WHEN it is read THEN it tells the judge to read, besides the listed behaviours, each other behaviour of the spec that concerns the changed code, and says that its reading of the spec is not limited to the listed behaviours
+- GIVEN a related spec whose statement says that it names none WHEN the judge follows its brief THEN it grades `ts-code-related` for that spec from the statement and does not open the spec, as JPL-B8 says
+
 ## Acceptance criteria
 
 - JPL-AC1 (JPL-B1): In a fixture run of the package through its public run entry, with a scripted step answer and a scripted judge, a change with two files that task rows name, a test under `Criterion tests`, a related spec that names a changed source file and a related spec that names none gives the judge's input a place of each of the three kinds, grouped by kind and, within a kind, in the order that the evidence states, each with a name, its path and the lines to open, and no place for the related spec stated to name nothing
@@ -119,3 +144,6 @@ WHEN a place beyond the budget of its kind has no reader's result in the judge's
 - JPL-AC7 (JPL-B9): The brief of the code gate's judge tells it to take a reader's result for a place as its reading of the place, quoting the line it relied on, to open the place itself only when it doubts the report and never to mark it unread, and a fixture run whose scripted judge grades from a reader's result and opens no file of that place ends with no `judge_reread` and no pause
 - JPL-AC8 (JPL-B10): The brief of the code gate's judge tells it to open with the read tool, before it ends its answer with a grade that rests on it, each place within the budget of its kind that the evidence marks for the judge, or marks for a reader and gives no result, and a fixture run whose scripted judge grades PARTIAL, marked unread, a place marked for it that it did not open, ends in the pause `unread_place` after one re-read, as [JUO-B5](../../../tempergraph/docs/specs/judge-unopened-places.spec.md) says
 - JPL-AC9 (JPL-B11): The brief of the code gate's judge tells it to grade UNVERIFIABLE, naming the place and its reason, a criterion that rests on a place beyond the budget with no reader's result or on related specs the evidence says it left out, and never to mark them unread, and the judge's input of a fixture run whose reader of a place beyond the budget timed out names that place with the reason `timed_out`
+- JPL-AC10 (JPL-B12): The code check of a fixture change that has a place and a related spec whose touched names make its statement longer than 4,000 characters writes the places document `.tempergraph/places/code.md` with, for that spec, the id, the lines and the touched names of each behaviour it lists and with the whole statement of every other related spec whose statement the evidence gives, and the code check of a fixture change with no place writes no places document
+- JPL-AC11 (JPL-B13): The brief of the code gate's judge names `.tempergraph/places/code.md` as the file that keeps the whole statement of each related spec, tells the judge to open it when the evidence it reads holds the marker of omitted characters or a statement that gives a number of names in place of its names, and tells it to grade `ts-code-related` for each related spec from the whole statement and never from a cut one, and the prompt of the judge in a fixture run holds that text
+- JPL-AC12 (JPL-B14): The brief of the code gate's judge tells it to open each behaviour that the whole statement of a related spec lists, to read besides them each other behaviour of that spec that concerns the changed code, and says that its reading of a related spec the check does not settle is not limited to the listed behaviours, and the prompt of the judge in a fixture run holds that text

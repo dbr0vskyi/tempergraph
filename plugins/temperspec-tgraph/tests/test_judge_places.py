@@ -162,6 +162,34 @@ def test_jpl_ac1_a_change_with_no_place_says_so(tmp_path: Path) -> None:
     assert "Places: none, the change has no place" in res.evidence, res.evidence
     assert not _places(res.evidence)
     assert DOCUMENT not in res.evidence
+    assert not (tmp_path / "w" / DOCUMENT).exists()
+
+
+def test_jpl_ac10_the_places_document_keeps_the_whole_statement_the_evidence_cuts(tmp_path: Path) -> None:
+    # JPL-AC10, AC 4: P00 has 151 behaviours that name `src/tool/a.py`, so its statement is over 4,000 characters and the
+    # evidence gives a count of names; the document keeps the names and the statement line of each related spec
+    files = {"src/tool/a.py": "def a_one():\n    return 1\n",
+             "docs/specs/rel00.spec.md": _spec("P00", "It reads `src/tool/a.py`.", _more("P00", 150, "src/tool/a.py")),
+             "docs/specs/rel01.spec.md": _spec("P01", "It reads `src/tool/a.py`."),
+             "docs/specs/rel02.spec.md": _spec("P02"),
+             MAIN: _spec("MAIN", "It rests on (P00-B1) (P01-B1) (P02-B1).")}
+    res = _check(tmp_path, [("code", "src/tool/a.py", "")], files, ("src/tool/a.py", MAIN))
+    statements = {m.group(1): m.group(2) for m in re.finditer(r"^Statement of (\S+): (.*)$", res.evidence, re.M)}
+    assert sorted(statements) == [f"docs/specs/rel0{i}.spec.md" for i in range(3)], res.evidence
+    cut = statements["docs/specs/rel00.spec.md"]
+    ids = [f"P00-B{n}" for n in range(1, 152)]
+    assert all(bid in cut for bid in ids) and re.search(r"\d+ names", cut) and "src/tool/a.py" not in cut, cut[-200:]
+    text = (tmp_path / "w" / DOCUMENT).read_text(encoding="utf-8")
+    compare = next(ln for ln in text.splitlines() if ln.startswith("  - compare: P00-B1 "))
+    assert all(bid in compare for bid in ids) and compare.count("src/tool/a.py") == 151, compare[-200:]
+    section = text.split("## Statements of the related specs", 1)[1]
+    for path in statements:
+        assert f"- Statement of {path}: " in section, section[:400]
+    assert "names none" in section
+    # a change with no place writes no places document
+    bare = _check(tmp_path / "bare", [("remove", "src/tool/gone.py", "")], {}, ("src/tool/gone.py",))
+    assert "Places: none, the change has no place" in bare.evidence, bare.evidence
+    assert not (tmp_path / "bare" / "w" / DOCUMENT).exists()
 
 
 def _repo_check(tmp: Path, total: int | None, files: dict[str, str] | None = None,

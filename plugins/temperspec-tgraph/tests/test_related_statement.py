@@ -135,10 +135,10 @@ def test_fsi_ac11_a_removed_files_definitions_at_the_base_are_read(tmp_path: Pat
 
 def test_fsi_ac11_a_statement_over_4000_characters_keeps_the_ids_the_lines_and_the_count_of_names(
         tmp_path: Path) -> None:
-    # FSI-AC11
+    # FSI-AC11, FSI-AC13, AC 5
     many = "".join(f"### P00-B{n} Part {n}\n\nWHEN call {n} arrives THE service SHALL answer. It reads "
-                   f"`src/tool/config.py` and calls `load`.\n\n- GIVEN a call WHEN it arrives THEN it is answered\n\n"
-                   for n in range(2, 152))
+                    f"`src/tool/config.py` and calls `load`.\n\n- GIVEN a call WHEN it arrives THEN it is answered\n\n"
+                    for n in range(2, 152))
     files = _related_files(2)
     files["docs/specs/rel00.spec.md"] = _spec("P00", extra=many)
     res = _check(tmp_path / "w", files)
@@ -147,6 +147,21 @@ def test_fsi_ac11_a_statement_over_4000_characters_keeps_the_ids_the_lines_and_t
     assert all(f"P00-B{n} " in line + " " or f"P00-B{n}(" in line for n in range(2, 152)), line[:300]
     assert re.search(r"\(line \d+\)", line) and "src/tool/config.py" not in line.replace("2 names", "")
     assert "2 names" in line, line[-200:]
+
+
+def test_fsi_ac13_a_statement_within_4000_characters_gives_the_names_not_a_count(tmp_path: Path) -> None:
+    # FSI-AC13, AC 5: three behaviours that name a changed file give each id, its line and the path
+    extra = "".join(f"### P00-B{n} Part {n}\n\nWHEN call {n} arrives THE service SHALL answer. It reads "
+                    f"`src/tool/config.py`.\n\n- GIVEN a call WHEN it arrives THEN it is answered\n\n"
+                    for n in (2, 3))
+    files = _related_files(2)
+    files["docs/specs/rel00.spec.md"] = _spec("P00", "It reads `src/tool/config.py`.", extra=extra)
+    res = _check(tmp_path / "w", files)
+    line = _statements(res.evidence)["docs/specs/rel00.spec.md"]
+    assert len(line) <= 4000, len(line)
+    for bid in ("P00-B1", "P00-B2", "P00-B3"):
+        assert re.search(rf"{bid} \(lines? \d+", line), line
+    assert "src/tool/config.py" in line and not re.search(r"\d+ names", line), line
 
 
 def test_fsi_ac12_a_cut_list_says_how_many_specs_were_left_out(tmp_path: Path) -> None:

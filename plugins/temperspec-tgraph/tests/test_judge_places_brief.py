@@ -189,6 +189,35 @@ def test_jpl_ac6_the_record_of_related_stays_judge_verified_and_names_the_statem
     assert all("statement" in scale[k].lower() for k in ("method", "met", "evidence"))
 
 
+def test_jpl_ac11_the_judge_grades_a_related_spec_from_the_whole_statement_kept_in_the_places_document(
+        repo: Path) -> None:
+    # JPL-AC11, AC 1, AC 3: the brief names the file that keeps the whole statement, says when to open it and from what
+    # the judge grades
+    stand = Stand("settled")
+    out = _go(repo, stand)
+    assert out.exit_code == 0, out.message
+    prompt = _said(stand.prompts[0])
+    assert ".tempergraph/places/code.md" in prompt
+    assert "chars omitted" in prompt
+    assert "a number of names in place of its names" in prompt
+    assert "from the whole statement and never from a cut one" in prompt
+    assert "quoting a line of the whole statement" in prompt
+
+
+def test_jpl_ac12_the_judge_reads_every_behaviour_that_concerns_the_changed_code(repo: Path) -> None:
+    # JPL-AC12, AC 2, AC 3: the listed behaviours are opened, the others that concern the changed code are read, and a
+    # spec stated to name none is still graded from its statement
+    stand = Stand("settled")
+    out = _go(repo, stand)
+    assert out.exit_code == 0, out.message
+    prompt = _said(stand.prompts[0])
+    assert "open each behaviour that the whole statement lists" in prompt
+    assert "each other behaviour of the spec that concerns the changed code" in prompt
+    assert "whose result the changed code produces or changes" in prompt
+    assert "not limited to the listed behaviours" in prompt
+    assert "from that statement" in prompt and "neither to open the spec" in prompt
+
+
 def test_jpl_ac7_a_reader_result_is_the_reading_of_its_place(repo: Path) -> None:
     # JPL-AC7, AC 5: a judge that grades from a reader's result and opens no file of that place is not read again
     stand = Stand("settled")
