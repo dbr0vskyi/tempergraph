@@ -1,0 +1,217 @@
+"""The `antigravity` executor against a stand-in `agy` (EAG-AC24, AGO-AC1, AGO-AC4, AGO-AC5, AGO-AC10, EAD-AC9, EAD-AC10,
+EAG-AC19; AC 2, AC 4, AC 6, AC 7).
+
+Every session runs the stand-in `tests/fixtures/agy/standin_agy.py`, which replays a recorded stream; no test starts the
+real tool and none holds a credential.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph.contracts import EventSink, InfraCause, SessionRequest
+from tempergraph.executors import antigravity_models as models
+from tempergraph.executors.antigravity_command import antigravity_command
+from tempergraph.executors.antigravity_executor import AntigravityExecutor
+
+FIXTURES = Path(__file__).parent / "fixtures" / "agy"
+STANDIN = FIXTURES / "standin_agy.py"
+LISTING = FIXTURES / "listing" / "models.txt"
+CLEAN = FIXTURES / "observed" / "s01-init-text.jsonl"
+SOFT_DENIAL = FIXTURES / "observed" / "s05-soft-denial.jsonl"
+ERROR = FIXTURES / "observed" / "s08-error-empty-conversation.jsonl"
+NO_RESULT = FIXTURES / "observed" / "s11-no-result.jsonl"
+
+
+def git(work: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=work, check=True, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"})
+
+
+class Rig:
+    def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.tmp = tmp_path
+        self.mp = monkeypatch
+        self.binary = tmp_path / "bin" / "agy"
+        self.binary.parent.mkdir()
+        self.binary.write_text(f"#!{sys.executable}\n" + STANDIN.read_text(encoding="utf-8"), encoding="utf-8")
+        self.binary.chmod(0o755)
+        self.work = tmp_path / "work"
+        self.work.mkdir()
+        (self.work / "a.txt").write_text("one\n", encoding="utf-8")
+        git(self.work, "init", "-q")
+        git(self.work, "add", "a.txt")
+        git(self.work, "commit", "-q", "-m", "first")
+        self.log = tmp_path / "standin.log.json"
+        self.sessions = tmp_path / "sessions"
+        self.mp.setenv("STANDIN_AGY_MODELS", str(LISTING))
+        self.mp.setenv("STANDIN_AGY_LOG", str(self.log))
+        self.stream(CLEAN)
+
+    def stream(self, path: Path) -> None:
+        self.mp.setenv("STANDIN_AGY_STREAM", str(path))
+
+    def executor(self) -> AntigravityExecutor:
+        ex = AntigravityExecutor(binary=str(self.binary), grace_s=1.0)
+        assert ex.probe().ok
+        return ex
+
+    def request(self, **over: Any) -> SessionRequest:
+        fields: dict[str, Any] = {"kind": "step", "prompt": "Read a.txt and say what it holds.\n", "workdir": self.work,
+                                  "alias": "small", "session_key": "k1", "tools": ("read",), "timeout_s": 30,
+                                  "session_dir": self.sessions / "k1"}
+        fields.update(over)
+        return SessionRequest(**fields)
+
+    def run(self, **over: Any) -> tuple[Any, AntigravityExecutor]:
+        ex = self.executor()
+        return ex.run_step(self.request(**over), EventSink()), ex
+
+    def logged(self) -> dict[str, Any]:
+        return json.loads(self.log.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
+    return Rig(tmp_path, monkeypatch)
+
+
+def test_probe_reads_the_version_and_the_listing_and_names_a_missing_or_signed_out_tool(rig: Rig):
+    # EAG-AC24 (probe through the non-interactive listing); EAD-AC3
+    ok = AntigravityExecutor(binary=str(rig.binary)).probe()
+    assert (ok.ok, ok.version) == (True, "1.6.0")
+    assert "gemini-4-flash-low" in ok.facts["listing"]
+    rig.mp.setenv("STANDIN_AGY_SIGNED_OUT", "1")
+    assert AntigravityExecutor(binary=str(rig.binary)).probe().reason == "signed_out"
+    rig.mp.delenv("STANDIN_AGY_SIGNED_OUT")
+    assert AntigravityExecutor(binary=str(rig.tmp / "none" / "agy")).probe().reason == "missing"
+
+
+def test_a_clean_read_only_step_runs_with_the_builders_arguments_and_the_prompt_on_stdin(rig: Rig):
+    # EAG-AC24, AGO-AC1, EAD-AC9: arguments, settings and working folder of the builder; the prompt on stdin only;
+    # the usage of the one session; a cost the tool does not report is null
+    res, ex = rig.run()
+    assert (res.ok, res.error_kind, res.infra_cause, res.timed_out, res.partial) == (True, None, None, False, False)
+    assert ex.last_outcome.class_word == "success"
+    seen = rig.logged()
+    bound = models.default_binding("small")
+    built = antigravity_command(capabilities=("read",), in_worktree=False, read_only=True, requires_confinement=False,
+                                workspace=str(rig.work), model=bound, effort=None, print_timeout=30)
+    assert seen["argv"] == list(built.arguments)
+    assert "--effort" not in seen["argv"]
+    assert Path(seen["cwd"]).resolve() == rig.work.resolve()
+    assert json.loads(seen["stdin"]) == {"event": "user", "message": {"content": "Read a.txt and say what it holds.\n"}}
+    assert not any("Read a.txt" in a for a in seen["argv"])
+    assert (res.usage.input_tokens, res.usage.output_tokens) == (10670, 10)
+    assert res.usage.reported_cost_usd is None and res.usage.estimated_cost_usd is None
+    assert (rig.sessions / "k1" / "raw.jsonl").is_file()
+
+
+def test_the_effort_is_part_of_the_model_name_passed(rig: Rig):
+    # EAG-AC24, EAM-AC3
+    from tempergraph.contracts import SessionOptions
+
+    rig.run(options=SessionOptions(effort="high"))
+    argv = rig.logged()["argv"]
+    assert argv[argv.index("--model") + 1] == "gemini-4-flash-high" and "--effort" not in argv
+
+
+def test_a_soft_denial_is_a_denied_session(rig: Rig):
+    # AGO-AC4
+    rig.stream(SOFT_DENIAL)
+    res, ex = rig.run()
+    assert (res.ok, res.error_kind, res.denied) == (False, "denied", ("run_command",))
+    assert ex.last_outcome.class_word == "soft_denial"
+
+
+def test_an_error_result_is_a_model_failure(rig: Rig):
+    # AGO-AC4 (error result), AGO-AC1
+    rig.stream(ERROR)
+    res, ex = rig.run()
+    assert (res.ok, res.error_kind, res.infra_cause) == (False, "model", None)
+    assert ex.last_outcome.class_word == "unknown_model"
+
+
+def test_a_stream_that_breaks_off_is_no_result(rig: Rig):
+    # AGO-AC5
+    rig.stream(NO_RESULT)
+    res, _ = rig.run()
+    assert (res.ok, res.infra_cause) == (False, InfraCause.NO_RESULT)
+
+
+def test_the_engine_stops_a_session_past_its_time_limit_or_idle_limit(rig: Rig):
+    # AGO-AC10
+    rig.mp.setenv("STANDIN_AGY_HANG", "30")
+    timed, ex = rig.run(timeout_s=1)
+    assert (timed.ok, timed.timed_out, timed.partial) == (False, True, True)
+    assert ex.last_outcome.class_word == "engine_stop"
+    idle, _ = rig.run(timeout_s=60, idle_s=1)
+    assert (idle.ok, idle.stalled, idle.partial, idle.timed_out) == (False, True, True, False)
+
+
+@pytest.mark.parametrize("mode", ["worktree", "in place"])
+def test_a_file_changed_by_a_read_only_session_is_a_workspace_change(rig: Rig, mode: str):
+    # EAD-AC10, AGO-AC20: a created file in a worktree, a changed tracked file in place
+    if mode == "worktree":
+        rig.mp.setenv("STANDIN_AGY_TOUCH", str(rig.work / "new.txt"))
+    else:
+        rig.mp.setenv("STANDIN_AGY_APPEND", str(rig.work / "a.txt"))
+    res, ex = rig.run(in_engine_worktree=mode == "worktree")
+    assert (res.ok, res.error_kind, res.infra_cause) == (False, "unknown", None)
+    assert ex.last_outcome.class_word == "workspace_changed"
+    # the marks of the other behaviours stay
+    git(rig.work, "checkout", "-q", "a.txt")
+    (rig.work / "new.txt").unlink(missing_ok=True)
+    rig.mp.setenv("STANDIN_AGY_HANG", "30")
+    stopped, ex = rig.run(timeout_s=1, in_engine_worktree=mode == "worktree")
+    assert (stopped.ok, stopped.timed_out) == (False, True)
+    assert ex.last_outcome.class_word == "workspace_changed" and ex.last_outcome.timed_out
+
+
+def test_a_session_that_changes_no_file_and_a_launcher_owned_path_are_no_workspace_change(rig: Rig):
+    # EAD-AC10: no difference; a path declared launcher-owned is left out of the comparison
+    res, ex = rig.run()
+    assert res.ok and ex.last_outcome.class_word == "success"
+    from tempergraph.executors.capabilities import ANTIGRAVITY
+
+    owned = ANTIGRAVITY.launcher_owned_paths
+    if owned:
+        rig.mp.setenv("STANDIN_AGY_TOUCH", str(rig.work / owned[0] / "x"))
+        (rig.work / owned[0]).mkdir(parents=True, exist_ok=True)
+        res, ex = rig.run()
+        assert res.ok and ex.last_outcome.class_word == "success"
+
+
+def test_a_planted_sign_in_is_neither_read_nor_copied_and_no_credential_variable_is_added(rig: Rig):
+    # EAG-AC19, AGC-AC7
+    home = rig.tmp / "home"
+    home.mkdir()
+    canary = "canary-" + "7f3a9c"
+    (home / "signin.json").write_text(canary, encoding="utf-8")
+    before = (home / "signin.json").stat().st_mtime_ns
+    res, _ = rig.run()
+    assert res.ok
+    seen = rig.logged()
+    assert set(seen["env"]) <= set(os.environ) | {"TEMPERGRAPH_SESSION_KEY"}
+    assert canary not in json.dumps(seen)
+    assert [p.name for p in home.iterdir()] == ["signin.json"]
+    assert (home / "signin.json").stat().st_mtime_ns == before
+    for p in rig.sessions.rglob("*"):
+        if p.is_file():
+            assert canary not in p.read_text(encoding="utf-8", errors="replace")
+
+
+def test_a_judge_is_refused(rig: Rig):
+    # EAG-B3 (the executor runs no judge)
+    from tempergraph.contracts import ViewSet
+
+    res = rig.executor().run_judge(rig.request(kind="judge"), ViewSet(), EventSink())
+    assert (res.ok, res.error_kind) == (False, "refused")

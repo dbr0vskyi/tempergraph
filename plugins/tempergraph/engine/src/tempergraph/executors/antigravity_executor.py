@@ -1,0 +1,186 @@
+"""The `antigravity` executor: one read-only `agy` session for a step (EAG-B1, EAG-B2, EAG-B12, EAG-B24, EAD-B1,
+EAD-B13, EAD-B14, AGO-B1, AGO-B22, EAM-B1 to EAM-B7).
+
+The executor is registered only for a run whose operator chose it (`optin.py`); the launch goes through the shared
+launcher and adds and sets no credential, config home or `HOME` variable (AGC-B17, EAG-B11). The arguments come from
+`antigravity_command`, the model from `antigravity_models`, the end of the session from `antigravity.classify_outcome`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from collections.abc import Mapping
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from tempergraph.contracts import (
+    Capabilities,
+    Event,
+    EventSink,
+    ProbeReport,
+    SessionRequest,
+    SessionResult,
+    ViewSet,
+)
+from tempergraph.executors import antigravity as agy
+from tempergraph.executors import antigravity_models as models
+from tempergraph.executors.antigravity_command import CommandRefusal, antigravity_command
+from tempergraph.executors.capabilities import ANTIGRAVITY
+from tempergraph.executors.launcher import LaunchSpec, StopRequest, launch, run_probe
+from tempergraph.executors.session import build_result, process_cause, summarize
+from tempergraph.git import Fingerprint, fingerprint
+
+NAME = "antigravity"
+BINARY = "agy"
+LISTING_ARGS = ("models",)
+NOT_SHIPPED = "not_shipped"
+WRITING = frozenset({"edit", "write", "shell"})
+MARKS_KEPT = 64
+_VERSION_RE = re.compile(r"(\d+\.\d+\.\d+)")
+
+
+def user_line(prompt: str) -> bytes:
+    """The one line of standard input: the prompt as the tool's user line (AGC-B1)."""
+    return (json.dumps({"event": "user", "message": {"content": prompt}}) + "\n").encode("utf-8")
+
+
+def weaker_line(unenforced: tuple[str, ...]) -> str:
+    """EAD-B6: one line that names the executor and holds every entry of the `unenforced` list."""
+    return f"{NAME}: " + "; ".join(unenforced)
+
+
+def _without_owned(fp: Fingerprint, owned: tuple[str, ...]) -> Fingerprint:
+    if not owned or fp.manifest:
+        return fp
+    lines = [ln for ln in fp.status.splitlines() if not any(ln[3:].startswith(p) for p in owned)]
+    return replace(fp, status="\n".join(lines))
+
+
+def _refused(text: str) -> SessionResult:
+    return SessionResult(ok=False, error_kind="refused", text=text)
+
+
+class AntigravityExecutor:
+    name = NAME
+
+    def __init__(self, *, binary: str | None = None, bindings: Mapping[str, str] | None = None,
+                 stop: StopRequest | None = None, grace_s: float = 10.0) -> None:
+        self._binary = binary
+        self._bindings = dict(bindings or {})
+        self._probe: ProbeReport | None = None
+        self.stop = stop
+        self.grace_s = grace_s
+        self.last_outcome: agy.Outcome | None = None
+        self._marks: dict[int, tuple[SessionResult, dict[str, Any]]] = {}
+
+    # -- declarations ---------------------------------------------------------------------------
+
+    def capabilities(self) -> Capabilities:
+        return replace(ANTIGRAVITY, version=self._probe.version if self._probe else "")
+
+    def probe(self) -> ProbeReport:
+        path = self._binary if self._binary and Path(self._binary).is_file() else shutil.which(self._binary or BINARY)
+        if path is None:
+            self._probe = ProbeReport(ok=False, reason="missing")
+            return self._probe
+        ver = run_probe([path, "--version"])
+        found = _VERSION_RE.search(ver.stdout)
+        if ver.exit_code != 0 or found is None:
+            self._probe = ProbeReport(ok=False, reason="version_unreadable", path=path)
+            return self._probe
+        listing = run_probe([path, *LISTING_ARGS])
+        names = models.parse_listing(listing.stdout) if listing.exit_code == 0 else ()
+        facts = {"listing": names}
+        if listing.exit_code is None:
+            self._probe = ProbeReport(ok=False, reason="probe_failed", version=found.group(1), path=path, facts=facts)
+        elif listing.exit_code != 0:
+            self._probe = ProbeReport(ok=False, reason="signed_out", version=found.group(1), path=path, facts=facts)
+        else:
+            self._probe = ProbeReport(ok=True, version=found.group(1), path=path, facts=facts)
+        return self._probe
+
+    def _report(self) -> ProbeReport:
+        return self._probe if self._probe is not None else self.probe()
+
+    # -- runs -----------------------------------------------------------------------------------
+
+    def run_judge(self, req: SessionRequest, views: ViewSet, sink: EventSink) -> SessionResult:
+        return _refused("the antigravity executor runs no judge")
+
+    def run_step(self, req: SessionRequest, sink: EventSink) -> SessionResult:
+        report = self._report()
+        if not report.ok:
+            return _refused(f"antigravity is not usable: {report.reason}")
+        if set(req.tools) & WRITING or any(t.startswith(("mcp:", "skill:")) or t == "subagent" for t in req.tools):
+            return _refused("the antigravity executor runs read-only steps only")
+        listing = tuple(report.facts.get("listing", ()))
+        asked = self._bindings.get(req.alias) or models.default_binding(req.alias)
+        passed: str | None = None
+        if asked is not None:
+            effort = req.options.effort
+            passed = models.with_effort(asked, effort)
+            refusal = models.check_model(asked, listing) or (models.check_effort(asked, effort, listing)
+                                                             if effort else None)
+            if refusal is not None:
+                return _refused(f"{refusal.code}: {refusal.reason}")
+        command = antigravity_command(capabilities=req.tools, shell_prefixes=req.commands,
+                                      in_worktree=req.in_engine_worktree, read_only=True,
+                                      requires_confinement=False, workspace=str(req.workdir), model=passed,
+                                      effort=None, print_timeout=req.timeout_s)
+        if isinstance(command, CommandRefusal):
+            return _refused(f"{command.code}: {command.reason}")
+        return self._launch(req, sink, report, [report.path, *command.arguments], command.unenforced, asked)
+
+    def _launch(self, req: SessionRequest, sink: EventSink, report: ProbeReport, argv: list[str],
+                unenforced: tuple[str, ...], asked: str | None) -> SessionResult:
+        owned = ANTIGRAVITY.launcher_owned_paths
+        before = _without_owned(fingerprint(req.workdir), owned)
+        err_log = req.session_dir / "stderr.log" if req.session_dir is not None else None
+        skip = err_log.stat().st_size if err_log is not None and err_log.exists() else 0
+        reading = agy.Reading()
+
+        def parse(line: bytes) -> list[Event]:
+            one = agy.read_line(line)
+            reading.events.extend(one.events)
+            reading.unknown.extend(one.unknown)
+            return one.events
+
+        spec = LaunchSpec(argv=argv, stdin_payload=user_line(req.prompt), workdir=req.workdir, timeout_s=req.timeout_s,
+                          idle_s=req.idle_s, session_key=req.session_key, session_dir=req.session_dir,
+                          grace_s=self.grace_s)
+        raw = launch(spec, parse, sink, stop=req.stop or self.stop)
+        first_error = None
+        if err_log is not None and err_log.exists():
+            with err_log.open("rb") as f:
+                f.seek(skip)
+                first_error = f.readline()
+        outcome = agy.classify_outcome(reading, raw.exit_code, first_error, raw.stop_reason, req.tools)
+        after = _without_owned(fingerprint(req.workdir), owned)
+        if before != after:  # EAD-B14: no step tool is enforced here, so the workspace itself is compared
+            outcome = agy.workspace_changed(outcome)
+        self.last_outcome = outcome
+        summary = summarize(raw.events, raw.duration_s)
+        res = build_result(raw, summary, cli_version=report.version, argv=argv, applied=(),
+                           infra=outcome.infra_cause or process_cause(raw), error_kind=outcome.error_kind,
+                           ok=outcome.ok, usage_limit=outcome.usage_limit,
+                           usage_limit_resets_at=outcome.usage_limit_resets_at)
+        if outcome.denied:
+            res.denied = outcome.denied
+        marks: dict[str, Any] = {NOT_SHIPPED: True, "weaker": weaker_line(unenforced)}
+        if asked is not None:
+            marks.update(models.model_record(asked, summary.model))
+        elif summary.model:
+            marks["ran_model"] = summary.model
+        self._marks[id(res)] = (res, marks)
+        while len(self._marks) > MARKS_KEPT:
+            self._marks.pop(next(iter(self._marks)))
+        return res
+
+    def session_marks(self, res: SessionResult) -> dict[str, Any]:
+        """What a session record and the status hold beside the result: `not_shipped`, the weaker line, the model the
+        stream reported and, for a family that differs from the asked one, `family_mismatch` (EXI-B36, EAD-B8, EAM-B7)."""
+        held = self._marks.get(id(res))
+        return dict(held[1]) if held is not None and held[0] is res else {NOT_SHIPPED: True}
