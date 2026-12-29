@@ -940,3 +940,11 @@ def test_wsp_ac36_a_step_in_place_that_reads_is_denied_the_state_root_and_reads_
     assert flag(argv, "--allowedTools") == "Read(./**),Bash(git status *)"
     assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree"
     assert [c.ok for c in wt.tool_calls] == [False]
+
+
+def test_grd_ac15_a_judge_with_a_command_tool_gets_only_read_deny_rules(tmp_path: Path) -> None:  # GRD-AC15 (GRD-B16)
+    # the deny rule governs the file tools: none names the command tool, which is offered as the views gave it
+    deny = [_read_rule(tmp_path / "state")]
+    argv = judge_argv(ViewSet(tools=("Read", "Grep", "Glob", "Bash")), "opus", isolated=False, deny=deny)
+    blocked = flag(argv, "--disallowedTools").split(",")
+    assert blocked == ["mcp__*", *deny] and not [r for r in blocked if r.startswith("Bash")]

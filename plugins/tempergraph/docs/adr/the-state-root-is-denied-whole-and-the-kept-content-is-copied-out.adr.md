@@ -74,6 +74,7 @@ We will deny a session in a folder that holds the state root the whole state roo
 ## Consequences
 
 - The launch's deny set is one rule, whatever the store holds.
+- The rule governs the file tools. A command a session is granted can open a file the rule does not name: a step with a shell ([WSP-B25](../specs/workspace-and-concurrency.spec.md)) and a judge whose views hold a command tool ([GRD-B16](../specs/independence-guard.spec.md)); the shipped packages grant their judges none.
 - A launch whose request names kept content in a folder holding the state root makes and removes a copy, for a judge and for a step.
 - A step in place loads its plugin from the copy, so a path its skills name as the plugin root is the copy's.
 - The live row of [GRD-AC16](../specs/independence-guard.spec.md) shows the one rule, a folder made after the launch and a read of the copy.
