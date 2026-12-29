@@ -190,3 +190,36 @@ def test_a_resume_a_retry_and_a_rerun_keep_the_executor_and_the_marks_carry_EXI_
     assert getattr(again, "exit_code", None) is ExitCode.FINISHED, getattr(again, "message", again)
     assert len([r for r in agent_runs(repo, "T-3") if r.get("not_shipped")]) >= 1
     assert len(rig.calls()) > before
+
+
+# -- the change note, the guide and the criteria of the change (EAD-AC1, AC 8, AC 9) ----------------------------------
+
+ENGINE = Path(__file__).resolve().parents[1]
+REPO = ENGINE.parents[2]
+NOTES = ENGINE / "src" / "tempergraph" / "data" / "changelog" / "0.14.0.json"
+GUIDE = REPO / "plugins" / "tempergraph" / "docs" / "guides" / "running-workflows.guide.md"
+PLAN = REPO / "docs" / "plans" / "ag4.plan.md"
+
+
+def test_the_change_note_and_the_guide_section_say_how_to_choose_antigravity_EAD_AC1_AC_8() -> None:
+    entries = json.loads(NOTES.read_text(encoding="utf-8"))["entries"]
+    mine = [e for e in entries if {"EXI-AC19", "EAD-AC1", "EAD-AC10", "EAM-AC1"} <= set(e["proof"])]
+    assert len(mine) == 1
+    (entry,) = mine
+    assert entry["kind"] == "behaviour" and entry["audience"] == "operator"
+    assert entry["migrate"]["action"] and entry["migrate"]["reason"]
+    assert 0 < len(entry["line"].split()) <= 25
+    guide = GUIDE.read_text(encoding="utf-8")
+    assert "## Run one reading unit on `antigravity`" in guide
+    assert "workspace_changed" in guide and "1.6.0" in guide
+
+
+def test_every_criterion_the_plan_lists_is_carried_by_a_test_AC_9() -> None:
+    import re
+    text = PLAN.read_text(encoding="utf-8")
+    rows = [ln for ln in text.split("## 2. Phases")[0].splitlines() if ln.startswith("| R")]
+    wanted = {m for ln in rows for m in re.findall(r"\b[A-Z]{3}-AC\d+\b", ln)}
+    assert wanted
+    suite = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (ENGINE / "tests").rglob("*.py"))
+    missing = sorted(i for i in wanted if i not in suite and i.replace("-", "_") not in suite)
+    assert not missing, missing

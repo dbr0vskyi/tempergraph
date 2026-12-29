@@ -154,6 +154,24 @@ A rerun is a new run linked to the old one, starting at the step you name. It as
 
 `resume`, a rewind (`resume --decision rewind:<step>`) and `rerun` never change the task: given a request, `--input`, `--continues`, `--changed` or `--left-out`, or when the request file has changed since the start, they exit 2 and write nothing. To adjust a task, start a new thread with `run --continues`.
 
+## Run one reading unit on `antigravity`
+
+```sh
+tempergraph run <workflow> --check --set <unit>.executor=antigravity
+```
+
+An operator can move one unit onto the Antigravity tool (`agy`) with `--set <unit>.executor=antigravity`, a profile, or a `defaults`/`overrides` entry in a settings file. Workflow data, an alias or the engine's defaults cannot choose it: they get exit 2 as an unknown executor. With no such setting nothing starts or probes `agy`. It is not a shipped executor, and the run's record and `status --detail` say so. A rerun, a resume and a retry stay on it.
+
+It admits only a step that declares reading capabilities. A unit's check and judge run on their own executor. `check` refuses, at exit 2 and before any spend, with one closed word and a line of what to do:
+
+- `not_read_only` and `capability_unmapped`: a writing, shell or unmapped capability.
+- `restricts_judge_tools`: a judge, reader or re-read on `agy`.
+- `confinement_unavailable`: the step requires confinement to the workspace.
+- `missing` and `signed_out`: the tool is not installed or is signed out.
+- `model_unlisted`, `effort_unlisted` and `model_family`: the model or effort is not in the tool's listing, or is not a Gemini model.
+
+What is weaker is named in one line in the check output, in each session record and in the unit's status entry: reads outside the workspace are not blocked, and each tool the launch cannot deny is listed. The size names `small`, `medium` and `large` bind to listed Gemini models, the effort is the suffix of the model name, and the model the stream reports is recorded; a session on another family is marked `family_mismatch`. The engine compares the workspace before and after the session, and a changed file fails the session with the class `workspace_changed`. The tested version is 1.6.0; another version warns and names the range.
+
 ## Cost and supervision
 
 ```sh
