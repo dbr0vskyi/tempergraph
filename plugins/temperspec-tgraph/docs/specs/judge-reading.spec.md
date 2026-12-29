@@ -6,7 +6,7 @@ What each judge of the temperspec workflow is told to read and to cite before it
 
 ## Depends on
 
-- `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: how a judge marks a grade that rests on a place it did not open (JDG-B16), and when the engine re-reads a marked judgement (JDG-B17)
+- `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: how a judge marks a grade that rests on a place it did not open (JDG-B16), when the engine re-reads a marked judgement (JDG-B17) and the verdict that a failing grade derives (JDG-B13)
 - `../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md`: the statement a judge may put in a criterion's row and the grade it leaves as it is (CNM-B1, CNM-B4)
 - `gap-finding-check.spec.md`: what the check of a gap's reading settles before its judge (GFC-B2 to GFC-B6)
 - `judge-places.spec.md`: the places that the code gate's evidence gives as settled by the check or as read by a reader (JPL-B8, JPL-B9)
@@ -15,6 +15,10 @@ What each judge of the temperspec workflow is told to read and to cite before it
 - `regeneration.spec.md`: which changed files were written by the regeneration unit alone (RGN-B13)
 - `review-findings.spec.md`: the section `Examined` of the findings document (RVF-B9)
 - `review-verdict.spec.md`: who decides whether a blocking finding remains (RBV-B4)
+
+## Does not own
+
+- What the judge opens of the files of rows, the tests and the related specs that the evidence lists as places, and the reader's result that stands for a reading of a place: `judge-places.spec.md`
 
 ## Behaviours
 
@@ -175,6 +179,14 @@ WHEN the judge of the reading of a gap is briefed THE workflow SHALL tell it tha
 - GIVEN the brief of the judge of the reading of a gap WHEN it is read THEN it says that the check has settled the existence of each cited file, the range and the ids of each citation and the unread places that could be opened
 - GIVEN the same brief WHEN it is read THEN it says that the judge decides whether the cited lines say what the finding claims and whether the finding answers the gap, and keeps the instruction to mark a grade that fails only for a place the judge did not open (JRD-B9)
 
+### JRD-B24 The judge counts the edited specs and listed files it has read before it answers
+
+WHEN the code gate briefs its judge THE code gate SHALL tell the judge, before it ends its answer, to count how many of the edited specs and of the listed source files up to the reading budget it has read, a reader's result for one of them counting as a reading ([JPL-B9](judge-places.spec.md)), and to read each one it has not read.
+
+- GIVEN the brief of the code gate's judge WHEN it is read THEN it gives the reason for the count: a PARTIAL for a file the judge did not read sends the code step back, or the run into a pause, with nothing for the step to repair ([JDG-B13](../../../tempergraph/docs/specs/judge-and-verdict.spec.md))
+- GIVEN 2 edited specs, a change that touches 80 source files with a reading budget of 10 files, and a judge that has read 1 of the specs and 9 of the first 10 files WHEN it follows its brief THEN it reads the other spec and the tenth file before it ends its answer, counts none of the other 70 files, and grades a criterion that rests on one of them as JRD-B4 says
+- GIVEN a listed file within the reading budget whose reader's result the judge's input holds, and another within it of which the judge saw only lines a search printed WHEN the judge counts what it has read THEN it counts the first as read and not the second (JPL-B9, JRD-B8)
+
 ## Acceptance criteria
 
 - JRD-AC1 (JRD-B1): The check evidence of the code gate for a change that touches source files of 120, 80 and 30 changed lines, one Markdown document and one file that only the regeneration unit's commit changed lists exactly the three source files, in the order of 120, 80 and 30 lines, each with its count, and states 230 changed source lines
@@ -201,3 +213,4 @@ WHEN the judge of the reading of a gap is briefed THE workflow SHALL tell it tha
 - JRD-AC23 (JRD-B21): The brief of the judge of the review gate tells the judge to open with the read tool the file that each item of `Examined` names before it counts the item, and to count no item whose file it cannot open
 - JRD-AC24 (JRD-B22): The brief of the judge of the review gate holds no instruction to grade `ts-rev-blockers`, to list blocking findings or to name a step, and tells the judge to take each criterion the check verified from the check's finding
 - JRD-AC25 (JRD-B23): The brief that the judge of the reading of a gap is given in a fixture run tells the judge that the check has settled the existence of each cited file, the range and the ids of each citation and the unread places that could be opened, and that the judge decides whether the cited lines say what the finding claims and whether the finding answers the gap
+- JRD-AC26 (JRD-B24): The brief of the code gate's judge tells the judge, before it ends its answer, to count how many of the edited specs and of the listed source files up to the reading budget it has read, to count a reader's result as a reading and to read each one it has not read, and gives the reason that a PARTIAL for a file the judge did not read sends the code step back, or the run into a pause, with nothing for the step to repair, and the prompt of the judge in a fixture run holds that text
