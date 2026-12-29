@@ -1,5 +1,5 @@
 {
-  "proves": "AGC-AC4",
+  "proves": "AGC-AC4 AGC-AC9",
   "arguments": [
     "--input-format", "stream-json",
     "--output-format", "stream-json",
