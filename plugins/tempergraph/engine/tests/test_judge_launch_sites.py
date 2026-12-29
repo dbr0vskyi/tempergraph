@@ -265,7 +265,7 @@ def _state_fixture(repo: Path) -> tuple[Path, Path]:
 
 def _launch(tmp: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path, views: ViewSet,
             calls: list[Any] = (), session: bool = True, scenario: dict[str, Any] | None = None,
-            **kw: Any) -> tuple[list[str], list[str] | None, Any]:
+            key: str = "k", **kw: Any) -> tuple[list[str], list[str] | None, Any]:
     """`run_judge` against the scripted stand-in; returns the argv, what the last Grep/Glob listed and the result.
     An item of `calls` is a `(tool, path)` pair, a `(tool, path, save)` triple or a raw scenario line (`make`)."""
     tmp.mkdir(parents=True, exist_ok=True)
@@ -278,8 +278,8 @@ def _launch(tmp: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path,
             lines.append({"call": {"tool": c[0], "path": c[1], "id": f"c-{n}", "save": str(c[2] if len(c) > 2 else saved)}})
     S.fake_claude(tmp, monkeypatch, {"record": str(rec), "lines": [*lines, S.text("ok"), S.result()], **(scenario or {})})
     work.mkdir(parents=True, exist_ok=True)
-    req = SessionRequest(kind="judge", prompt="p", workdir=work, alias="medium", session_key="k",
-                         session_dir=state / "runs" / "w" / "t" / "sessions" / "k" if session else None, **kw)
+    req = SessionRequest(kind="judge", prompt="p", workdir=work, alias="medium", session_key=key,
+                         session_dir=state / "runs" / "w" / "t" / "sessions" / key if session else None, **kw)
     res = ClaudeExecutor(bindings=BindingTable()).run_judge(req, views, EventSink())
     listed = json.loads(saved.read_text()) if saved.exists() else None
     return (list(json.loads(rec.read_text())["argv"]) if rec.exists() else []), listed, res
@@ -571,3 +571,26 @@ def test_grd_ac15_a_judge_launched_where_no_state_root_can_be_found_gets_no_rule
     state, _ = _state_fixture(repo)
     argv, _, res = _launch(tmp_path / "n", monkeypatch, repo, state, ViewSet(tools=RULES), session=False)
     assert res.ok and argv != [] and _denies(argv) == []
+
+
+def test_grd_ac12_a_child_units_judge_keeps_its_own_threads_plugin_folders_in_place_and_in_a_worktree(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC12 (GRD-B13), task AC 2: the key of a child unit's judge holds a folder (`child/unit.1.judge`), so its
+    # session folder is one level deeper; the thread is still found, so the own plugin folder
+    # is named in a worktree, another thread's content is not, and in place the copy is named
+    state, held = _state_fixture(repo)
+    (held / ".registered-from").write_text(str(tmp_path / "registered"))  # the sidecar that marks a held folder
+    other = state / "runs" / "w" / "other" / "content" / "pkg"
+    write(other, ".claude-plugin/plugin.json", {"name": "pkg"})
+    key = "child/unit.1.judge"
+    (state / "runs" / "w" / "t" / "sessions" / "child").mkdir(parents=True, exist_ok=True)
+    argv, _, _ = _launch(tmp_path / "wt", monkeypatch, tmp_path / "worktree", state, ViewSet(tools=RULES), key=key,
+                         plugin_dir=held)
+    assert _denies(argv) == [] and allowed(argv) == ["Read(./**)", read_rule(held)]
+    argv, _, _ = _launch(tmp_path / "wt2", monkeypatch, tmp_path / "worktree", state, ViewSet(tools=RULES), key=key,
+                         plugin_dir=other)
+    assert allowed(argv) == ["Read(./**)"]
+    argv, _, _ = _launch(tmp_path / "ip", monkeypatch, repo, state, ViewSet(tools=RULES), key=key, plugin_dir=held)
+    assert _denies(argv) == [read_rule(state)]
+    names = [r for r in allowed(argv) if r != "Read(./**)"]
+    assert len(names) == 1 and str(state) not in names[0]  # the copy outside the state root, not the held folder

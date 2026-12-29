@@ -297,7 +297,8 @@ def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
     work = req.workdir.resolve()
     records = Path(req.session_dir).resolve() if req.session_dir is not None else None
     state = _state_root_of(req)
-    own = records.parents[1] / "content" if records is not None and len(records.parents) > 1 else None
+    thread = _thread_folder(records)
+    own = thread / "content" if thread is not None else None
     plugin = Path(req.plugin_dir).resolve() if req.plugin_dir is not None else None
 
     def kept(d: Path) -> bool:
@@ -314,13 +315,23 @@ def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
     return [d for d in plugins if kept(d)], [Path(d) for d in req.read_roots if kept(Path(d))]
 
 
+def _thread_folder(records: Path | None) -> Path | None:
+    """The run folder `<root>/runs/<workflow>/<task>` of a session folder `<run folder>/sessions/<key>`, whose key may
+    hold folders of its own (a child unit's `child/unit.1.judge`): the outermost `sessions` folder under a `runs` one."""
+    if records is None:
+        return None
+    for parent in reversed(records.parents):
+        if parent.name == "sessions" and len(parent.parents) > 3 and parent.parents[2].name == "runs":
+            return parent.parent
+    return None
+
+
 def _state_root_of(req: SessionRequest) -> Path | None:
     """The state root, from the session's folder `<root>/runs/<workflow>/<task>/sessions/<key>` (LOS-B9); with no such
     folder, the state root of the working folder when it exists (GRD-B16: the calibration and the proposal judge)."""
-    if req.session_dir is not None:
-        parts = Path(req.session_dir).resolve().parents
-        if len(parts) > 4 and parts[0].name == "sessions" and parts[3].name == "runs":
-            return parts[4]
+    thread = _thread_folder(Path(req.session_dir).resolve()) if req.session_dir is not None else None
+    if thread is not None:
+        return thread.parents[2]
     from tempergraph.store.layout import NotInRepository, state_root_path
 
     try:
