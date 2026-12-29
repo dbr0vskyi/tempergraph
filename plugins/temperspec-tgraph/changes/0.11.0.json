@@ -109,6 +109,27 @@
       "line": "A reading now names the search behind a claim that nothing exists, and writes only what it opened when it searched less.",
       "group": "Reading a gap",
       "note": "The brief of a reading session, on its first attempt and on a retry, now tells the session to search the claim's own words and other names for the same thing across every kind of file before it writes that nothing exists, that something is the only one or that a thing lacks a part, and to read around each hit. It names the terms and folders it searched in the sentence of the claim, and when it searched less it writes what the files it opened show. The step that stops the reading now waits until these claims have passed that rule."
+    },
+    {
+      "id": "E0.11.0-6",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the expand prompt tells the step which rows' files to open, that a read of part of a file counts and a search never does, and to find lines by a search and read them",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt and its tests change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "SRC-AC6",
+        "SRC-AC19",
+        "SRC-AC20"
+      ],
+      "line": "The expand step now finds the lines each row needs with a search and reads those, so it opens every file its check asks for.",
+      "group": "Code gate and outcome gate",
+      "note": "The expand prompt now tells the step to open, with the read tool, each existing file of a row it writes and of a row it leaves as it is whose Completed cell is empty, whether or not its visit names a row. A read of part of a file counts as opening it in any session of the visit, and a search of a file never does. The step finds the lines a row needs with a search and reads those lines, because a file read whole for one row can leave no room for the files of the rows after it."
     }
   ],
   "release": {
