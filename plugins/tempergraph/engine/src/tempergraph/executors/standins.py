@@ -118,5 +118,9 @@ class ScriptedExecutor:
 
 
 def standin(name: str, **kw: object) -> ScriptedExecutor:
-    """A stand-in carrying the declared capability set of executor ``name``."""
+    """A stand-in carrying the declared capability set of executor ``name``.
+
+    The declared `claude` set has `denies_judge_paths` true (its launch carries the deny rules, GRD-B16), so a
+    stand-in `claude` starts a run in place as the real executor does; the other three declared sets have it false.
+    """
     return ScriptedExecutor(caps=DECLARED[name], **kw)  # type: ignore[arg-type]
