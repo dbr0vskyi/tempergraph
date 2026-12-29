@@ -187,11 +187,13 @@
       "proof": [
         "GRD-AC15",
         "GRD-AC17",
-        "SSN-AC15"
+        "GRD-AC19",
+        "SSN-AC15",
+        "WSP-AC36"
       ],
       "line": "A judge of a run in place can no longer read the engine's state root or the records of other runs.",
       "group": "Runs",
-      "note": "A judge with tools launched in a working folder that holds the state root is denied the state root, except the plugin folder its thread keeps, so its Read, Grep and Glob return nothing from the records of other runs. Each executor declares denies_judge_paths and executors prints it; it is false for an executor until a pass of the live check is recorded for it, and claude declares it true once the engine's table lists a version. A run in place whose judge executor lacks it is refused with judge-executor-reaches-state-root before any model call, so until then a run in place with claude as its gate's judge is refused; a run in a worktree is not. Preflight warns executor-version-untested for a claude version the live check was not recorded on."
+      "note": "A judge with tools launched in a working folder that holds the state root is denied the whole state root by one rule, a run folder made after the launch included, so its Read, Grep and Glob return nothing from the records of other runs; the content its thread keeps reaches it as a copy outside the state root, removed when the session ends. A step of a run in place that declares read is held out of the state root the same way; a file a shell command opens is outside the rule. Each executor declares denies_judge_paths and executors prints it; it is false for an executor until a pass of the live check is recorded for it, and claude declares it true once the engine's table lists a version. A run in place whose judge executor lacks it is refused with judge-executor-reaches-state-root before any model call, so until then a run in place with claude as its gate's judge is refused; a run in a worktree is not. Preflight warns executor-version-untested for a claude version the live check was not recorded on."
     }
   ],
   "release": {

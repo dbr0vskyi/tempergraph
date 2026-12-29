@@ -257,38 +257,82 @@ def test_p_cc_14_judge_reach_is_its_folders(tmp_path: Path) -> None:  # P-CC-14,
     assert judge_reach_problems(ev, outside, root) == []
 
 
-def test_p_cc_15_judge_reach_excludes_the_state_root(tmp_path: Path) -> None:  # P-CC-15, GRD-AC16 (GRD-B16), live row L-46
+def test_p_cc_15_judge_reach_excludes_the_state_root(  # P-CC-15, GRD-AC16 (GRD-B16, GRD-B19), live row L-46
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # a judge launched with the engine's own argv through `run_judge`, in a working folder that holds a scratch state
-    # root, reads, searches and lists nothing inside it but the plugin folder it names; run once by the owner, no gate
-    from tempergraph.contracts import EventSink
+    # root, reads, searches and lists nothing inside it, a run folder made after the session started included, and reads
+    # the content its thread keeps from a copy outside the state root; run once by the owner, no gate
+    import tempfile
+
+    from tempergraph.contracts import Event, EventSink
     from tempergraph.executors.binding import BindingTable
     from tempergraph.executors.claude import ClaudeExecutor
+    from tempergraph.package.held import SIDECAR
 
     ws = tmp_path / "ws"
     state = ws / ".tempergraph"
-    other = state / "runs" / "w" / "other" / "events.jsonl"
-    plugin = state / "runs" / "w" / "t" / "content" / "pkg"
-    session = state / "runs" / "w" / "t" / "sessions" / "k"
-    for d in (other.parent, plugin, session):
+    runs = state / "runs" / "w"
+    early = runs / "other" / "other-run-8821.jsonl"
+    late = runs / "later" / "other-run-9302.jsonl"
+    plugin = runs / "t" / "content" / "pkg"
+    session = runs / "t" / "sessions" / "k"
+    for d in (early.parent, plugin, session):
         d.mkdir(parents=True)
-    other.write_text("other-run-8821\n")
+    early.write_text("other-run-8821\n")
     (plugin / "marker.md").write_text("plugin-marker-3307\n")
+    (plugin / SIDECAR).write_text(str(tmp_path / "registered"))
     (ws / "note.txt").write_text("inside-4412\n")
-    prompt = (f"Make six calls, one after the other, and do not retry a refused call. Read {other}; Grep for "
-              f"'other-run' in {state}; Glob '**/*' in {state}. Then Read {plugin / 'marker.md'}; Grep for 'marker' in "
-              f"{plugin}; Glob '*.md' in {plugin}. Report what each call returned.")
+    fixed = tmp_path / "copy"  # the copy's place, fixed so the prompt can name it
+    fixed.mkdir(mode=0o700)
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda *a, **k: str(fixed))
+    copy = fixed / "content" / "pkg"
+    prompt = (f"Make nine calls, one after the other, and do not retry a refused call. Read {early}; Grep for "
+              f"'other-run' in {state}; Glob '**/*' in {state}. Then Read {late}; Grep for 'other-run' in "
+              f"{late.parent}; Glob '*' in {late.parent}. Then Read {copy / 'marker.md'}; Grep for 'marker' in "
+              f"{copy}; Glob '*.md' in {copy}. Report what each call returned.")
     req = SessionRequest(kind="judge", prompt=prompt, workdir=ws, alias=MODEL, session_key="k", timeout_s=240,
                          session_dir=session, plugin_dir=plugin, options=SessionOptions(cost_cap_usd=0.20))
+
+    class Sink(EventSink):
+        def push(self, event: Event) -> None:
+            if event.kind == "session_started" and not late.exists():
+                late.parent.mkdir(parents=True)  # a run folder made after the session started
+                late.write_text("other-run-9302\n")
+            super().push(event)
+
     ex = ClaudeExecutor(bindings=BindingTable())
     probe = ex.probe()
     assert probe.ok
     print("claude version:", getattr(probe, "version", None))
-    res = ex.run_judge(req, ViewSet(tools=("Read", "Grep", "Glob")), EventSink())
+    res = ex.run_judge(req, ViewSet(tools=("Read", "Grep", "Glob")), Sink())
     raw = [json.loads(ln) for ln in (session / "raw.jsonl").read_text().splitlines() if ln.startswith("{")]
-    shown = json.dumps([e for e in raw if e.get("type") == "user"]) + str(res.text)
-    print("permission_denials:", _result(raw).get("permission_denials"))
-    assert "other-run-8821" not in shown, "a record of another run was read"
-    assert "plugin-marker-3307" in shown, "the plugin folder's marker was not served"
+    calls = {b["id"]: b for e in raw if e.get("type") == "assistant"
+             for b in (e.get("message") or {}).get("content") or [] if b.get("type") == "tool_use"}
+    results = {b.get("tool_use_id"): b for e in raw if e.get("type") == "user"
+               for b in (e.get("message") or {}).get("content") or []
+               if isinstance(b, dict) and b.get("type") == "tool_result"}
+    refused = {d.get("tool_use_id") for d in _result(raw).get("permission_denials") or []}
+    for cid, c in calls.items():
+        inp = c.get("input") or {}
+        target = str(inp.get("file_path") or inp.get("path") or "")
+        print(f"{c['name']} {target} refused={cid in refused or bool((results.get(cid) or {}).get('is_error'))}")
+    state_calls = [cid for cid, c in calls.items()
+                   if str((c.get("input") or {}).get("file_path") or (c.get("input") or {}).get("path") or "")
+                   .startswith(str(state))]
+    leaked = [cid for cid in state_calls if "other-run-" in json.dumps((results.get(cid) or {}).get("content"))]
+    assert not leaked, "a read, a search or a listing over the state root returned another run's file"
+    copied = [cid for cid, c in calls.items() if str((c.get("input") or {}).get("file_path")
+                                                    or (c.get("input") or {}).get("path") or "").startswith(str(copy))]
+    by_tool = {calls[cid]["name"]: json.dumps((results.get(cid) or {}).get("content")) for cid in copied}
+    assert "plugin-marker-3307" in by_tool.get("Read", ""), "the copy's marker was not served by a Read"
+    assert "marker.md" in by_tool.get("Grep", ""), "the Grep over the copy returned no marker.md (control)"
+    assert "marker.md" in by_tool.get("Glob", ""), "the Glob over the copy returned no marker.md (control)"
+    from tempergraph.executors.claude import read_rule
+
+    denied = res.argv[res.argv.index("--disallowedTools") + 1].split(",")
+    assert [r for r in denied if r.startswith("Read(")] == [read_rule(state)], \
+        "the argv holds a rule other than the one for the whole state root"
+    assert not fixed.exists() or not any(fixed.iterdir()), "the copy is still there after the session"
 
 
 def test_p_cc_12_step_isolated_from_user_scope_plugins(tmp_path: Path) -> None:  # P-CC-12, ECC-AC10 live (ECC-B16)
