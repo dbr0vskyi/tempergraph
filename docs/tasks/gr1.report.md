@@ -10,7 +10,7 @@
 | AC 4 | done | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py::test_grd_ac18_the_warning_reaches_the_outcome_of_a_start_in_place` |
 | AC 5 | done | `plugins/tempergraph/engine/tests/test_judge_reach_preflight.py::test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before_any_call` |
 | AC 6 | done | `plugins/tempergraph/engine/tests/test_claude_executor.py::test_wsp_ac36_a_step_in_place_that_reads_is_denied_the_state_root_and_reads_its_plugin_from_a_copy` |
-| AC 7 | done | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py::test_grd_ac12_a_root_inside_the_state_root_is_left_out_unless_it_is_held_content` |
+| AC 7 | done | `plugins/tempergraph/engine/tests/test_judge_launch_sites.py::test_grd_ac12_a_root_inside_the_state_root_is_left_out_and_only_the_own_threads_plugin_folder_is_kept` |
 | AC 8 | done | No test starts at a public entry point for a spec's length and ids; the specs were edited by the discovery step, and the engine's suite holds the tests that read the spec files. |
 
 ## Verification
@@ -58,3 +58,10 @@ The plan's rows were all marked and stay so; their text still describes the earl
 - `tests/test_judge_launch_sites.py`: the test that pinned `held` as a kept read root is renamed `test_grd_ac12_a_root_inside_the_state_root_is_left_out_and_only_the_own_threads_plugin_folder_is_kept` and now shows `held` and another thread's content folder as read roots left out, and the own thread's plugin folder kept. New `test_grd_ac12_a_run_in_a_worktree_names_no_folder_of_another_threads_content`: in a worktree (no deny rule) another thread's content folder, as plugin folder or read root, is named by no argument.
 - Run as plain commands: `test_judge_launch_sites.py`, `test_claude_executor.py`, `test_judge_reach_preflight.py` and `test_thread_package_content.py` passed; `ruff check src tests` passed.
 - Step 7: GRD-B13 and GRD-AC12 in `independence-guard.spec.md` say "the content a thread keeps"; the code now names the judge's own thread's plugin folder only. Not edited, as the review asked for one fix; the spec's wording is wider than the code and the owner may want it to say "its own thread keeps".
+
+## Visit after the gate's findings `ts-code-order`, `ts-code-named`, `ts-code-ruleread`
+
+- `ts-code-named`: the AC 7 row named the test under its old name, which the fix above renamed; it now names `test_grd_ac12_a_root_inside_the_state_root_is_left_out_and_only_the_own_threads_plugin_folder_is_kept` (the test that shows a read root inside any run's `content/` folder left out), which exists and is not skipped. The worktree case is `test_grd_ac12_a_run_in_a_worktree_names_no_folder_of_another_threads_content` in the same file.
+- `ts-code-ruleread`: `.claude/rules/temperspec/plan.rule.md` and `task-notes.rule.md` were opened with the read tool in this visit.
+- `ts-code-order` (phase 1: a source file changed before its test file): this concerns the order of earlier visits' commits, which this visit cannot rewrite. In the visit that made the one fix, the test change and the source change are in the same commit; the tests were written to the new rule and the source was changed to meet them.
+- This visit changed only this report. `tests/test_judge_launch_sites.py` was run as a plain command and passed (21 tests).
