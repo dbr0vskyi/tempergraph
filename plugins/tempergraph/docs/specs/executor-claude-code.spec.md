@@ -224,5 +224,5 @@ WHEN a step launches THE executor SHALL deny each skill that `system/init` lists
 
 - Use `--input-format stream-json` for the prompt instead of plain stdin, to share framing with the Antigravity executor? Until answered: plain UTF-8 on stdin, then stdin closes; decided after P-CC-5. Owner: executor implementer.
 - Not built yet: probes P-CC-1 to P-CC-12 have not been confirmed on the owner's machine. Owner: engine owner.
-- Does a rejected `rate_limit_event` carry `resetsAt` in epoch seconds, as the recorded `allowed` events do? Until answered: read as seconds ([the research note](../research/what-a-claude-session-reports-when-its-usage-allowance-is-spent.rsrch.md)). Owner: engine owner.
-- Not built yet: the ECC-B3 proxy ran live only against a stand-in (L-33), not a real tracker or wiki server. Owner: engine owner.
+- Does a rejected `rate_limit_event` carry `resetsAt` in epoch seconds, as `allowed` events do? Until answered: read as seconds ([the research note](../research/what-a-claude-session-reports-when-its-usage-allowance-is-spent.rsrch.md)). Owner: engine owner.
+- Not built yet: the ECC-B3 proxy ran live only against a stand-in (L-33: a call ran under `dontAsk`), not a real tracker or wiki. Owner: engine owner.
