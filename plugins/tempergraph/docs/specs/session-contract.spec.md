@@ -148,7 +148,7 @@ WHEN the loop starts a session with no tools (a session review, the friction jud
 
 ### SSN-B18 An executor declares whether it holds a judge out of paths
 
-WHEN an executor declares its capabilities THE executor SHALL state `denies_judge_paths`, true only when a judge session it launches is refused every read, search and list of a path inside the state root outside the plugin folders its request names ([GRD-B16](independence-guard.spec.md)) and a live check of that refusal is recorded as passed for it ([EXI-B25](executor-interface.spec.md)).
+WHEN an executor declares its capabilities THE executor SHALL state `denies_judge_paths`, true only when a judge session it launches is refused every read, search and list of a path inside the state root, one made after the session starts included ([GRD-B16](independence-guard.spec.md)), and a live check of that refusal is recorded as passed for it ([EXI-B25](executor-interface.spec.md)).
 
 - GIVEN an executor whose live check of GRD-B16 has no recorded pass WHEN its capabilities are read THEN `denies_judge_paths` is false
 - GIVEN `claude` whose live check of GRD-B16 is recorded as passed on one version WHEN its capabilities are read THEN `denies_judge_paths` is true
