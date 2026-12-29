@@ -14,6 +14,12 @@ PROMPTS = ROOT / "prompts"
 SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ts-dis-narrow": ("discovery*.md", ("search for ids and names", "line ranges you need instead of whole files",
                                         "stop reading once each gap has its answer")),
+    "ts-dis-calls": ("discovery.md", ("allows only a few calls in an attempt",
+                                      "a call made before the hand-off exists lists only the missing hand-off and is "
+                                      "spent all the same",
+                                      "mend every failing finding of a call before you call the preview again",
+                                      "no call checks an edit made after your last call",
+                                      "after it mend only a finding that call listed and edit nothing else")),
     "ts-tri-preview": ("triage.md", ("after the note is written", "no failing finding",
                                      "its limit for the attempt", "changes nothing: the gate still grades the note")),
     "ts-dis-preview": ("discovery.md", ("after the last document and the hand-off are written",
@@ -108,6 +114,31 @@ def test_ts_dis_narrow_every_discovery_prompt_says_to_read_narrowly(tmp_path: Pa
 
 def test_ts_dis_preview_the_discovery_prompt_says_when_to_ask_the_preview(tmp_path: Path) -> None:  # ts-dis-preview
     _prove("ts-dis-preview", tmp_path)
+
+
+def test_ts_dis_calls_the_discovery_prompt_says_how_to_spend_the_few_calls(tmp_path: Path) -> None:
+    # ts-dis-calls, AC 1, AC 2
+    _prove("ts-dis-calls", tmp_path)
+    step = _step("discovery.md", 11)
+    for phrase in (*SAYS["ts-dis-calls"][1], "after the last document and the hand-off are written"):
+        assert step.count(phrase) == 1, phrase
+    sentences = re.split(r"(?<=\.)\s+", step)
+    assert len(sentences) == len(set(sentences))
+    assert "mend each failing finding" not in step
+
+
+def test_ts_dis_calls_is_a_row_of_the_discovery_spec_and_the_spec_is_within_its_budget() -> None:
+    # ts-dis-calls, AC 4
+    spec = ROOT / "docs" / "specs" / "discovery.spec.md"
+    text = spec.read_text(encoding="utf-8")
+    section6, _, section7 = text.partition("## 7. Package facts")
+    assert section7, "the spec has no section 7"
+    assert "- [ ] ts-dis-calls " in section7
+    assert "ts-dis-calls" not in section6
+    depends = text.partition("## Depends on")[2].partition("## ")[0]
+    assert "check-contract-and-command-runs.spec.md" in depends
+    assert len(text.splitlines()) <= 400
+    assert len(text.encode("utf-8")) <= 30_720
 
 
 def test_ts_tri_preview_the_triage_prompt_says_when_to_ask_the_preview(tmp_path: Path) -> None:  # ts-tri-preview
