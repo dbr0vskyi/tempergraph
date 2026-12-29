@@ -112,6 +112,10 @@ def test_a_clean_read_only_step_runs_with_the_builders_arguments_and_the_prompt_
     assert not any("Read a.txt" in a for a in seen["argv"])
     assert (res.usage.input_tokens, res.usage.output_tokens) == (10670, 10)
     assert res.usage.reported_cost_usd is None and res.usage.estimated_cost_usd is None
+    # the usage line is incomplete: a session with neither a reported nor an estimated cost is one the run's cost
+    # line counts as unmeasured (EAD-AC9)
+    figures = res.usage.to_json()
+    assert not any(isinstance(figures[k], int | float) for k in ("reported_cost_usd", "estimated_cost_usd"))
     assert (rig.sessions / "k1" / "raw.jsonl").is_file()
 
 
