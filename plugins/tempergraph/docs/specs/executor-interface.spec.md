@@ -12,6 +12,7 @@ The executor layer is the only part of the engine that knows how a model session
 - `independence-guard.spec.md`: independence guard and judge views
 - `observability-and-cost.spec.md`: observability and cost
 - `run-events.spec.md`: common record envelope (EVT-B8); segment and sequence from the log (EVT-B9)
+- `run-settings-and-overrides.spec.md`: the layers a setting is read from (RST-B22)
 - `schedule-ticks-and-unattended-fires.spec.md`: unattended credential kinds (TCK-B18); credential check per executor (TCK-B19)
 - `security.spec.md`: sanctioned launch sites (SEC-B7)
 - `session-contract.spec.md`: session result (SSN-B5)
@@ -21,7 +22,7 @@ The executor layer is the only part of the engine that knows how a model session
 
 ### EXI-B16 Registry
 
-WHEN the engine starts THE engine SHALL register the executors by the constant names `claude`, `agent-sdk`, `messages-api` and `antigravity`, in that order, let workflow data select one by name only (never a path or a command), let no environment variable select or substitute one, and let only the executor package import a concrete executor.
+WHEN the engine starts THE engine SHALL register the shipped executors and, only as EXI-B33 says, an executor outside them, each by one of the constant names `claude`, `agent-sdk`, `messages-api` and `antigravity` (listed in that order), let workflow data select one by name only (never a path or a command), let no environment variable select or substitute one, and let only the executor package import a concrete executor.
 
 - GIVEN a step naming `claude` WHEN it is bound THEN the registered `claude` executor runs it
 - GIVEN a step naming `my-agent` WHEN the run is preflighted THEN it exits 2 as an unknown executor
@@ -218,6 +219,43 @@ The engine judges a stop request, the wall-clock limit and the idle limit once e
 
 - GIVEN a session that writes a line every 100 milliseconds WHEN a stop is requested THEN the session is stopped within a second of the request
 
+### EXI-B32 An executor outside the shipped set starts only on an operator's setting
+
+WHEN no setting on a layer the operator holds names an executor outside the shipped set THE engine SHALL start no process of such an executor and probe none, in any command that reads, checks or starts a run.
+
+- GIVEN a run whose settings name only `claude` WHEN it is checked and started THEN no `agy` process is started and `agy` is not probed
+- GIVEN a workflow whose step names `antigravity` and no operator's setting that names it WHEN the run is checked THEN it exits 2 (EXI-B34) and no `agy` process is started
+
+### EXI-B33 An operator's setting chooses it
+
+WHEN a setting on a layer the operator holds (`flag`, `profile`, `project:overrides`, `user:overrides`, `project:defaults` or `user:defaults`, [RST-B22](run-settings-and-overrides.spec.md)) names `antigravity` for a session scope THE engine SHALL probe that executor at preflight and run the sessions of that scope on it, under the rules of EXI-B26.
+
+- GIVEN `--set plan.executor=antigravity` WHEN the run is preflighted THEN `agy` is probed and the unit's sessions run on `antigravity`
+- GIVEN the same setting and a machine with no `agy` WHEN the run is preflighted THEN it exits 2 with the probe's reason (EXI-B17)
+- GIVEN a setting that names `my-agent` WHEN the run is preflighted THEN it exits 2 as an unknown executor
+
+### EXI-B34 Workflow data cannot choose it
+
+WHEN the winning value of `executor` for a session scope names an executor outside the shipped set and comes from workflow data (a unit's own field, the workflow's default executor or a package's manifest) or from the engine's defaults THE engine SHALL refuse the start at preflight with exit 2 as an unknown executor.
+
+- GIVEN a step whose own `executor` is `antigravity` and no operator's setting for it WHEN the run is preflighted THEN it exits 2 as an unknown executor
+- GIVEN the same step and `--set plan.executor=antigravity` WHEN the run is preflighted THEN the setting wins and EXI-B33 applies
+- GIVEN a step on `claude` whose model alias only `antigravity` binds WHEN the run is preflighted THEN it exits 2 naming the alias and the step stays on `claude` (EXI-B26)
+
+### EXI-B35 An executor outside the shipped set is marked in the session record
+
+WHEN a session runs on an executor outside the shipped set THE engine SHALL write the mark `not_shipped` beside the executor's name in the session's record.
+
+- GIVEN a session on `antigravity` WHEN it is recorded THEN the record holds `antigravity` and `not_shipped`
+- GIVEN a session on `claude` WHEN it is recorded THEN the record holds no such mark
+
+### EXI-B36 An executor outside the shipped set is marked in the status
+
+WHEN the status of a thread is read for a unit whose sessions ran or run on an executor outside the shipped set THE engine SHALL show the mark `not_shipped` beside the executor's name in the unit's entry.
+
+- GIVEN a thread with a unit on `antigravity` WHEN its status is read for that unit THEN the entry holds `antigravity` and `not_shipped`
+- GIVEN a thread whose units are all on `claude` WHEN its status is read THEN no entry holds the mark
+
 ## Acceptance criteria
 
 - EXI-AC17 (EXI-B30): A declared launcher-owned path that changes during a judge session does not cause the guard to discard the judgement, and a path that did not exist before the session is removed after it ends
@@ -239,6 +277,9 @@ The engine judges a stop request, the wall-clock limit and the idle limit once e
 - EXI-AC14 (EXI-B3, EXI-B8): A timed-out record names its limit and layer, and every session record carries its CLI version
 - EXI-AC15 (EXI-B12, EXI-B25): No executor is started in an automatic-approval mode, and no capability resting on an unrun probe is declared true
 - EXI-AC16 (EXI-B28): A bindings file with one row per executor in the stated fields binds each alias of that executor to its row's entry
+- EXI-AC19 (EXI-B32): With no operator's setting that names an executor outside the shipped set, a stand-in `agy` on the search path is neither started nor probed by a check or a start of a run, shown by a stand-in that records every start
+- EXI-AC20 (EXI-B33, EXI-B34): A value of `executor` that names `antigravity` for a unit gets the unit's sessions run on it with one probe when it is set on each operator layer of EXI-B33, and is refused at exit 2 as an unknown executor when it is the unit's own field, the workflow's default executor or a package's manifest
+- EXI-AC21 (EXI-B35, EXI-B36): A session on `antigravity` leaves a record and a status entry that hold `not_shipped` beside the name, and a session on `claude` leaves neither
 
 ## Open questions
 

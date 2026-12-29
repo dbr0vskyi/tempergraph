@@ -40,11 +40,10 @@ WHEN the `antigravity` executor declares `isolates_user_config`, `enforces_step_
 
 ### EAG-B9 Tool map
 
-WHEN a step declares tools on `antigravity` THE executor SHALL map `read` to `view_file`, `search` to `grep_search`, `list` to `list_dir` and `find_by_name`, `edit` to `replace_file_content` and `multi_replace_file_content`, `write` to `write_to_file`, `shell` to `run_command`, `web_fetch` to `read_url_content`, `web_search` to `search_web`, `subagent` to `invoke_subagent` (inheriting) and `mcp:<s>/<t>` by the name P-AG-6 sets, each other name being a list name ([AGT-B1](executor-antigravity-tools.spec.md)), give no allow rule for any of them ([AGC-B6](executor-antigravity-command.spec.md)), refuse at preflight a step that declares `skill:` until P-AG-9 names the skill tool, and never grant a tool of [AGT-B4](executor-antigravity-tools.spec.md) to any session.
+WHEN a step declares tools on `antigravity` THE executor SHALL map `read` to `view_file`, `search` to `grep_search`, `list` to `list_dir` and `find_by_name`, `edit` to `replace_file_content` and `multi_replace_file_content`, `write` to `write_to_file`, `shell` to `run_command`, `web_fetch` to `read_url_content`, `web_search` to `search_web` and `mcp:<s>/<t>` by the name P-AG-6 sets, `subagent` to no tool (AGT-B8), each other name being a list name (AGT-B1).
 
-- GIVEN a step declaring `skill:docs:review` on `antigravity` WHEN preflighted THEN it exits 2
-- GIVEN a step declaring `read` WHEN its tools are mapped THEN the tool is `view_file`, a list name, and its step name is `read_file` ([AGT-B2](executor-antigravity-tools.spec.md))
-- GIVEN any session WHEN its tool set is read THEN no tool of AGT-B4 is in it, `run_workflow` and `ask_question` among them
+- GIVEN a step declaring `read` WHEN its tools are mapped THEN the tool is `view_file`, a list name, and its step name is `read_file` (AGT-B2)
+- GIVEN a step declaring `subagent` WHEN its tools are mapped THEN it has no tool
 
 ### EAG-B10 Isolated session home
 
@@ -212,9 +211,10 @@ WHEN a result reports tokens and no cost THE executor SHALL record `reported_cos
 
 ### EAG-B3 Judge refused in user mode
 
-WHEN a gate's judge names executor `antigravity` while P-AG-1 is not confirmed THE engine SHALL exit 2 at preflight naming the capability `restricts_judge_tools`.
+WHEN a gate's judge, a reader or a re-read names executor `antigravity` while P-AG-1 is not confirmed THE engine SHALL exit 2 at preflight naming the capability `restricts_judge_tools`.
 
 - GIVEN a gate judge on `antigravity` WHEN preflighted THEN it exits 2 naming `restricts_judge_tools`
+- GIVEN a reader whose gate's judge is on `antigravity` WHEN preflighted THEN it exits 2 the same way
 
 ### EAG-B4 Judge moved
 
@@ -224,15 +224,15 @@ WHEN a step on `antigravity` names no judge executor and `claude` is registered 
 
 ### EAG-B7 Version drift
 
-WHEN the probe reports a version outside the range the probe results were recorded for THE executor SHALL warn naming both versions and report every capability that rests on a probe as projected for the run.
+WHEN the probe reports a version that no observed row of the table of shapes (EAG-B35) names THE executor SHALL warn `executor-version-untested` naming that version and the versions of the rows, and report every capability that rests on a probe as projected for the run.
 
-- GIVEN results recorded for 1.4 and a probe reporting 1.6 WHEN the run starts THEN a warning names both and probe-based capabilities show as projected
+- GIVEN observed rows that name 1.4 and a probe reporting 1.6 WHEN the run starts THEN a warning names both and probe-based capabilities show as projected
 
 ### EAG-B15 Preflight refusals
 
-WHEN `agy` is missing, its model listing fails because the account is signed out, or a slug in the binding table is missing from `agy models` THE engine SHALL exit 2 at preflight, naming the alias for a missing slug.
+WHEN `agy` is missing, its model listing fails because the account is signed out, or a slug in the binding table is missing from `agy models` THE engine SHALL exit 2 at preflight with the reason `missing`, `signed_out` or `model_unlisted`, naming the alias for a missing slug.
 
-- GIVEN a binding of `large` to a slug `agy models` does not list WHEN preflighted THEN it exits 2 naming `large`
+- GIVEN a binding of `large` to a slug `agy models` does not list WHEN preflighted THEN it exits 2 with `model_unlisted` naming `large`
 
 ### EAG-B16 Sandbox is opt-in
 
@@ -273,7 +273,7 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 - EAG-AC5 (EAG-B3, EAG-B8): While any of P-AG-1 to P-AG-3 is unconfirmed, a judge on `antigravity` is refused at preflight
 - EAG-AC6 (EAG-B5): In a stand-in test a decision log of one `deny` line and one `allow` line gives one `denied` event, named as EAG-B19 names the tool, for the first and none for the second
 - EAG-AC7 (EAG-B11, EAG-B7): Every session record carries the `agy` version and the isolation mode
-- EAG-AC8 (EAG-B9): Each declared capability maps to the list names of EAG-B9, no allow rule is given for any of them, and the tools declared never granted ([AGT-B4](executor-antigravity-tools.spec.md)) are in no session's tool set and in no entry of the tool map
+- EAG-AC8 (EAG-B9): Each declared capability maps to the list names of EAG-B9, `subagent` maps to none, and the tools declared never granted ([AGT-B4](executor-antigravity-tools.spec.md)) are in no entry of the tool map
 - EAG-AC10 (EAG-B4, EAG-B15, EAG-B16): A step on `antigravity` gets its judge on `claude`, each preflight refusal exits 2, and `--sandbox` appears only with the operator's opt-in
 - EAG-AC11 (EAG-B13, EAG-B27, EAG-B28, EAG-B29, EAG-B30): Fixture lines that are empty, not valid UTF-8, over 1 MB long, nested too deep to read, a JSON array, an object with no event name or an unseen one, a step of an unseen type or state, a result of an unseen status or a field of the wrong type raise nothing, give the events the rest of each line allows, give counts per reason equal to the lines of each kind, and put no part of a line's text in a record
 - EAG-AC12 (EAG-B17, EAG-B19): The observed `init` line gives a `session_started` event with the model, the conversation id as `session_id` and the tools, an `init` line with no model gives a null model, and the tool list entry `view_file` and the stream name `read_file` give one name

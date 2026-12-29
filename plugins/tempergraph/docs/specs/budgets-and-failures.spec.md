@@ -115,6 +115,13 @@ WHEN the gate lists for an attempt a refused name (the name of a `denied` event,
 - GIVEN the same session whose output ends with a `BLOCKED:` line WHEN its gate decides THEN the run pauses with cause `tool_access` and spends no retry and no infra try
 - GIVEN the same session ended not ok WHEN its gate decides THEN the run pauses with cause `tool_access` and spends no retry and no infra try
 
+### BUD-B19 A rerun keeps the executor
+
+WHEN an attempt of a unit is rerun after a failure, run again on another model alias or resumed after a pause THE engine SHALL run it on the executor that the unit's settings resolve, and never on another because of how an earlier attempt ended.
+
+- GIVEN a step on `antigravity` whose first session ends not ok with `error_kind` `model` WHEN its retry runs THEN the retry's session runs on `antigravity`
+- GIVEN a step on `antigravity` that paused because its usage allowance was spent WHEN the run is resumed THEN the session runs on `antigravity` and nothing is counted (BUD-B17)
+
 ### BUD-B12 Concurrent sessions under one cap
 
 WHEN sessions of one run can be in flight together (parallel branches, a parallel map, contest slots, council members) THE engine SHALL count what is in flight in the check before each attempt, a starting session reserving its per-session cap, or the projection of its unit from the stats ([CST](central-run-stats.spec.md)), or the run's remaining cap divided by the sessions that may run at once, the reservation becoming its real cost when it ends; make an attempt whose reservation would cross the cap wait for a running session, and start none when nothing is running, then drain with `cost_cap`.
@@ -166,6 +173,7 @@ WHEN a session's reservation would take spend plus reservations over the run cos
 - BUD-AC14 (BUD-B15): A fixture run of a council whose next member reservation does not fit while no member session is running writes a `reservation` record with `action` `refused` before the `run_exit` record, which carries exit code 5 and reason `cost_cap`, and starts no later session of the council
 - BUD-AC15 (BUD-B17): A fixture run of a step whose stand-in executor ends every session not ok with `usage_limit` true, resumed until the sessions it has ended that way outnumber the step's retry budget, has its retry counter at 0 and is not ended with exit 5 and reason `budget`, while the same fixture with `usage_limit` false spends the retry budget as BUD-B1 says
 - BUD-AC16 (BUD-B18): A fixture session that ends ok with a refused name the executor reports with no `denied` event and no `BLOCKED:` line leaves no pause with cause `tool_access`, and the same session ending with a `BLOCKED:` line, or ending not ok, pauses with that cause and spends no retry and no infra try
+- BUD-AC17 (BUD-B19): A fixture step on a stand-in executor that is not `claude` whose first session ends not ok with `error_kind` `model`, and one whose session ends with `usage_limit` true and is resumed, each run their next session on that executor, and no setting names another executor to fall back to
 
 ## Open questions
 

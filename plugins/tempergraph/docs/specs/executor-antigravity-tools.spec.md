@@ -64,15 +64,17 @@ WHEN the executor declares the tools it never grants THE executor SHALL include 
 
 ### AGT-B8 Tools that start, steer or message agents
 
-WHEN the executor declares the tools it never grants THE executor SHALL include these, which act on agents outside the step: `define_subagent` (creates an agent with tools the engine did not grant), `manage_subagents` (lists or ends agents) and `send_message` (sends a message to other agents).
+WHEN the executor declares the tools it never grants THE executor SHALL include these, which act on agents outside the step: `invoke_subagent` (starts an agent whose own tools the engine does not see), `define_subagent` (creates an agent with tools the engine did not grant), `manage_subagents` (lists or ends agents) and `send_message` (sends a message to other agents).
 
-- GIVEN a step that declares `subagent` WHEN its tools are mapped THEN `invoke_subagent` is among them and `define_subagent` is not
+- GIVEN a step that declares `subagent` WHEN its tools are mapped THEN neither `invoke_subagent` nor `define_subagent` is among them
+- GIVEN the declaration WHEN `invoke_subagent` is looked up THEN it is declared never granted with the reason that the tools of the agent it starts are not seen
 
-### AGT-B9 Tools that leave work running or ask a person
+### AGT-B9 Tools that leave work running, act on an inbox or ask a person
 
-WHEN the executor declares the tools it never grants THE executor SHALL include these, which leave work running or wait for an answer nobody gives: `schedule` (sets timers and cron jobs that outlive the session), `manage_task` (acts on background tasks), and `ask_question`, `ask_permission` and `ask_custom_permission` (ask a person, and nobody answers during a run).
+WHEN the executor declares the tools it never grants THE executor SHALL include these, which leave work running, act on an inbox or wait for an answer nobody gives: `schedule` (sets timers and cron jobs that outlive the session), `manage_task` (acts on background tasks), `manage_inbox` (acts on an inbox that no capability names), and `ask_question`, `ask_permission` and `ask_custom_permission` (ask a person, and nobody answers during a run).
 
 - GIVEN the declaration WHEN `ask_question` is looked up THEN it is declared never granted with the reason that nobody answers during a run
+- GIVEN the declaration WHEN `manage_inbox` is looked up THEN it is declared never granted with a reason of one line
 
 ## Acceptance criteria
 
