@@ -872,6 +872,19 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             rv = settled.run
             rep = preflight(settled.spec, env.registry, enforce_tools=bool(rv["enforce_tools"]),
                             strict_permissions=bool(rv["strict_permissions"]))
+            if not rep.refusals:  # GRD-B17: the refusal a start gives once the working folder is known
+                from tempergraph.executors.preflight import judge_reach_findings
+                from tempergraph.workspace import WorkspaceRefused as _Refused, resolve_workspace as _resolve
+
+                try:
+                    wplan = _resolve(settled.spec, env.cwd, rv["workspace"], task_id=res.task_id,
+                                     prefix=str(rv["worktree.branch_prefix"]),
+                                     base=str(rv.get("worktree.base") or "head"),
+                                     root=str(rv.get("worktree.root") or "sibling"))
+                except _Refused:
+                    wplan = None  # the other checks of the branch treat it; no reach finding
+                if wplan is not None:
+                    judge_reach_findings(rep, env.registry, in_place=wplan.mode == "in_place")
             counts: dict[str, int] = {}
             for f in rep.authoring_warnings:
                 counts[f.code] = counts.get(f.code, 0) + 1

@@ -20,6 +20,7 @@ from tempergraph.executors.preflight import judge_reach_findings, preflight
 from tempergraph.executors.standins import ScriptedExecutor, standin
 from tempergraph.run.runner import resume
 
+from .conftest import hash_tree
 from .fixtures.workflows import two_step
 from .test_cli import cli
 from .test_run import DRAFT, MET, NO_SLEEP, REVIEW, go, judge, registry, verdict_block
@@ -155,6 +156,45 @@ def test_grd_ac18_the_warning_reaches_the_outcome_of_a_start_in_place(repo: Path
 def test_grd_ac18_no_flag_in_a_worktree_or_for_a_failed_probe() -> None:  # GRD-AC18
     assert _untested(_reach_report("9.9.9", in_place=False)[0]) == []
     assert _untested(_reach_report("9.9.9", ok=False)[0]) == []
+
+
+class _SignedIn(ClaudeExecutor):
+    def probe(self) -> ProbeReport:  # no binary on a test machine; the capabilities stay the real ones
+        return ProbeReport(ok=True, version="1.0.0", reason="ok")
+
+
+def _refusals(doc: Any) -> list[dict[str, Any]]:
+    return [r for r in doc["refusals"] if r["code"] == CODE]
+
+
+def test_grd_ac17_run_check_in_place_refuses_as_a_start_does(repo: Path) -> None:  # GRD-AC17, task AC 5
+    before = hash_tree(repo)
+    for ex in (blind(), _SignedIn(bindings=BindingTable())):
+        code, doc, err = cli(repo, ex, "run", "demo", "x", "--check", "--in-place")
+        assert code == ExitCode.USAGE and doc["status"] == "error", err
+        found = _refusals(doc)
+        assert found and all(f["unit"] and "claude" in f["message"] for f in found)
+        assert getattr(ex, "calls", []) == []
+    assert hash_tree(repo) == before  # CLI-B1: the check creates nothing
+    code, _, err = cli(repo, blind(), "run", "demo", "x", "--in-place")  # `run` without --check refuses alike
+    assert code == ExitCode.USAGE and "judge executor" in err
+
+    code, doc, err = cli(repo, standin("claude"), "run", "demo", "x", "--check", "--in-place")
+    assert code == 0 and doc["status"] == "ok" and _refusals(doc) == [], err
+    code, doc, err = cli(repo, blind(), "run", "demo", "x", "--check", "--worktree")
+    assert code == 0 and _refusals(doc) == [], err  # a worktree run is not refused
+
+
+def test_grd_ac18_run_check_in_place_carries_the_untested_version_warning(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # GRD-AC18
+    probe = ProbeReport(ok=True, version="9.9.9", reason="ok")
+    code, doc, err = cli(repo, standin("claude", probe_report=probe), "run", "demo", "x", "--check", "--in-place")
+    assert code == 0 and _refusals(doc) == [], err
+    assert [w for w in doc["warnings"] if w["code"] == "executor-version-untested" and "9.9.9" in w["message"]]
+    _recorded(monkeypatch, ["9.9.9"])
+    code, doc, err = cli(repo, standin("claude", probe_report=probe), "run", "demo", "x", "--check", "--in-place")
+    assert code == 0, err
+    assert not [w for w in doc["warnings"] if "judge reach" in w["message"]]
 
 
 @pytest.mark.parametrize("mode", ["worktree"])
