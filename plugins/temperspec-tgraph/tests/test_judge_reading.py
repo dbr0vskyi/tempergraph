@@ -155,7 +155,7 @@ def test_the_code_brief_grades_unverifiable_what_rests_on_a_file_beyond_the_budg
 COUNT_BEFORE_ANSWERING = (
     "before you end your answer, count how many of the edited specs and of the listed source files within the "
     "reading budget you have read",
-    "counting a reader's result for one of them as a reading",
+    "counting a reader's result you hold for a listed source file as reading that file",
     "read each one you have not read",
     "a partial for a file you did not read sends the code step back, or the run into a pause, with nothing for the "
     "step to repair",

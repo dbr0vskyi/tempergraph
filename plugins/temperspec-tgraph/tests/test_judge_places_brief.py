@@ -226,7 +226,7 @@ def test_jrd_ac26_the_judge_is_told_to_count_what_it_read_against_the_list_befor
     prompt = _said(stand.prompts[0])
     phrases = ("before you end your answer, count how many of the edited specs and of the listed source files within "
                "the reading budget you have read",
-               "counting a reader's result for one of them as a reading",
+               "counting a reader's result you hold for a listed source file as reading that file",
                "read each one you have not read",
                "a partial for a file you did not read sends the code step back, or the run into a pause, with "
                "nothing for the step to repair",

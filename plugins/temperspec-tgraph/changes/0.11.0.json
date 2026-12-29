@@ -205,7 +205,7 @@
       "proof": [
         "JRD-AC26"
       ],
-      "line": "The code gate now reads every file its evidence lists before it grades, so no criterion is graded PARTIAL for an unopened file.",
+      "line": "The code gate now reads every file its evidence lists within the reading budget before it grades, so none is graded PARTIAL unopened.",
       "group": "Code gate and outcome gate",
       "note": "The brief of the code gate's judge now tells the judge to count, before it ends its answer, how many of the edited specs and of the listed source files within the reading budget it has read, and to read each one it has not. A reader's result counts as a reading. A criterion graded PARTIAL for a file the judge did not open sends the code step back, or the run into a pause, with nothing for the step to repair; the count keeps that from happening."
     }
