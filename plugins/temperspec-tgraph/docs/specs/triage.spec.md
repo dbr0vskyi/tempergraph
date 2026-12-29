@@ -9,6 +9,56 @@ Part of the [overview](overview.spec.md). With any value of the conversation set
 ## Depends on
 
 - `parallel-reading.spec.md`: the rows to read, how many the reading step takes, and how the triage check and the brief of the step hold a note to that number (PRL-B16 to PRL-B20)
+- `capability-list.spec.md`: the list the triage session searches for the spec that owns a rule (CAPL-B1)
+
+## Does not own
+
+- What opening a file means, and how a check counts a rule file as opened: `session-record-checks.spec.md`
+
+## Behaviours
+
+### TRI-B1 The prompt tells the session to name what each criterion needs
+
+WHEN the triage step is prompted THE workflow SHALL have the prompt tell the session to name, for each acceptance criterion in turn, what the criterion needs of the system: a rule, a limit, a default, a name or a case that it states or implies.
+
+- GIVEN the triage prompt WHEN it is read THEN it tells the session to take the acceptance criteria one at a time and to name what each needs of the system
+- GIVEN the same prompt WHEN it is read THEN it names a rule, a limit, a default, a name and a case, each stated or implied by the criterion, as the kinds of need
+
+### TRI-B2 The prompt tells the session to search for each need
+
+WHEN the triage step is prompted THE workflow SHALL have the prompt tell the session to search the capability list ([CAPL-B1](capability-list.spec.md)) and the folders of specs, decision records, research notes and plans for each need, and not only for the words of the task.
+
+- GIVEN the triage prompt WHEN it is read THEN it tells the session to search the capability list and the folders of specs, decision records, research notes and plans for each need
+- GIVEN the same prompt WHEN it is read THEN it says that the search is for each need and not only for the words of the task
+
+### TRI-B3 The prompt tells the session to open each document it lists
+
+WHEN the triage step is prompted THE workflow SHALL have the prompt tell the session to open with the read tool each document it lists under `Existing documents`, giving as the reason that a line a search printed shows a heading and not what the document states.
+
+- GIVEN the triage prompt WHEN it is read THEN it tells the session to open with the read tool each document it lists under `Existing documents`
+- GIVEN the same prompt WHEN it is read THEN it says that a line a search printed shows a heading and not what the document states
+
+### TRI-B4 The prompt tells the session to decide coverage from the specs it opened
+
+WHEN the triage step is prompted THE workflow SHALL have the prompt tell the session to decide, for each need, whether a spec it opened covers the need with the limits, defaults and cases of the criterion the need comes from.
+
+- GIVEN the triage prompt WHEN it is read THEN it tells the session to decide for each need whether a spec the session opened covers it
+- GIVEN the same prompt WHEN it is read THEN it says that a need is covered only when a behaviour and an acceptance criterion of the spec state it
+- GIVEN the same prompt WHEN it is read THEN it names the criterion's own limits, defaults and cases as what the spec must state for the need
+
+### TRI-B5 The prompt tells the session that a gap row names only searches it ran
+
+WHEN the triage step is prompted THE workflow SHALL have the prompt tell the session that a gap row names only a search the session ran.
+
+- GIVEN the triage prompt WHEN it is read THEN it says that a gap row names only a search the session ran
+
+## Acceptance criteria
+
+- TRI-AC1 (TRI-B1): The triage prompt tells the session to take the acceptance criteria one at a time and to name what each needs of the system, and names a rule, a limit, a default, a name and a case, each stated or implied by the criterion, as the kinds of need
+- TRI-AC2 (TRI-B2): The triage prompt tells the session to search the capability list and the folders of specs, decision records, research notes and plans for each need, and says that the search is for each need and not only for the words of the task
+- TRI-AC3 (TRI-B3): The triage prompt tells the session to open with the read tool each document it lists under `Existing documents`, and says that a line a search printed shows a heading and not what the document states
+- TRI-AC4 (TRI-B4): The triage prompt tells the session to decide for each need whether a spec the session opened covers it, says that a need is covered only when a behaviour and an acceptance criterion of the spec state it, and names the criterion's own limits, defaults and cases as what the spec must state for the need
+- TRI-AC5 (TRI-B5): The triage prompt says that a gap row names only a search the session ran
 
 ## 6. Acceptance criteria
 
