@@ -874,7 +874,8 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
                             strict_permissions=bool(rv["strict_permissions"]))
             if not rep.refusals:  # GRD-B17: the refusal a start gives once the working folder is known
                 from tempergraph.executors.preflight import judge_reach_findings
-                from tempergraph.workspace import WorkspaceRefused as _Refused, resolve_workspace as _resolve
+                from tempergraph.workspace import WorkspaceRefused as _Refused
+                from tempergraph.workspace import resolve_workspace as _resolve
 
                 try:
                     wplan = _resolve(settled.spec, env.cwd, rv["workspace"], task_id=res.task_id,
