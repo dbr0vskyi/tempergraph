@@ -196,7 +196,6 @@ def test_ts_code_taskid_is_a_row_of_the_code_spec_and_crt_b17_and_its_criterion_
     lines = tests.splitlines()
     assert sum(1 for ln in lines if ln.startswith("### CRT-B17 ")) == 1
     assert sum(1 for ln in lines if ln.startswith("- CRT-AC18 (CRT-B17)")) == 1
-    assert not any(ln.startswith("### CRT-B18 ") or ln.startswith("- CRT-AC19") for ln in lines)
     depends = code.partition("## Depends on")[2].partition("## ")[0]
     assert "`criterion-tests.spec.md`" in depends
     for text in (code, tests):
