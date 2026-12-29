@@ -340,21 +340,39 @@ def test_grd_ac15_no_rule_for_a_worktree_a_folder_that_is_not_above_the_state_ro
     assert _denies(argv) == [] and flag(argv, "--disallowedTools") == "mcp__*"
 
 
-def test_grd_ac12_a_root_inside_the_state_root_is_left_out_unless_it_is_held_content(
+def test_grd_ac12_a_root_inside_the_state_root_is_left_out_and_only_the_own_threads_plugin_folder_is_kept(
         tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # GRD-AC12 (GRD-B13), task AC 7: the state root, a folder that holds it, another run's folder, the
-    # session's own run folder and a folder above the working folder are left out; the folder a thread
-    # holds and a sibling are kept
+    # session's own run folder, a folder above the working folder and a read root inside any run's content folder
+    # (the judge's own thread's included) are left out; a sibling is kept, and so is the plugin folder holding the
+    # content the judge's own thread keeps
     state, held = _state_fixture(repo)
+    other = state / "runs" / "w" / "other" / "content" / "pkg"  # another thread's content, a plugin folder too
+    write(other, ".claude-plugin/plugin.json", {"name": "pkg"})
     sibling = tmp_path / "sibling"
     work = repo / "sub"
     for bad in (state, repo, tmp_path, state / "runs" / "w" / "other", state / "runs" / "w" / "t",
-                state / "runs" / "w" / "t" / "sessions" / "k", state / "runs"):
+                state / "runs" / "w" / "t" / "sessions" / "k", state / "runs", held, other):
         argv, _, _ = _launch(tmp_path / "r", monkeypatch, work, state, ViewSet(tools=RULES),
-                             read_roots=(bad, held, sibling))
-        assert allowed(argv) == ["Read(./**)", read_rule(held), read_rule(sibling)], bad
+                             read_roots=(bad, sibling))
+        assert allowed(argv) == ["Read(./**)", read_rule(sibling)], bad
         argv, _, _ = _launch(tmp_path / "p", monkeypatch, work, state, ViewSet(tools=RULES), plugin_dir=bad)
-        assert allowed(argv) == ["Read(./**)"], bad
+        assert allowed(argv) == (["Read(./**)", read_rule(held)] if bad == held else ["Read(./**)"]), bad
+
+
+def test_grd_ac12_a_run_in_a_worktree_names_no_folder_of_another_threads_content(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC12 (GRD-B13), task AC 7: a judge whose working folder does not hold the state root (a worktree) has no deny
+    # rule, so what its argv names is the only thing keeping another thread's content out of reach
+    state, held = _state_fixture(repo)
+    other = state / "runs" / "w" / "other" / "content" / "pkg"
+    write(other, ".claude-plugin/plugin.json", {"name": "pkg"})
+    for kw in ({"plugin_dir": other}, {"read_roots": (other, other.parent)}):
+        argv, _, _ = _launch(tmp_path / "wt", monkeypatch, tmp_path / "worktree", state, ViewSet(tools=RULES), **kw)
+        assert _denies(argv) == [] and allowed(argv) == ["Read(./**)"], kw
+    argv, _, _ = _launch(tmp_path / "wt2", monkeypatch, tmp_path / "worktree", state, ViewSet(tools=RULES),
+                         plugin_dir=held)
+    assert allowed(argv) == ["Read(./**)", read_rule(held)]
 
 
 def test_grd_ac12_every_launch_site_names_no_path_inside_the_state_root_but_its_held_content(

@@ -291,10 +291,14 @@ def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config:
 def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
     """GRD-B11, GRD-B13: the plugin folders and read roots of a judge request, each left out when it is a folder
     strictly above the working folder, or when it is or holds the folder of the session's records. That folder lies in
-    the run's folder below the state root, so the state root, the run's folder and any folder around them go."""
+    the run's folder below the state root, so the state root, the run's folder and any folder around them go. Inside the
+    state root only the request's plugin folder, when it holds the content the judge's own thread keeps, is named: a read
+    root there, a plugin folder of another thread's content and a dependency there are left out."""
     work = req.workdir.resolve()
     records = Path(req.session_dir).resolve() if req.session_dir is not None else None
     state = _state_root_of(req)
+    own = records.parents[1] / "content" if records is not None and len(records.parents) > 1 else None
+    plugin = Path(req.plugin_dir).resolve() if req.plugin_dir is not None else None
 
     def kept(d: Path) -> bool:
         r = Path(d).resolve()
@@ -302,8 +306,8 @@ def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
             return False
         if state is not None and (r == state or r in state.parents):
             return False
-        if state is not None and state in r.parents and not _held_content(r, state):
-            return False  # GRD-B13: inside the state root, only the content a thread keeps is named
+        if state is not None and state in r.parents and not (r == plugin and own is not None and own in r.parents):
+            return False  # GRD-B13: inside the state root, only the plugin folder of the thread's own content is named
         return r == work or r not in work.parents
 
     plugins = plugin_dirs(Path(req.plugin_dir)) if req.plugin_dir is not None else []
@@ -324,12 +328,6 @@ def _state_root_of(req: SessionRequest) -> Path | None:
     except (OSError, NotInRepository):
         return None
     return found if found.is_dir() else None
-
-
-def _held_content(folder: Path, state: Path) -> bool:
-    """Whether `folder` lies in `runs/<workflow>/<task>/content/<name>` of the state root: the content a thread keeps."""
-    rel = folder.relative_to(state).parts
-    return len(rel) >= 5 and rel[0] == "runs" and rel[3] == "content"
 
 
 def state_deny_rules(req: SessionRequest) -> list[str]:
