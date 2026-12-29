@@ -48,13 +48,18 @@ from .test_session_review import d
 SIGNALS = [{"unit": "code", "cause": "tool_repeat"}]
 
 
+def given_none(t: dict[str, Any]) -> dict[str, Any]:
+    """The ticket of a run in which a person gave no limit: the shared fixtures of test_review_budget give some."""
+    return {k: v for k, v in t.items() if k not in ("limits", "daily_cap_usd")}
+
+
 # -- (a) reviews: no cap given, the plan is read whole ---------------------------------------------------------
 
 @pytest.mark.parametrize("mode", ["dev", "stable"])
 def test_ac1_srv_ac20_reviews_that_pass_todays_run_cap_are_reviewed_whole_with_no_cap(tmp_path: Path, mode: str) -> None:
     # AC 1, AC 6, LLIM-AC4 (LLIM-B4), SRV-AC20 (SRV-B21, SRV-B25): 18 reviews of 0.40 USD are 7.20 USD, over the old $5 dev run cap
     build_run(tmp_path, "W-1", 18)
-    t = {**run_ticket(tmp_path, "W-1", 100.0), "mode": mode}
+    t = {**given_none(run_ticket(tmp_path, "W-1", 100.0)), "mode": mode}
     ex = reviewer(0.40, 18)
     out = review.run(t, registry(ex))
     assert out["plan"]["cap_usd"] is None
@@ -82,7 +87,7 @@ def test_srv_ac20_a_given_cap_under_one_review_is_lifted_to_one_review(tmp_path:
 
 def test_srv_ac20_a_signals_plan_keeps_every_session_unless_a_count_is_given(tmp_path: Path) -> None:
     # SRV-AC20 (SRV-B21): stable mode, five sessions with a signal each
-    t = signal_run(tmp_path, "W-4", 5)
+    t = given_none(signal_run(tmp_path, "W-4", 5))
     whole = review.plan_for(t)
     assert len(whole["targets"]) == 5 and whole["skipped"] == [] and whole["cap_usd"] is None
     held = review.plan_for({**t, "limits": {"review_max_sessions": 3}})
@@ -90,9 +95,19 @@ def test_srv_ac20_a_signals_plan_keeps_every_session_unless_a_count_is_given(tmp
     assert [s["reason"] for s in held["skipped"]] == ["budget", "budget"]
 
 
+def test_srv_ac20_a_limit_given_to_one_run_holds_for_that_run_only(tmp_path: Path) -> None:
+    # SRV-AC20 (SRV-B21): limits given in one call, none in the next, in that order, in one process
+    t = signal_run(tmp_path, "W-6", 5)  # gives a share, a run cap, three sessions and a daily limit
+    held = review.plan_for(t)
+    assert len(held["targets"]) == 3 and held["cap_usd"] is not None
+    later = review.plan_for(given_none(t))
+    assert len(later["targets"]) == 5 and later["skipped"] == [] and later["cap_usd"] is None
+    assert review.plan_for(t)["cap_usd"] == held["cap_usd"]
+
+
 def test_srv_ac20_the_daily_limit_bounds_a_stable_plan_only_where_one_is_given(tmp_path: Path) -> None:
     # SRV-AC20 (SRV-B21, SIL-B20): the day's room is a cap of a stable plan only where a daily limit is given
-    t = signal_run(tmp_path, "W-5", 1)
+    t = given_none(signal_run(tmp_path, "W-5", 1))
     assert review.plan_for(t)["cap_usd"] is None
     assert review.plan_for({**t, "daily_cap_usd": 50.0})["cap_usd"] == 50.0
     assert review.plan_for({**t, "daily_cap_usd": 50.0}, room=0.3)["cap_usd"] == 0.3
