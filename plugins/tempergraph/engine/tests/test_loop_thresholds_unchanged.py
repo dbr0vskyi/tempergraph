@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
 import pytest
 
-from tempergraph.improve import params
+from tempergraph.improve import causes, lenses, params
+from tempergraph.improve.filing import decide
+from tempergraph.store.layout import state_root_path
+
+from .test_friction_base_rate import NOW, REPO, cand, hist
+from .test_loop_cost_rules import cheap_judges, review_step, runs, step
 
 # copied from `improve/params.py` at the base commit, before the kinds were added
 BASE = {
@@ -38,9 +47,49 @@ def test_llim_ac4_a_threshold_keeps_its_value(name: str) -> None:  # AC 4; LLIM-
     assert params.PARAMS[name].kind == "threshold"
 
 
-def test_llim_ac4_the_rules_read_the_same_thresholds() -> None:  # AC 4; LLIM-AC4
-    """The readers of the retry burst, the pattern rule and the cost rules take their bounds from `params.value`,
-    so a bound that is unchanged leaves the findings at and below it unchanged."""
-    assert (params.value("retry_burst.min_retries"), params.value("pattern_rule.min_runs"),
-            params.value("cost.min_runs")) == (3, 3, 5)
+def test_llim_ac4_the_threshold_set_is_the_base_set() -> None:  # AC 4; LLIM-AC4
     assert {n for n, p in params.PARAMS.items() if p.kind == "threshold"} == set(BASE)
+
+
+def _retry_burst(retries: int) -> list[str]:
+    recs: list[dict[str, Any]] = [{"kind": "unit_entered", "unit": "a"}] + [
+        {"kind": "attempt_start", "session_key": f"a.{n}.retry", "session_kind": "retry"}
+        for n in range(2, 2 + retries)]
+    return [f["cause"] for f in causes.derive(recs) if f["cause"] == "retry_burst"]
+
+
+def test_llim_ac4_the_retry_burst_rule_finds_nothing_below_three_retries_and_one_at_three() -> None:  # AC 4; LLIM-AC4
+    assert _retry_burst(2) == []
+    assert _retry_burst(3) == ["retry_burst"]
+    assert _retry_burst(5) == ["retry_burst"]  # a burst is one finding, not one for each retry past the bound
+
+
+def test_llim_ac4_the_pattern_rule_files_at_three_runs_of_three_requests_and_not_below() -> None:  # AC 4; LLIM-AC4
+    def decided(history: list[dict[str, Any]]) -> tuple[str, str]:
+        d = decide(cand(threads=8), history, REPO, now=NOW)
+        return d.action, d.reason
+
+    assert decided(hist("idle_burn", [2])) == ("record", "below_count")  # two runs, the exit's and one earlier
+    assert decided(hist("idle_burn", [2, 3])) == ("file", "pattern_met")  # three runs, three requests
+    same_request = [{**h, "request_digest": "r2"} for h in hist("idle_burn", [2, 3])]
+    assert decided(same_request) == ("record", "below_count")  # three runs, two requests
+    old = hist("idle_burn", [2, 3])
+    old[0]["at"] = (NOW - timedelta(days=31)).isoformat()
+    assert decided(old) == ("record", "below_count")  # one run is outside the 30-day window
+    old[0]["at"] = (NOW - timedelta(days=29)).isoformat()
+    assert decided(old) == ("file", "pattern_met")
+
+
+def test_llim_ac4_the_cost_rules_report_nothing_below_five_runs_and_a_finding_at_five(repo: Path) -> None:
+    # AC 4; LLIM-AC4
+    def lens() -> dict[str, Any]:
+        return lenses.cost_findings(state_root_path(repo), "demo", "0.1.0")
+
+    runs(repo, 4, lambda: [step(0.1), review_step(0.1)], cheap_judges(1.0))
+    below = lens()
+    assert (below["runs"], below["status"], below["findings"]) == (4, "thin", [])
+    runs(repo, 1, lambda: [step(0.1), review_step(0.1)], cheap_judges(1.0), prefix="D")
+    at = lens()
+    assert (at["runs"], at["status"]) == (5, "ok")
+    assert [(f["rule"], f["unit"]) for f in at["findings"] if f["rule"] == "judge_over_step"] == [
+        ("judge_over_step", "draft"), ("judge_over_step", "review")]
