@@ -189,6 +189,25 @@
       "line": "A reading now cites only what it opened, at the lines it read.",
       "group": "Reading a gap",
       "note": "The brief of a reading session, on its first attempt and on a retry, now tells the session to open each place with the read tool at the lines it cites before it writes its finding, and to copy lines and ids from what it opened, never from a search hit or an earlier attempt, because the check opens every place a finding cites. The step that reads the code says that a search finds a place and the read tool opens it. A retry opens a file listed as not read that exists and cites it."
+    },
+    {
+      "id": "E0.11.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery prompt tells the session that its check preview allows only a few calls, that a call before the hand-off exists is spent on that file alone, that every failing finding of a call is mended before the next, and that after the last call only a finding it listed is mended",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-dis-calls"
+      ],
+      "line": "Discovery now saves its few self-checks for when there is something to check.",
+      "group": "Code gate and outcome gate",
+      "note": "The discovery prompt now tells the session that the engine allows its check preview only a few calls in an attempt. A call made before the hand-off exists lists only the missing hand-off and is spent all the same, so the first call follows the last document and the hand-off. The session mends every failing finding of a call before the next call, and after its last call it edits only to mend a finding that call listed, because no call checks any other edit."
     }
   ],
   "release": {
