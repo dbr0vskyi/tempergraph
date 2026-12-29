@@ -1,10 +1,14 @@
 # A session in place is denied the whole state root and reads its kept content from a copy
 
+Stands beside [`a-thread-keeps-the-package-content-it-started-on`](a-thread-keeps-the-package-content-it-started-on.adr.md): the kept content stays where that record puts it; this record decides how a session in place reads it.
+
+Stands beside [`judge-isolation-per-executor`](judge-isolation-per-executor.adr.md): `denies_judge_paths` is declared per executor as that record decides; this record decides what `claude`'s launch sends for it.
+
 Status: accepted.
 
 ## Context
 
-A session on `claude` that works in a folder holding the state root reaches every run's records through its allow rule `Read(./**)` unless its launch denies them ([GRD-B16](../specs/independence-guard.spec.md), [WSP-B25](../specs/workspace-and-concurrency.spec.md)). The content a thread keeps lies inside the state root and a session must still read it ([GRD-B11](../specs/independence-guard.spec.md), [ECC-B7](../specs/executor-claude-code.spec.md)). The CLI lets a deny rule beat an allow rule, so one folder cannot be denied as a whole and opened for one path inside it. A rule for each entry present at the launch leaves a run folder made while the session runs readable. This record decides how the launch covers entries made later. It names no other record and replaces none.
+A session on `claude` that works in a folder holding the state root reaches every run's records through its allow rule `Read(./**)` unless its launch denies them ([GRD-B16](../specs/independence-guard.spec.md), [WSP-B25](../specs/workspace-and-concurrency.spec.md)). The content a thread keeps lies inside the state root and a session must still read it ([GRD-B11](../specs/independence-guard.spec.md), [ECC-B7](../specs/executor-claude-code.spec.md)). The CLI lets a deny rule beat an allow rule, so one folder cannot be denied as a whole and opened for one path inside it. A rule for each entry present at the launch leaves a run folder made while the session runs readable. This record decides how the launch covers entries made later. It replaces none and stands beside two accepted records, named above.
 
 ## Current state
 
