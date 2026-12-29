@@ -111,7 +111,7 @@ WHEN a place beyond the budget of its kind has no reader's result in the judge's
 
 ### JPL-B12 The places document keeps the whole statement of each related spec
 
-WHEN the change has a place THE code check SHALL write the places document `.tempergraph/places/code.md` and give in it the whole statement of each related spec whose statement the evidence gives: everything the statement says, with the touched names of each behaviour it lists and no number of names in their place ([FSI-B13](file-spec-index.spec.md)).
+WHEN the change has a place THE code check SHALL write the places document `.tempergraph/places/code.md` and keep in it, for each related spec whose statement the evidence gives, everything the statement says and the touched names of each behaviour it lists, whatever the length of the statement ([FSI-B13](file-spec-index.spec.md)).
 
 - GIVEN a change with a place and a related spec whose touched names would make its statement longer than 4,000 characters WHEN the code check writes the places document THEN the document gives for that spec the id, the lines and the touched names of each behaviour it lists, though the statement in the evidence gives a number of names
 - GIVEN a change with a place and so many related specs that the evidence is longer than the engine shows the judge ([RDR-B11](../../../tempergraph/docs/specs/gate-readers.spec.md)) WHEN the code check writes the places document THEN the document gives the whole statement of every related spec whose statement the evidence gives
