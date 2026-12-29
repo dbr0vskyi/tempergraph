@@ -208,15 +208,19 @@ def test_prp_ac4_a_given_trial_cap_stops_a_trial_as_before(
     assert out["decision"] == "aborted" and len(out["pairs"]) == 4 and out["spend"]["cap"] == 200
 
 
-def test_prp_ac4_a_trial_cap_of_zero_reads_as_not_given(
+def test_llim_ac1_a_trial_cap_of_zero_is_a_given_cap(
         repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PRP-AC4 (PRP-B7): "where one is given"; a 0 is none
+    # LLIM-AC1 (LLIM-B1), PRP-AC4 (PRP-B7): a given 0 is a cap: a 0 monthly cap refuses the trial before any case, a 0
+    # trial cap starts no case
     monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
     cases(trial_pkg, 3)
     root, spec, rec = drafted(repo, trial_pkg)
-    out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": [0] * 3, "B": [1] * 3}),
-                    limits={"trial_cap_usd": 0.0, "monthly_trial_cap_usd": 0.0})
-    assert len(out["pairs"]) == 3 and out["decision"] != "aborted"
+    run = fake_runner({"A": [0] * 3, "B": [1] * 3})
+    with pytest.raises(trl.TrialRefused, match="monthly trial cap"):
+        trl.trial(root, spec, rec["proposal_id"], run, limits={"monthly_trial_cap_usd": 0.0})
+    out = trl.trial(root, spec, rec["proposal_id"], run, limits={"trial_cap_usd": 0.0})
+    assert out["decision"] == "aborted" and out["pairs"] == [] and out["spend"]["cap"] == 0
+    assert run.calls == []
 
 
 def test_prp_ac4_no_trial_is_refused_for_its_month_unless_a_monthly_cap_is_given(
@@ -241,7 +245,8 @@ def test_prp_ac4_the_caps_read_the_package_then_the_given_limits_and_none_otherw
     assert trl.caps(spec, 9.0) == (9.0, None)
     assert trl.caps(spec, None, {"trial_cap_usd": 7.0, "monthly_trial_cap_usd": 70.0}) == (7.0, 70.0)
     assert trl.caps(spec, 3.0, {"trial_cap_usd": 7.0}) == (3.0, None)
-    assert trl.caps(spec, None, {"trial_cap_usd": 0.0, "monthly_trial_cap_usd": 0}) == (None, None)
+    assert trl.caps(spec, None, {"trial_cap_usd": 0.0, "monthly_trial_cap_usd": 0}) == (0.0, 0.0)
+    assert trl.caps(spec, None, {"trial_cap_usd": -1, "monthly_trial_cap_usd": True}) == (None, None)
     manifest = trial_pkg / "tempergraph.json"
     doc = json.loads(manifest.read_text())
     manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "trial_cap_usd": 11}}))

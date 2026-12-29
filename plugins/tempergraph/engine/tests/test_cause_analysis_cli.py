@@ -120,6 +120,42 @@ def test_analyse_refuses_before_a_session_can_ac2(world: tuple[Path, Catalog, st
     assert code == 0, err
 
 
+def test_analyse_takes_the_cap_a_package_declares_llim_ac1(world: tuple[Path, Catalog, str]) -> None:
+    """LLIM-AC1 (LLIM-B2, CAN-B26): `analysis_cap_usd` of the package's `improvement` object bounds `improve analyse`
+    as it does in `config show`, a settings file wins over it, and a declared 0 refuses before a session."""
+    repo, catalog, cid = world
+    root = state_root_path(repo)
+    manifest = repo / "workflows" / WF / "tempergraph.json"
+    doc = json.loads(manifest.read_text(encoding="utf-8"))
+
+    def declare(cap: Any) -> None:
+        manifest.write_text(json.dumps({**doc, "improvement": {"analysis_cap_usd": cap}}), encoding="utf-8")
+
+    declare(0)
+    before = state_files(root)
+    ran = ex(reply())
+    code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 2 and "analysis_cap_usd is 0" in err
+    assert not ran.calls and state_files(root) == before
+    declare(3)
+    capped = ex(reply())
+    code, _, err = cli(repo, capped, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 0, err
+    assert capped.calls and all(c.request.options.cost_cap_usd == 3 for c in capped.calls)
+    from tempergraph.settings import config_paths
+    from tempergraph.store.layout import home_path
+
+    path = config_paths(root, home_path())[0]
+    assert path is not None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.analysis_cap_usd": 5}}), encoding="utf-8")
+    filed = ex(reply())
+    code, _, err = cli(repo, filed, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 0, err
+    assert filed.calls and all(c.request.options.cost_cap_usd == 5 for c in filed.calls)
+    path.unlink()
+
+
 def test_show_and_backlog_can_ac12(world: tuple[Path, Catalog, str]) -> None:
     """CAN-AC12: `show` prints an analysis, a proposal and a trial still show; the backlog names the newest record."""
     repo, catalog, cid = world

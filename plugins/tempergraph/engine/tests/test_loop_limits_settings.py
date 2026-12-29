@@ -34,6 +34,8 @@ def test_llim_ac1_each_key_is_in_the_catalog_with_no_default_and_its_range() -> 
     assert CATALOG["review_run_share"].check("0.5") == 0.5
     assert CATALOG["review_max_sessions"].check("3") == 3
     assert CATALOG["loop_related_max"].check(0) == 0
+    for key in KEYS:  # a given 0 is kept as given, whatever the key
+        assert CATALOG[key].check(0) == 0, key
     for key, bad in (("review_run_share", 1.5), ("review_max_sessions", -1), ("loop_related_max", 1.5),
                      ("trial_cap_usd", "x"), ("analysis_cap_usd", -1), ("monthly_trial_cap_usd", True)):
         with pytest.raises(SettingError) as e:

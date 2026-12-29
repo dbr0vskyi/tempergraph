@@ -814,8 +814,11 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             name = a.executor or spec.default_executor
             if name not in env.registry.available():
                 raise _usage(f"executor {name!r} is not registered in this release (not_in_release)")
-            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name),
-                              cap_usd=_file_limits(root).get("analysis_cap_usd"))
+            from tempergraph import settings as rst
+
+            # LLIM-B2: the package's declared cap is the lowest rank; a settings file's value wins over it
+            cap = {**rst.package_limits(spec), **_file_limits(root)}.get("analysis_cap_usd")
+            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name), cap_usd=cap)
             _out(env, a, rec, f"analysis {rec['analysis_id']}: {rec['state']}"
                  + (f" ({rec['refusal']})" if rec.get("refusal") else ""))
             return 0

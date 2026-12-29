@@ -232,7 +232,7 @@ CATALOG: dict[str, Entry] = {
     "self_check_defer_share": Entry(RUN, _float(0, 1), 0.8),
     "run_cost_cap_usd": Entry(RUN, _float(0)),
     # the loop's budget per day: its own proposals and trials in every mode, its judges and reviews in stable mode
-    "daily_cap_usd": Entry(RUN, _float(0)),  # (SIL-B20, LOP-B1)
+    "daily_cap_usd": Entry(RUN, _float(0, open_lo=False)),  # (SIL-B20, LOP-B1, LLIM-B1): a given 0 leaves no room
     "loop_model": Entry(RUN, _alias, "medium"),  # the alias of the loop's own sessions (SIL-B11)
     # an operator's hold: lowers the loop's autonomy, read again at each final exit, no default (PRP-B31)
     "loop_autonomy": Entry(RUN, _choice("record", "file", "propose", "trial")),

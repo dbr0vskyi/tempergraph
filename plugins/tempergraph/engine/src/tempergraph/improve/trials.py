@@ -251,10 +251,10 @@ def _improvement(spec: WorkflowSpec) -> dict[str, Any]:
 
 
 def _given(*sources: Mapping[str, Any] | None, key: str) -> float | None:
-    """The first number above 0 that a source gives for `key` (a 0 reads as not given), else None."""
+    """The first number from 0 that a source gives for `key` (a given 0 is a cap, LLIM-B1), else None."""
     for src in sources:
         v = (src or {}).get(key)
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0:
             return float(v)
     return None
 
