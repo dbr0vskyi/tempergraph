@@ -152,7 +152,7 @@ def _retry_paragraph(brief: str) -> str:
 def test_grb_ac7_a_citation_comes_from_a_place_the_session_opened(tmp_path: Path) -> None:
     # GRB-AC7, AC 1, AC 2
     step = [
-        "open each place it cites with the read tool at the lines it cites",
+        "open each file it cites in a code span outside `not read:` with the read tool at the lines it cites",
         "copy the lines and ids from what you opened",
         "never from a search hit or from an earlier attempt",
         "opens every place you cite and refuses a citation whose file, lines or id the place does not hold",
