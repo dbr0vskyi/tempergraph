@@ -252,6 +252,30 @@
       "line": "The Antigravity executor now has a tested guard that denies unlisted tools and fails closed; it still cannot be chosen.",
       "group": "Groundwork, not built yet",
       "note": "The engine now holds the gatekeeper hook of the isolated Antigravity session: a small command that is given each tool call, denies a tool the session may not use or a call it cannot read, fails closed on any error of its own, and logs only the tool's name and its decision, never an argument. A test runs it on recorded hook input, and another measures that it starts within twenty times a bare interpreter start. No executor registers it and the Antigravity executor still cannot be chosen, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.14.0-12",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A judge of a run in place reads no engine state through its working folder.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing in a workflow changes; a run in place whose judge executor lacks denies_judge_paths is refused at preflight"
+      },
+      "proof": [
+        "GRD-AC15",
+        "GRD-AC17",
+        "GRD-AC19",
+        "GRD-AC20",
+        "SSN-AC15",
+        "WSP-AC36"
+      ],
+      "line": "A judge of a run in place can no longer read the engine's state root or the records of other runs.",
+      "group": "Runs",
+      "note": "A judge with tools launched in a working folder that holds the state root is denied the whole state root by one rule, a run folder made after the launch included, so its Read, Grep and Glob return nothing from the records of other runs; the content its thread keeps reaches it as a copy outside the state root, removed when the session ends. A step of a run in place that declares read, search or list is held out of the state root the same way; a file a shell command opens is outside the rule. A launch whose copy cannot be made or read back ends before any session with held_copy_failed or held_copy_unreadable. Each executor declares denies_judge_paths and executors prints it; claude declares it true, because its launch carries the rule, and the other three false. A run in place whose judge executor lacks it is refused with judge-executor-reaches-state-root before any model call; a run in a worktree is not, and neither is a run in place with claude as its gate's judge. Preflight warns executor-version-untested for a claude version the probe was not recorded on (2.1.358 is)."
     }
   ],
   "release": {

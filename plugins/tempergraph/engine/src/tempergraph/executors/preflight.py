@@ -43,6 +43,24 @@ def observer_warnings(missing: Sequence[str]) -> list[Finding]:
             for name in missing]
 
 
+def judge_reach_findings(rep: PreflightReport, registry: Registry, *, in_place: bool) -> None:
+    """GRD-B17, SSN-B18: once the working folder is known, a run in place whose gate's judge executor cannot deny
+    paths is refused, because its judge's working folder holds the state root. No model call is made."""
+    if not in_place:
+        return
+    for name in dict.fromkeys(rep.judges.values()):  # a CLI version the reach was not recorded on
+        p = rep.probes.get(name)
+        flag = executor_compat.reach_finding(name, p.version) if p is not None and p.ok else None
+        if flag is not None and flag not in rep.warnings:
+            rep.warnings.append(flag)
+    for unit, name in rep.judges.items():
+        if not registry.get(name).capabilities().denies_judge_paths:
+            rep.refusals.append(Finding("judge-executor-reaches-state-root", unit,
+                                        f"judge executor {name!r} of {unit!r} does not declare the capability "
+                                        "`denies_judge_paths`, so a judge in the repository itself could read the "
+                                        "state root; run in a worktree or use an executor that declares it"))
+
+
 def _aliases(value: object) -> list[str]:
     if value is None:
         return []

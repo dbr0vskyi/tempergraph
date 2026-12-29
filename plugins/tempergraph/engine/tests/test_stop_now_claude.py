@@ -29,6 +29,13 @@ NO_SLEEP = RunSettings(sleep=lambda s: None)
 BOUND_S = 15.0
 
 
+@pytest.fixture(autouse=True)
+def _judge_reach_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run is in place and gated by a judge on the real Claude executor, so the engine's table must list a
+    version the live judge-reach check passed on (SSN-B18, GRD-B17); the shipped table lists none until the owner's run."""
+    monkeypatch.setattr("tempergraph.executor_compat.judge_reach_recorded", lambda executor: ["standin"])
+
+
 def one_step() -> WorkflowSpec:
     units = {"draft": Step(prompt="Write the notes for {request}", tools=["read"],
                            gate=Gate(check=draft_check, judge=Judge(stance="Verify."), criteria=[crit("c-file")]))}

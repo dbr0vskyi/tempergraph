@@ -188,7 +188,8 @@ def test_scripted_standin_carries_the_declared_set(name: str, tmp_path: Path) ->
     ex = standin(name, steps=[answer("done", tools=["x"], cost=0.2)])
     sink = EventSink()
     res = ex.run_step(request(tmp_path), sink)
-    assert ex.capabilities() == replace(DECLARED[name], version="standin")
+    # a stand-in `claude` stands for an executor whose live judge-reach check is recorded (SSN-B18, EXI-B25)
+    assert ex.capabilities() == replace(DECLARED[name], version="standin", denies_judge_paths=name == "claude")
     assert res.usage.reported_cost_usd == (0.2 if DECLARED[name].reports_cost else None)
     assert [e.kind for e in sink.events] == ["session_started", "tool_started", "tool_finished", "result"]
     assert isinstance(res.usage, Usage) and ex.calls[0].request.prompt == CANARY

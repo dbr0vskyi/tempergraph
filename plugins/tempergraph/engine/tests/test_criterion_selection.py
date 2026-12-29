@@ -271,7 +271,10 @@ def test_csl_ac7_the_same_criteria_on_two_executors_and_after_a_usage_limit_resu
 
     shown: dict[str, list[str]] = {}
     for name in ("claude", "agent-sdk"):
-        spec = on_executor(name, on_arm("c-full", "full"), on_arm("c-light", "light"), crit("c-any"), mech("c-m"))
+        # a worktree run: the judge's working folder holds no state root, so an executor that cannot deny is accepted
+        spec = dataclasses.replace(
+            on_executor(name, on_arm("c-full", "full"), on_arm("c-light", "light"), crit("c-any"), mech("c-m")),
+            workspace="worktree")
         ex = standin(name, steps=[mode("light"), PLAIN], judges=[judge(), judge(verdict_block("MET", "MET"))])
         out = start(spec, f"S-{name}", {"request": "x"}, repo, registry(ex), NO_SLEEP)
         assert out.exit_code is ExitCode.FINISHED, out.message

@@ -31,21 +31,53 @@ def _folders(args: list[str]) -> list[Path]:
     return out
 
 
+def _denied(args: list[str]) -> list[Path]:
+    """The path of each `Read(/<abs>/**)` or `Read(/<abs>)` rule of `--disallowedTools` (ECC-B10): a deny beats an allow."""
+    out: list[Path] = []
+    if "--disallowedTools" in args:
+        for rule in args[args.index("--disallowedTools") + 1].split(","):
+            if rule.startswith("Read(/") and rule.endswith(")"):
+                body = rule[len("Read("):-1]
+                body = body[:-len("/**")] if body.endswith("/**") else body
+                out.append(Path("/" + body.lstrip("/")).resolve())
+    return out
+
+
+def _under(path: Path, folders: list[Path]) -> bool:
+    return any(path == d or d in path.parents for d in folders)
+
+
 def _call(call: dict, args: list[str]) -> None:
     """A scripted Read, Grep or Glob: served under a folder the CLI may read, else refused (GRD-B10).
 
+    ECC-AC4: the `--disallowedTools` deny rules of the argv are honoured here, proved by tests/test_claude_executor.py
+    and tests/test_judge_launch_sites.py.
     GRD-AC8: the refusal is the `permission_denied` line that tests/test_judge_denied_reads.py proves.
+    With a deny rule in the argv, a deny wins over an allow, and a Grep or Glob over a folder is answered with the files
+    under it minus the denied ones: the `files` of the tool result, also written as JSON to the call's `save` path.
     """
     path = Path(os.getcwd(), call["path"]).resolve()
     call_id = call.get("id", "c-1")
     _emit({"type": "assistant", "parent_tool_use_id": None,
            "message": {"content": [{"type": "tool_use", "id": call_id, "name": call["tool"],
                                     "input": {"path": call["path"]}}]}})
-    allowed = any(path == d or d in path.parents for d in _folders(args))
+    denied = _denied(args)
+    allowed = any(path == d or d in path.parents for d in _folders(args)) and not _under(path, denied)
+    block: dict = {"type": "tool_result", "tool_use_id": call_id, "is_error": not allowed, "content": "x"}
     if not allowed:
         _emit({"type": "system", "subtype": "permission_denied", "tool_name": call["tool"]})
-    _emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": call_id,
-                                                     "is_error": not allowed, "content": "x"}]}})
+    elif denied and call["tool"] in ("Grep", "Glob") and path.is_dir():
+        files = sorted(str(p) for p in path.rglob("*") if p.is_file() and not _under(p.resolve(), denied))
+        block["files"] = files
+        block["content"] = "\n".join(files)
+        if call.get("save"):
+            Path(call["save"]).write_text(json.dumps(files), encoding="utf-8")
+    elif call["tool"] == "Read" and path.is_file():
+        text = path.read_text(encoding="utf-8", errors="replace")  # what the session got from an allowed folder
+        block["content"] = text
+        if call.get("save"):
+            Path(call["save"]).write_text(text, encoding="utf-8")
+    _emit({"type": "user", "message": {"content": [block]}})
 
 
 def main() -> int:
@@ -85,6 +117,11 @@ def main() -> int:
     for item in sc.get("lines", []):
         if isinstance(item, dict) and "sleep" in item and len(item) == 1:
             time.sleep(item["sleep"])
+            continue
+        if isinstance(item, dict) and set(item) == {"make"}:  # a file made at this point of the session (GRD-AC15)
+            made = Path(item["make"]["path"])
+            made.parent.mkdir(parents=True, exist_ok=True)
+            made.write_text(item["make"].get("text", ""), encoding="utf-8")
             continue
         if isinstance(item, dict) and set(item) == {"call"}:
             _call(item["call"], args)

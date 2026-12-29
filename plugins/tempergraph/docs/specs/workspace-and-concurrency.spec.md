@@ -10,6 +10,8 @@ Where a run's files live, how runs and writing units stay apart, and how many ru
 - `check-contract-and-command-runs.spec.md`: the context a check receives (CHK-B10); the base branch's head (CHK-B22)
 - `complexity-routing.spec.md`: complexity routing between decompositions
 - `contest-unit.spec.md`: writer contest (CTS-B5)
+- `executor-claude-code.spec.md`: the read rule of a step (ECC-B7)
+- `independence-guard.spec.md`: the deny rule and the copy of the kept content that a judge in place gets (GRD-B16, GRD-B19)
 - `judge-model-by-risk.spec.md`: judge model by risk
 - `local-observability-store.spec.md`: state root top level (LOS-B7); run folder (LOS-B8); session folder (LOS-B9)
 - `orchestration.spec.md`: orchestration of runs
@@ -118,15 +120,24 @@ WHEN a batch's children report `throttled` twice THE engine SHALL lower the batc
 
 ### WSP-B5 Executor scratch stays in the state root
 
-WHEN a session needs a private config (an MCP config, an Antigravity session home, a worker request document) THE engine SHALL create it under the state root's scratch folder with owner-only permissions and remove it after the session, never in the operating system's temp folder, which a sandboxed child may not read.
+WHEN a session needs a private config (an MCP config, an Antigravity session home, a worker request document) THE engine SHALL create it under the state root's scratch folder with owner-only permissions and remove it after the session, never in the operating system's temp folder, which a sandboxed child may not read, except the copy of kept content of [GRD-B19](independence-guard.spec.md), which the denied state root cannot hold.
 
 - GIVEN a judge with a private MCP config WHEN it ends on any exit path THEN the config file is gone
+- GIVEN a judge of a run in place whose thread keeps content WHEN its argv is read THEN the plugin folder it may read is a copy outside the state root, and a copy the session cannot read ends the launch before any session ([GRD-B20](independence-guard.spec.md))
 
 ### WSP-B6 Writes in place
 
 WHEN a workflow that writes files is started with `run.workspace in_place` THE engine SHALL run it in the checkout with the warning `in_place_writes` on the start ([WTR-B18](worktree-mode.spec.md)).
 
 - GIVEN a writing workflow and `--in-place` WHEN it starts THEN the start carries `in_place_writes`
+
+### WSP-B25 A step in place reads nothing of the state root through its file tools
+
+WHEN a step that declares `read`, `search` or `list` runs in place on `claude` THE engine SHALL hold its `Read`, `Grep` and `Glob` calls ([ECC-B7](executor-claude-code.spec.md)) out of every path inside the state root, one made after the session started included, with the deny rule and the copy of the kept content that a judge in place gets ([GRD-B16, GRD-B19](independence-guard.spec.md)); a file that a shell command the step is granted opens is outside this rule.
+
+- GIVEN a step of a run in place that declares `read`, `search` or `list` WHEN it reads, searches or lists a path inside the state root THEN each call is refused
+- GIVEN a step of a run in a worktree WHEN it reads a path inside the main checkout's state root THEN the read is refused as any path outside its workspace is
+- GIVEN a step of a run in place that is granted a shell command WHEN its argv is read THEN the deny rule is a `Read` rule and none names the shell tool, as the rule governs the session's file tools and not what a command opens
 
 ### WSP-B15 The state root outside git
 
@@ -233,3 +244,4 @@ WHEN a workflow or a verb needs git outside a repository THE engine SHALL refuse
 - WSP-AC33 (WSP-B24): After the merge of WSP-AC30, `git.changed_paths` holds the paths of the files the run changed and none of the paths of the files that only the base branch changed
 - WSP-AC34 (WSP-B24): After a merge, a file that the run and the base branch both changed is in `git.changed_paths` when the workspace's file differs from the file at `git.own_base` and is not when the two are the same; an uncommitted edit and an untracked file of the run are in it; and with no merge it holds the paths that differ from `git.base`
 - WSP-AC35 (WSP-B23): `git.own_base` equals `git.base`, and `git.changed_paths` holds the run's committed files, when the base branch merged the run's branch (also after the run then merged the base branch), when the base branch's ref was moved to the run's head, and after a rebase of the run's branch onto the base branch; after two merges of the base branch into the run's branch `git.own_base` is the head merged last
+- WSP-AC36 (WSP-B25): Against a stand-in `claude`, a step of a run in place that declares `read` and is granted a shell command, or that declares `search` or `list` alone, has an argv with the deny rule of GRD-B16 for the whole state root and no deny rule on the shell tool, gets the refusal of a read, a search and a listing inside the state root, a folder made after the launch included, and reads a file of its plugin's folder from a copy outside it, and the read of a path inside the main checkout's state root by a step in a worktree is refused
