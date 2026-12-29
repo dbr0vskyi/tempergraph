@@ -1,7 +1,7 @@
 ---
 task: nl1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/loop-limits.spec.md, plugins/tempergraph/docs/specs/improvement-data.spec.md, plugins/tempergraph/docs/specs/loop-summary-and-review-retries.spec.md, plugins/tempergraph/docs/specs/loop-own-proposals.spec.md, plugins/tempergraph/docs/specs/self-improvement.spec.md, plugins/tempergraph/docs/specs/session-review.spec.md, plugins/tempergraph/docs/specs/cause-analysis.spec.md, plugins/tempergraph/docs/specs/improvement-proposals.spec.md, plugins/tempergraph/docs/specs/cause-prebinding.spec.md, plugins/tempergraph/docs/specs/run-settings-and-overrides.spec.md, plugins/tempergraph/docs/specs/tryout-ends.spec.md, plugins/tempergraph/docs/specs/loop-issue-cap.spec.md]
 ---
 
