@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from tempergraph.store.layout import state_root_path
 
 from .test_friction_base_rate import NOW, REPO, cand, hist
 from .test_loop_cost_rules import cheap_judges, review_step, runs, step
+from .test_loop_report_reads import _thread, run
 
 # copied from `improve/params.py` at the base commit, before the kinds were added
 BASE = {
@@ -49,6 +51,16 @@ def test_llim_ac4_a_threshold_keeps_its_value(name: str) -> None:  # AC 4; LLIM-
 
 def test_llim_ac4_the_threshold_set_is_the_base_set() -> None:  # AC 4; LLIM-AC4
     assert {n for n, p in params.PARAMS.items() if p.kind == "threshold"} == set(BASE)
+
+
+def test_llim_ac4_report_loop_prints_every_threshold_at_its_value(repo: Path) -> None:  # AC 4; LLIM-AC4
+    root = state_root_path(repo)
+    _thread(root, "demo", 0)
+    code, out, err = run(repo, "report", "--loop", "all", "--json")
+    assert code == 0, err
+    shown = {e["name"]: e["value"] for e in json.loads(out)["params"] if e["kind"] == "threshold"}
+    assert shown and set(shown) <= set(BASE)
+    assert shown == {n: BASE[n] for n in shown}
 
 
 def _retry_burst(retries: int) -> list[str]:
