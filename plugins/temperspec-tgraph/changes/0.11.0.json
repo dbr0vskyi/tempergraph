@@ -170,6 +170,25 @@
       "line": "The code gate now judges a related spec from its whole text, not a cut part, and reads each behaviour the change touches.",
       "group": "Code gate and outcome gate",
       "note": "The brief of the code gate's judge now names the places document that keeps the whole statement of each related spec and tells the judge to open it when the evidence it reads is cut. The judge also reads every behaviour of a related spec that concerns the changed code, not only the behaviours the statement lists."
+    },
+    {
+      "id": "E0.11.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code judge's brief tells it to count the edited specs and the listed source files within the reading budget it has read before it answers, and to read the rest",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one brief and its tests change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "JRD-AC26"
+      ],
+      "line": "The code gate now reads every file its evidence lists before it grades, so no criterion is graded PARTIAL for an unopened file.",
+      "group": "Code gate and outcome gate",
+      "note": "The brief of the code gate's judge now tells the judge to count, before it ends its answer, how many of the edited specs and of the listed source files within the reading budget it has read, and to read each one it has not. A reader's result counts as a reading. A criterion graded PARTIAL for a file the judge did not open sends the code step back, or the run into a pause, with nothing for the step to repair; the count keeps that from happening."
     }
   ],
   "release": {
