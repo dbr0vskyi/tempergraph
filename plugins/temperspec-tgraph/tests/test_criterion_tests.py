@@ -178,7 +178,7 @@ def test_crt_ac18_a_test_counts_for_a_task_criterion_only_by_its_own_id(tmp_path
                                  ("comment-12", "test_prints_one_line", "# AC 12")):
         found = named(label, name, comment)
         assert len(found) == 1 and "AC 1" in found[0].message, label
-    # a spec id spelled with an underscore in a name holds `ac_1`, which the check counts for AC 1
+    # a spec id spelled with an underscore in a name holds `ac1`, which the check counts for AC 1
     assert not named("underscore", "test_crt_ac1_prints_one_line", "")
     # case 4: a test that holds both ids counts for each
     both = tests_with("test_prints_one_line", "# CRT-AC1, AC 1")

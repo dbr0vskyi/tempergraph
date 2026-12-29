@@ -136,7 +136,7 @@ WHEN the code check looks in a test file for a test that carries a criterion THE
 
 - GIVEN a test whose name holds `ac_1` and a test whose name holds `ac_12` WHEN the code check looks for the test that carries `AC 1` THEN it counts the first and not the second
 - GIVEN a test whose comment holds `CRT-AC1` and no other id WHEN the code check looks for the test that carries `AC 1` THEN it counts no test
-- GIVEN a test whose name holds `crt_ac1` and no other id WHEN the code check looks for the test that carries `AC 1` THEN it counts that test, because the name holds `ac_1`; a spec id written with a hyphen does not
+- GIVEN a test whose name holds `crt_ac1` and no other id WHEN the code check looks for the test that carries `AC 1` THEN it counts that test, because the name holds `ac1`; a spec id written with a hyphen does not
 - GIVEN a test whose comment holds both `CRT-AC1` and `AC 1` WHEN the code check looks for the test that carries `CRT-AC1` and for the test that carries `AC 1` THEN it counts that test for each
 
 ## Acceptance criteria
