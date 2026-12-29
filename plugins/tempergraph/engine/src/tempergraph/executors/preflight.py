@@ -8,7 +8,7 @@ judge executor selection (EXI-B24), tool enforcement (EXI-B12) and deferred judg
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from tempergraph import executor_compat
@@ -43,11 +43,31 @@ def observer_warnings(missing: Sequence[str]) -> list[Finding]:
             for name in missing]
 
 
-def judge_reach_findings(rep: PreflightReport, registry: Registry, *, in_place: bool) -> None:
-    """GRD-B17, SSN-B18: once the working folder is known, a run in place whose gate's judge executor cannot deny
-    paths is refused, because its judge's working folder holds the state root. No model call is made."""
+def audit_executor_of(values: Mapping[str, object]) -> str | None:
+    """GRD-B17: the executor a run's audit judge is set to when the run audits at all, from the run's settings."""
+    try:
+        audits = float(values.get("audit_rate") or 0.0) > 0  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        audits = False
+    return str(values.get("audit_executor") or "") or None if audits else None
+
+
+def judge_reach_findings(rep: PreflightReport, registry: Registry, *, in_place: bool,
+                         audit: str | None = None) -> None:
+    """GRD-B17, SSN-B18: once the working folder is known, a run in place whose gate's judge executor, or whose audit
+    judge's executor `audit`, cannot deny paths is refused, because its judge's working folder holds the state root.
+    No model call is made."""
     if not in_place:
         return
+    if audit is not None:
+        try:
+            if not registry.get(audit).capabilities().denies_judge_paths:
+                rep.refusals.append(Finding("judge-executor-reaches-state-root", "audit",
+                                            f"audit judge executor {audit!r} does not declare the capability "
+                                            "`denies_judge_paths`, so a judge in the repository itself could read "
+                                            "the state root; run in a worktree or use an executor that declares it"))
+        except UnknownExecutor:
+            pass  # an executor that is not registered is refused where the audit judge is chosen
     for name in dict.fromkeys(rep.judges.values()):  # a CLI version the reach was not recorded on
         p = rep.probes.get(name)
         flag = executor_compat.reach_finding(name, p.version) if p is not None and p.ok else None

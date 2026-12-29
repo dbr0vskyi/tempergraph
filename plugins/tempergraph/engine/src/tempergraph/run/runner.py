@@ -47,7 +47,12 @@ from tempergraph.durability.control import StopWatcher, TakenStop, take_stop
 from tempergraph.durability.lock import LockHeld, RunLock, is_held
 from tempergraph.durability.status import breakpoint_at, classify
 from tempergraph.executors.launcher import StopRequest
-from tempergraph.executors.preflight import judge_reach_findings, observer_warnings, preflight
+from tempergraph.executors.preflight import (
+    audit_executor_of,
+    judge_reach_findings,
+    observer_warnings,
+    preflight,
+)
 from tempergraph.executors.registry import Registry
 from tempergraph.git import main_checkout
 from tempergraph.model import flow, subworkflow
@@ -974,7 +979,7 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                                  root=str(rv.get("worktree.root") or "sibling"))
     except WorkspaceRefused as exc:
         return _refuse(exc.word, str(exc), tid=tid)
-    judge_reach_findings(rep, registry, in_place=plan.mode == "in_place")  # GRD-B17: before anything is created
+    judge_reach_findings(rep, registry, in_place=plan.mode == "in_place", audit=audit_executor_of(rv))  # GRD-B17: before anything is created
     if not rep.ok:
         first = rep.refusals[0]
         return _refuse(first.code, f"{first.unit or spec.name}: {first.message}",
@@ -1294,7 +1299,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                         strict_permissions=bool(rv["strict_permissions"]))
         rep.warnings.extend(_observer_warnings(root, settings))
         if rep.ok:  # GRD-B17: the stored workspace record says whether the thread works in place (WSP-B9)
-            judge_reach_findings(rep, registry, in_place=(values.get("workspace") or {}).get("mode") == "in_place")
+            judge_reach_findings(rep, registry, in_place=(values.get("workspace") or {}).get("mode") == "in_place",
+                                 audit=audit_executor_of(rv))
         if not rep.ok:
             first = rep.refusals[0]
             return _refuse(first.code, f"{first.unit or spec.name}: {first.message}", tid=tid)

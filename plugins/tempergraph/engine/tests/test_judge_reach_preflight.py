@@ -16,7 +16,7 @@ from tempergraph.contracts import Capabilities, ProbeReport
 from tempergraph.executors.binding import BindingTable
 from tempergraph.executors.capabilities import CLAUDE, DECLARED
 from tempergraph.executors.claude import ClaudeExecutor
-from tempergraph.executors.preflight import judge_reach_findings, preflight
+from tempergraph.executors.preflight import audit_executor_of, judge_reach_findings, preflight
 from tempergraph.executors.standins import ScriptedExecutor, standin
 from tempergraph.run.runner import resume
 
@@ -209,3 +209,18 @@ def test_grd_ac17_a_resume_of_a_worktree_run_is_not_refused(repo: Path, mode: st
     ex = blind(steps=[REVIEW], judges=[judge(MET)])
     out = resume(spec, "T-1", repo, registry(ex), decision="retry", settings=NO_SLEEP)
     assert out.reason != CODE, out.message
+
+
+def test_grd_ac17_an_audit_judge_that_cannot_deny_is_refused_in_place_when_the_run_audits() -> None:  # GRD-AC17, task AC 5
+    reg = registry(standin("claude"))
+    reg.register(standin("antigravity"))  # declares denies_judge_paths false
+    audits = {"audit_rate": 0.5, "audit_executor": "antigravity"}
+    rep = preflight(two_step(), reg)
+    judge_reach_findings(rep, reg, in_place=True, audit=audit_executor_of(audits))
+    found = [r for r in rep.refusals if r.code == CODE]
+    assert len(found) == 1 and found[0].unit == "audit" and "antigravity" in found[0].message
+    for values, in_place in (({"audit_rate": 0.0, "audit_executor": "antigravity"}, True), ({}, True), (audits, False),
+                             ({"audit_rate": 0.5, "audit_executor": "claude"}, True)):
+        other = preflight(two_step(), reg)
+        judge_reach_findings(other, reg, in_place=in_place, audit=audit_executor_of(values))
+        assert [r for r in other.refusals if r.code == CODE] == [], values
