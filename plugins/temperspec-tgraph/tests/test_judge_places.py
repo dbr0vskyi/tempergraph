@@ -186,6 +186,10 @@ def test_jpl_ac10_the_places_document_keeps_the_whole_statement_the_evidence_cut
     for path in statements:
         assert f"- Statement of {path}: " in section, section[:400]
     assert "names none" in section
+    # a change with no place writes no places document
+    bare = _check(tmp_path / "bare", [("remove", "src/tool/gone.py", "")], {}, ("src/tool/gone.py",))
+    assert "Places: none, the change has no place" in bare.evidence, bare.evidence
+    assert not (tmp_path / "bare" / "w" / DOCUMENT).exists()
 
 
 def _repo_check(tmp: Path, total: int | None, files: dict[str, str] | None = None,

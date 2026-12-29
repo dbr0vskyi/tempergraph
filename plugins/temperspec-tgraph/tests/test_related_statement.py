@@ -136,9 +136,9 @@ def test_fsi_ac11_a_removed_files_definitions_at_the_base_are_read(tmp_path: Pat
 def test_fsi_ac11_a_statement_over_4000_characters_keeps_the_ids_the_lines_and_the_count_of_names(
         tmp_path: Path) -> None:
     # FSI-AC11, FSI-AC13, AC 5
-    many ="".join(f"### P00-B{n} Part {n}\n\nWHEN call {n} arrives THE service SHALL answer. It reads "
-                   f"`src/tool/config.py` and calls `load`.\n\n- GIVEN a call WHEN it arrives THEN it is answered\n\n"
-                   for n in range(2, 152))
+    many = "".join(f"### P00-B{n} Part {n}\n\nWHEN call {n} arrives THE service SHALL answer. It reads "
+                    f"`src/tool/config.py` and calls `load`.\n\n- GIVEN a call WHEN it arrives THEN it is answered\n\n"
+                    for n in range(2, 152))
     files = _related_files(2)
     files["docs/specs/rel00.spec.md"] = _spec("P00", extra=many)
     res = _check(tmp_path / "w", files)
