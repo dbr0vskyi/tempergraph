@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -30,7 +29,7 @@ from tempergraph.executors import antigravity_admission as adm
 from tempergraph.executors import antigravity_models as models
 from tempergraph.executors.antigravity_command import CommandRefusal, antigravity_command
 from tempergraph.executors.capabilities import ANTIGRAVITY
-from tempergraph.executors.launcher import LaunchSpec, StopRequest, launch, run_probe
+from tempergraph.executors.launcher import LaunchSpec, StopRequest, find_program, launch, run_probe
 from tempergraph.executors.session import build_result, process_cause, summarize
 from tempergraph.git import Fingerprint, fingerprint
 
@@ -83,7 +82,7 @@ class AntigravityExecutor:
         return replace(ANTIGRAVITY, version=self._probe.version if self._probe else "")
 
     def probe(self) -> ProbeReport:
-        path = self._binary if self._binary and Path(self._binary).is_file() else shutil.which(self._binary or BINARY)
+        path = self._binary if self._binary and Path(self._binary).is_file() else find_program(self._binary or BINARY)
         if path is None:
             self._probe = ProbeReport(ok=False, reason="missing")
             return self._probe
