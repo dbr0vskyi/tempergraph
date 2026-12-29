@@ -117,7 +117,7 @@ WHEN the gate lists for an attempt a refused name (the name of a `denied` event,
 
 ### BUD-B19 A rerun keeps the executor
 
-WHEN an attempt of a unit is rerun after a failure, run again on another model alias or resumed after a pause THE engine SHALL run it on the executor that the unit's settings resolve, and never on another because of how an earlier attempt ended.
+WHEN an attempt of a unit is rerun after a failure, rerun on another model alias or resumed after a pause THE engine SHALL run it on the executor that the unit's settings resolve, and never on another because of how an earlier attempt ended.
 
 - GIVEN a step on `antigravity` whose first session ends not ok with `error_kind` `model` WHEN its retry runs THEN the retry's session runs on `antigravity`
 - GIVEN a step on `antigravity` that paused because its usage allowance was spent WHEN the run is resumed THEN the session runs on `antigravity` and nothing is counted (BUD-B17)

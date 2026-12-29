@@ -230,8 +230,8 @@ WHEN no setting on a layer the operator holds names an executor outside the ship
 
 WHEN a setting on a layer the operator holds (`flag`, `profile`, `project:overrides`, `user:overrides`, `project:defaults` or `user:defaults`, [RST-B22](run-settings-and-overrides.spec.md)) names `antigravity` for a session scope THE engine SHALL probe that executor at preflight and run the sessions of that scope on it, under the rules of EXI-B26.
 
-- GIVEN `--set plan.executor=antigravity` WHEN the run is preflighted THEN `agy` is probed and the unit's sessions run on `antigravity`
-- GIVEN the same setting and a machine with no `agy` WHEN the run is preflighted THEN it exits 2 with the probe's reason (EXI-B17)
+- GIVEN a flag that sets the `executor` of a step to `antigravity` WHEN the run is preflighted THEN `agy` is probed and the step's sessions run on `antigravity`
+- GIVEN the same flag and a machine with no `agy` WHEN the run is preflighted THEN it exits 2 with the probe's reason (EXI-B17)
 - GIVEN a setting that names `my-agent` WHEN the run is preflighted THEN it exits 2 as an unknown executor
 
 ### EXI-B34 Workflow data cannot choose it
@@ -239,7 +239,7 @@ WHEN a setting on a layer the operator holds (`flag`, `profile`, `project:overri
 WHEN the winning value of `executor` for a session scope names an executor outside the shipped set and comes from workflow data (a unit's own field, the workflow's default executor or a package's manifest) or from the engine's defaults THE engine SHALL refuse the start at preflight with exit 2 as an unknown executor.
 
 - GIVEN a step whose own `executor` is `antigravity` and no operator's setting for it WHEN the run is preflighted THEN it exits 2 as an unknown executor
-- GIVEN the same step and `--set plan.executor=antigravity` WHEN the run is preflighted THEN the setting wins and EXI-B33 applies
+- GIVEN the same step and a flag that sets its `executor` to `antigravity` WHEN the run is preflighted THEN the flag wins and EXI-B33 applies
 - GIVEN a step on `claude` whose model alias only `antigravity` binds WHEN the run is preflighted THEN it exits 2 naming the alias and the step stays on `claude` (EXI-B26)
 
 ### EXI-B35 An executor outside the shipped set is marked in the session record
