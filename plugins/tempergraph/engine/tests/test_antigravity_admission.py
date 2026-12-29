@@ -133,6 +133,7 @@ def test_a_missing_tool_and_a_signed_out_tool_are_refused_EAD_AC3(rig: Rig) -> N
 ])
 def test_a_model_the_tool_cannot_run_is_refused_EAD_AC3(rig: Rig, bindings: dict[str, str], effort: str | None,
                                                          word: str) -> None:
+    # AC 10: a model of another family, an unlisted model or an unlisted effort is refused at preflight
     rep = preflight(spec_of(["read"], effort=effort), rig.registry(**bindings))
     msg = refusal(rep, word).message
     assert "look" in msg and "antigravity" in msg and "\n" not in msg
@@ -153,6 +154,7 @@ def test_a_version_outside_the_range_warns_and_names_it_EAD_AC3(rig: Rig, versio
 
 def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC4_EAD_AC5_EAM_AC5(
         rig: Rig, repo: Path, tmp_path: Path) -> None:
+    # AC 4: the weaker line names the executor and its unenforced tools, in the check, the record and the status
     rep = preflight(spec_of(["read"]), rig.registry())
     (weak,) = [f for f in rep.warnings if f.code == "executor-weaker"]
     assert weak.unit == "look" and "antigravity" in weak.message and "run_workflow" in weak.message

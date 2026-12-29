@@ -124,6 +124,7 @@ LAYERS = ["flag", "profile", "project:overrides", "user:overrides", "project:def
 @pytest.mark.parametrize("layer", LAYERS)
 def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19(rig: Rig, repo: Path,
                                                                             layer: str) -> None:
+    # AC 1: the operator's layer registers the executor for the run and the check probes it once
     words = layer_files(repo, layer)
     code, doc, err = cli(repo, spec_of(), "run", "demo", "a.txt", "--check", *words)
     assert code == 0, (doc, err)

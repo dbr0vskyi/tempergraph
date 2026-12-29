@@ -4,16 +4,16 @@
 
 | Row | Status | Note |
 |---|---|---|
-| AC 1 | done | `plugins/tempergraph/engine/tests/test_antigravity_optin.py::test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19` |
+| AC 1 | done | `plugins/tempergraph/engine/tests/test_antigravity_optin.py::test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19` (the `run --check` command, one case for each operator layer) |
 | AC 2 | done | `plugins/tempergraph/engine/tests/test_antigravity_executor.py`, a session through the executor against the stand-in `agy` |
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_antigravity_admission.py`, preflight against a registry that holds the executor |
-| AC 4 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py`, `test_antigravity_tools.py` and `test_antigravity_executor.py` |
+| AC 4 | done | `plugins/tempergraph/engine/tests/test_antigravity_admission.py::test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC4_EAD_AC5_EAM_AC5` (preflight, a whole run and `status --detail`; the never-granted list is also pinned in the command and tools tests of the same folder) |
 | AC 5 | done | `plugins/tempergraph/engine/tests/test_antigravity_run.py`, whole runs with a unit on `antigravity` and its judge on `claude` |
 | AC 6 | done | `plugins/tempergraph/engine/tests/test_antigravity_executor.py` and `test_antigravity_run.py`, the launch path holds no credential |
 | AC 7 | done | `plugins/tempergraph/engine/tests/test_antigravity_run.py`, every scenario through a stand-in `agy`; no test starts the real tool |
 | AC 8 | done | `plugins/tempergraph/engine/tests/test_antigravity_optin.py::test_the_change_note_and_the_guide_section_say_how_to_choose_antigravity_EAD_AC1_AC_8`; the commands are below |
 | AC 9 | done | `plugins/tempergraph/engine/tests/test_antigravity_optin.py::test_every_criterion_the_plan_lists_is_carried_by_a_test_AC_9`; the unbuilt behaviours are below |
-| AC 10 | done | `plugins/tempergraph/engine/tests/test_antigravity_models.py` and `test_antigravity_detail.py` |
+| AC 10 | done | `plugins/tempergraph/engine/tests/test_antigravity_admission.py::test_a_model_the_tool_cannot_run_is_refused_EAD_AC3` (preflight refuses a model of another family, an unlisted model and an unlisted effort; the bindings and the family mark are also pinned in the models and detail tests of the same folder) |
 
 ## Live check (for the owner; no part of it ran here)
 
@@ -78,4 +78,5 @@ The plan's verification commands (`python -m pytest`, `ruff check src tests`, `m
 - Phase 5: `optin.py` also skips operator-layer cells whose ref starts with `workflow:` (a workflow's own profile), so workflow data cannot opt in; a test proves it. `schedule_cli.py` and the preflight call near `cli/main.py:1368` have no opt-in because no row names them.
 - Phase 6: the changed-file test reads the class word `workspace_changed` of the first session by wrapping `AntigravityExecutor._launch`, because the run record does not carry the class word; the retry check is a slice assertion on the second session, because the stand-in leaves the file changed and the retry sees no new difference.
 - Phase 3 (usage test): the usage test of row 3.2 also asserts that neither a reported nor an estimated cost is a number, so the cost line counts the session unmeasured and incomplete (EAD-AC9).
+- This visit: the rows of AC 1, AC 4 and AC 10 name one test each that carries the criterion's id in a comment (comments added to `test_antigravity_optin.py` and `test_antigravity_admission.py`); no assertion changed.
 - No spec was found false by these changes; the specs read beyond the plan's front matter are none beyond those it lists.
