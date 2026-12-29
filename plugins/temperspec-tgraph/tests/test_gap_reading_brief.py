@@ -155,7 +155,7 @@ def test_grb_ac7_a_citation_comes_from_a_place_the_session_opened(tmp_path: Path
         "open each place it cites with the read tool at the lines it cites",
         "copy the lines and ids from what you opened",
         "never from a search hit or from an earlier attempt",
-        "opens every place you cite and refuses a citation that misstates its place",
+        "opens every place you cite and refuses a citation whose file, lines or id the place does not hold",
     ]
     search = ["a search finds a place and the read tool opens it"]
     clause = ["a file listed as not read that exists is opened with the read tool and cited"]
