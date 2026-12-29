@@ -1,18 +1,20 @@
 # A session in place is denied the whole state root and reads its kept content from a copy
 
+Status: accepted.
+
 ## Context
 
-A session on `claude` that works in a folder holding the state root reaches every run's records through its allow rule `Read(./**)` unless its launch denies them ([GRD-B16](../specs/independence-guard.spec.md), [WSP-B25](../specs/workspace-and-concurrency.spec.md)). The content a thread keeps lies inside the state root and a session must still read it ([GRD-B11](../specs/independence-guard.spec.md), [ECC-B7](../specs/executor-claude-code.spec.md)). The CLI lets a deny rule beat an allow rule, so one folder cannot be denied as a whole and opened for one path inside it. The first build denied the entries present at the launch, so a run folder made while a session runs stays readable. This record decides how the launch covers entries made later. It names no other record and replaces none.
+A session on `claude` that works in a folder holding the state root reaches every run's records through its allow rule `Read(./**)` unless its launch denies them ([GRD-B16](../specs/independence-guard.spec.md), [WSP-B25](../specs/workspace-and-concurrency.spec.md)). The content a thread keeps lies inside the state root and a session must still read it ([GRD-B11](../specs/independence-guard.spec.md), [ECC-B7](../specs/executor-claude-code.spec.md)). The CLI lets a deny rule beat an allow rule, so one folder cannot be denied as a whole and opened for one path inside it. A rule for each entry present at the launch leaves a run folder made while the session runs readable. This record decides how the launch covers entries made later. It names no other record and replaces none.
 
 ## Current state
 
-- The launch builds one `Read` deny rule for each entry of the state root, and of each folder on the way to a named plugin folder, that is not on that way, from the entries present at that moment, and one rule for the whole state root when the request names no folder inside it (`plugins/tempergraph/engine/src/tempergraph/executors/claude.py`, lines 322-354).
-- The rules go into the one `--disallowedTools` value, and a read rule has the form `Read(/<abs>/**)` (`plugins/tempergraph/engine/src/tempergraph/executors/claude.py`, lines 138-140 and 249-280).
+- The launch sends one `Read` deny rule for the whole state root when the working folder holds it strictly inside, and names no folder inside the state root but the plugin folder of the judge's own thread (`plugins/tempergraph/engine/src/tempergraph/executors/claude.py`, `state_deny_rules` and `_judge_folders`).
+- The rules go into the one `--disallowedTools` value, and a read rule has the form `Read(/<abs>/**)` (`plugins/tempergraph/engine/src/tempergraph/executors/claude.py`, `read_rule`, `judge_argv` and `step_argv`).
 - The content a thread keeps is the folder `content/<workflow>/` of the run's folder under the state root, made by a copy of the package's inventory files ([LOS-B8](../specs/local-observability-store.spec.md), `plugins/tempergraph/engine/src/tempergraph/package/held.py`, lines 25-31, 34-48 and 113-115).
 - A step's request and a gate judge's request name that held folder as their plugin folder (`plugins/tempergraph/engine/src/tempergraph/run/nodes.py`, lines 266-280 and 812-818).
 - The engine already makes a folder for one session and removes it on every exit path, as it does the judge's private MCP config (`plugins/tempergraph/engine/src/tempergraph/executors/mcpconfig.py`, lines 10-12; [WSP-B5](../specs/workspace-and-concurrency.spec.md)).
 - The CLI evaluates deny, then ask, then allow and takes the first match, an allow rule cannot carve an exception out of a deny rule, a `!` carve-out cannot reopen a file inside a directory that a rule blocks as a whole, a `Read` deny reaches Grep and Glob on a best-effort basis, and a shell command can still read a file it does not name ([Claude Code permissions](https://code.claude.com/docs/en/permissions)).
-- The versions the engine has recorded for `claude` are 2.1.329 to 2.1.332 (`plugins/tempergraph/engine/src/tempergraph/data/executor_compat.json`, lines 4-9).
+- The table of `claude` versions lists 2.1.329 to 2.1.332 for its other facts and 2.1.358, the version of the probe of 2026-12-28, under `judge_reach_recorded` (`plugins/tempergraph/engine/src/tempergraph/data/executor_compat.json`).
 
 ## Forces
 
@@ -28,7 +30,7 @@ A session on `claude` that works in a folder holding the state root reaches ever
 
 ### A. Deny each entry present at the launch
 
-How it works: one `Read` deny rule for each entry of the state root, and of each folder on the way to the kept content, that is not on that way, as the first build does.
+How it works: one `Read` deny rule for each entry of the state root, and of each folder on the way to the kept content, that is not on that way, as a build of one rule for each entry would.
 For: F2, F4 (built). Against: breaks C1, since an entry made later has no rule; F1; F3.
 
 ### B. Deny every child on the way by wildcard and carve the way out with `!`
@@ -67,7 +69,7 @@ We will deny a session in a folder that holds the state root the whole state roo
 
 ## Consequences
 
-- The tree walk that builds a rule for each entry goes, and the launch's deny set is one rule.
+- The launch's deny set is one rule, whatever the store holds.
 - A launch whose request names kept content in a folder holding the state root makes and removes a copy, for a judge and for a step.
 - A step in place loads its plugin from the copy, so a path its skills name as the plugin root is the copy's.
 - The live row of [GRD-AC16](../specs/independence-guard.spec.md) shows the one rule, a folder made after the launch and a read of the copy.
@@ -86,4 +88,4 @@ We will deny a session in a folder that holds the state root the whole state roo
 
 ## Revisit when
 
-Live check `L-46` has a result
+A Claude Code version fails the live check `L-46`, or the folder of the copy cannot be read by a session on a machine where the engine can read it
