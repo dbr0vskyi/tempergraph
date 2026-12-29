@@ -1,0 +1,13 @@
+gemini-4-flash-low
+gemini-4-flash-medium
+gemini-4-flash-high
+gemini-4-flash-xhigh
+gemini-4-neon-low
+gemini-4-neon-medium
+gemini-4-neon-high
+gemini-4-neon-xhigh
+claude-sonnet-low
+claude-sonnet-medium
+claude-sonnet-high
+claude-sonnet-xhigh
+gpt-oss-medium
