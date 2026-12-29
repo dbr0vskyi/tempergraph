@@ -346,7 +346,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
             try:
                 judge = ex if rec.get("side") == "grader" else None
                 tr = trl.trial(root, spec, pid, trl.ChildRuns(repo=root.parent, registry=registry), cap_usd=cap,
-                               judge_executor=judge)
+                               judge_executor=judge, limits=t.get("limits"))  # PRP-B7: a given monthly cap refuses it
             except trl.TrialRefused as exc:
                 note("loop_skipped", step="trial", reason="refused", detail=str(exc)[:200])
                 continue

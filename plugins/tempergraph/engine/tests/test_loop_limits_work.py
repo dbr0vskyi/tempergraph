@@ -27,9 +27,9 @@ from .fixtures.workflows import two_step
 from .test_loop_own_proposals import (
     WF,
     act,
-    capturing,
     drafting,
     finding,
+    finished_run,
     friction,
     judged,
     proposer,
@@ -128,13 +128,23 @@ def test_srv_ac20_the_dry_run_of_improve_review_says_no_cap(repo: Path) -> None:
 # -- (b), (c) the daily limit and the room a proposal needs ----------------------------------------------------
 
 def test_ac1_lop_ac2_a_stable_workflow_with_no_daily_limit_drafts_whatever_it_spent(repo: Path, own_pkg: Path) -> None:
-    # AC 1, AC 6, LOP-AC2 (LOP-B1): 46 USD of loop spend that day, no limit given, stable mode
+    # AC 1, AC 6, LOP-AC2 (LOP-B1): 46 USD of loop spend that day, no limit given, stable mode; a final exit handed to
+    # the loop child (`child.hand_off`), which drains it
     spent(repo, 46.0)
-    finding(repo, "T-1")
-    caps, ex = capturing()
-    recs = act(repo, ticket(repo, own_pkg, mode="stable"), ex)
+    caps: list[Any] = []
+
+    def step(req: Any) -> Any:
+        caps.append(req.options.cost_cap_usd)
+        return drafting(0.0)(req)
+
+    def judge(req: Any) -> Any:
+        caps.append(req.options.cost_cap_usd)
+        return judged(0.0)
+
+    ex = standin("claude", steps=[step], judges=[friction, judge, friction])
+    recs = finished_run(repo, own_pkg, "T-1", ex, MemoryCodeHost(), mode="stable")
     assert ("propose", "daily_cap") not in skips(recs)
-    assert caps == [None, None] and [p["author"] for p in saved(repo)] == ["loop"]
+    assert caps and set(caps) == {None} and [p["author"] for p in saved(repo)] == ["loop"]
 
 
 def test_lop_ac2_a_given_daily_limit_of_50_leaves_no_room_after_46_in_both_modes(repo: Path, own_pkg: Path) -> None:
@@ -236,6 +246,21 @@ def test_prp_ac4_the_caps_read_the_package_then_the_given_limits_and_none_otherw
     doc = json.loads(manifest.read_text())
     manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "trial_cap_usd": 11}}))
     assert trl.caps(load(trial_pkg), None, {"trial_cap_usd": 7.0}) == (11.0, None)
+
+
+def test_ac1_prp_ac4_the_loops_own_trial_is_refused_once_a_given_monthly_cap_is_reached(
+        repo: Path, own_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 1, PRP-AC4 (PRP-B7, LLIM-B1): the month's spend is 600 USD and the monthly cap given by a settings file is
+    # 500; a final exit handed to the loop child drafts the proposal and its trial is refused before any case runs
+    from .test_loop_own_proposals import at_trial
+
+    at_trial(repo, own_pkg)
+    monkeypatch.setattr(trl, "month_spend", lambda *a, **k: 600.0)
+    ex = standin("claude", steps=[drafting(0.0)], judges=[friction, judged(0.0), friction])
+    recs = finished_run(repo, own_pkg, "T-1", ex, MemoryCodeHost(), limits={"monthly_trial_cap_usd": 500.0})
+    refused = [r for r in recs if r["kind"] == "loop_skipped" and r["step"] == "trial"]
+    assert [r["reason"] for r in refused] == ["refused"] and "monthly trial cap" in refused[0]["detail"]
+    assert [p["author"] for p in saved(repo)] == ["loop"] and not [r for r in recs if r["kind"] == "loop_trialled"]
 
 
 def test_ac1_lop_ac2_the_loops_trial_has_no_cap_with_no_trial_cap_and_no_daily_limit(
