@@ -96,13 +96,26 @@ def test_a_spent_allowance_and_an_expired_sign_in_pause_with_no_retry_AGO_AC14_B
 
 
 def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it_EAG_AC10(rig: Rig, repo: Path) -> None:
+    from tempergraph.executors.antigravity_executor import AntigravityExecutor
+
+    words: list[str] = []
+    real = AntigravityExecutor._launch
+
+    def watching(self: Any, *args: Any, **kwargs: Any) -> Any:
+        res = real(self, *args, **kwargs)
+        words.append(self.last_outcome.class_word)
+        return res
+
+    rig.mp.setattr(AntigravityExecutor, "_launch", watching)
     rig.mp.setenv("STANDIN_AGY_APPEND", "README.md")
     start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), FLAGS)
-    runs =[r for r in agent_runs(repo, "T-1") if r["session_kind"] in ("step", "retry")]
+    assert words and words[0] == "workspace_changed", words
+    runs = [r for r in agent_runs(repo, "T-1") if r["session_kind"] in ("step", "retry")]
     first = runs[0]
     assert (first["session_kind"], first["ok"], first["error_kind"]) == ("step", False, "unknown")
     # the file stays changed after the first session, so the retry sees no further change: the budget reran it
     assert [r["session_kind"] for r in runs][1:2] == ["retry"], [r["session_kind"] for r in runs]
+
 
 def test_recorded_lines_and_texts_hold_scrubbed_text_and_no_credential_is_added_EAG_AC14_EAG_AC23_AGO_AC7(
         rig: Rig, repo: Path, tmp_path: Path) -> None:
