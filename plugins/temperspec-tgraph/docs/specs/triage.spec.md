@@ -15,7 +15,7 @@ Part of the [overview](overview.spec.md). With any value of the conversation set
 
 - What opening a file means, and how a check counts a rule file as opened: `session-record-checks.spec.md`
 
-## Behaviours
+## 2. Behaviours
 
 ### TRI-B1 The prompt tells the session to name what each criterion needs
 
@@ -52,7 +52,7 @@ WHEN the triage step is prompted THE workflow SHALL have the prompt tell the ses
 
 - GIVEN the triage prompt WHEN it is read THEN it says that a gap row names only a search the session ran
 
-## Acceptance criteria
+## 3. Acceptance criteria of the behaviours
 
 - TRI-AC1 (TRI-B1): The triage prompt tells the session to take the acceptance criteria one at a time and to name what each needs of the system, and names a rule, a limit, a default, a name and a case, each stated or implied by the criterion, as the kinds of need
 - TRI-AC2 (TRI-B2): The triage prompt tells the session to search the capability list and the folders of specs, decision records, research notes and plans for each need, and says that the search is for each need and not only for the words of the task
