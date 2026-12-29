@@ -196,6 +196,25 @@
       "kind": "behaviour",
       "breaking": false,
       "surface": "document",
+      "subject": "the code judge's brief tells it to count the edited specs and the listed source files within the reading budget it has read before it answers, and to read the rest",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one brief and its tests change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "JRD-AC26"
+      ],
+      "line": "The code gate now reads every file its evidence lists within the reading budget before it grades, so none is graded PARTIAL unopened.",
+      "group": "Code gate and outcome gate",
+      "note": "The brief of the code gate's judge now tells the judge to count, before it ends its answer, how many of the edited specs and of the listed source files within the reading budget it has read, and to read each one it has not. A reader's result the judge holds for a listed source file counts as reading that file. A criterion graded PARTIAL for a file the judge did not open sends the code step back, or the run into a pause, with nothing for the step to repair; the count keeps that from happening."
+    },
+    {
+      "id": "E0.11.0-11",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
       "subject": "the discovery prompt tells the session that its check preview allows only a few calls, that a call before the hand-off exists is spent on that file alone, that every failing finding of a call is mended before the next, and that after the last call only a finding it listed is mended",
       "detect": [],
       "migrate": {
@@ -207,7 +226,7 @@
       ],
       "line": "Discovery now saves its few self-checks for when there is something to check.",
       "group": "Code gate and outcome gate",
-      "note": "The discovery prompt now tells the session that the engine allows its check preview only a few calls in an attempt. A call made before the hand-off exists lists only the missing hand-off and is spent all the same, so the first call follows the last document and the hand-off. The session mends every failing finding of a call before the next call, and after its last call it edits only to mend a finding that call listed, because no call checks any other edit."
+      "note": "The discovery prompt now tells the session that the engine allows its check preview only a few calls in an attempt. A call made before the hand-off exists lists only the missing hand-off and is spent all the same, so the first call follows the last document and the hand-off. The session mends every failing finding of a call before the next call, and after its last call it edits only to mend a finding that call listed, a mend including what it makes stale in the hand-off, because no call checks any other edit."
     }
   ],
   "release": {
