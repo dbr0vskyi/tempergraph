@@ -549,7 +549,8 @@ def _latest(findings: Sequence[Mapping[str, Any]], fps: set[str]) -> list[Mappin
 
 
 def _retry_usage_limited(t: Mapping[str, Any], registry: Registry, log: Path, limited: Sequence[Mapping[str, Any]],
-                         cost: dict[str, float], left: float | None) -> None:
+                         cost: dict[str, float], left: float | None,
+                         kinds: dict[str, dict[str, float]] | None = None) -> None:
     """SIL-B25, SIL-B26: wait for the latest reset reported within `review.retry_wait_hours` and run those reviews once
     more, every record marked `retry`, within the money caps. Never waits in the foreground (`TEMPERGRAPH_LOOP=inline`)
     or for an unknown or distant reset, and never runs a third time. A retry's failure is recorded and stops nothing."""
@@ -572,6 +573,9 @@ def _retry_usage_limited(t: Mapping[str, Any], registry: Registry, log: Path, li
                         room=None if left is None else round(left - spent, 6))
         cost["reported"] += rv["cost"]["reported"]
         cost["estimated_only"] += rv["cost"]["estimated_only"]
+        if kinds is not None:
+            kinds["reviews"]["reported"] += rv["cost"]["reported"]
+            kinds["reviews"]["estimated"] += rv["cost"]["estimated_only"]
     except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1); the failure is a review that raised (SRV-B29)
         append_jsonl(log, {"ts": now_iso(), "kind": "review_failed", "error_class": "error",
                            "error": type(exc).__name__, "retry": True})
@@ -657,6 +661,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                 "acted": {}}
     judged: dict[tuple[str, tuple[str, ...]], dict[str, Any]] = {}  # by fingerprint and key ids (CID-B4)
     cost = {"reported": 0.0, "estimated_only": 0.0}
+    kinds: dict[str, dict[str, float]] = {k: {"reported": 0.0, "estimated": 0.0}  # LLIM-B7: the same cost, by kind
+                                          for k in ("judges", "reviews", "analyses", "proposals", "trials")}
     left = autonomy.room(t, root)  # SIL-B19, SIL-B20: stable mode's daily cap skips the judges; records are still written
     capped = left is not None and left <= 0
     if capped:
@@ -690,8 +696,11 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         res = ex.run_judge(req, ViewSet(tool_less=True), LiveSink(sdir))
         if res.usage.reported_cost_usd is not None:
             cost["reported"] += res.usage.reported_cost_usd
+            kinds["judges"]["reported"] += res.usage.reported_cost_usd
         else:
-            cost["estimated_only"] += float(res.usage.estimated_cost_usd or estimate(res.usage, res.model) or 0.0)
+            est = float(res.usage.estimated_cost_usd or estimate(res.usage, res.model) or 0.0)
+            cost["estimated_only"] += est
+            kinds["judges"]["estimated"] += est
         got = parse(res.text) if res.ok else {}
         judged.update({_ids_key(f): got[fp] for f in unanswered if (fp := str(f.get("fingerprint"))) in got})
         answers = [{"fingerprint": fp,  # SIL-B36: what the judge answered, none of its text
@@ -714,6 +723,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                             room=None if left is None else round(left - spent, 6))  # SRV-B21, SIL-B20
             cost["reported"] += rv["cost"]["reported"]
             cost["estimated_only"] += rv["cost"]["estimated_only"]
+            kinds["reviews"]["reported"] += rv["cost"]["reported"]
+            kinds["reviews"]["estimated"] += rv["cost"]["estimated_only"]
             limited = list(rv.get("usage_limit") or [])
         except Exception as exc:  # noqa: BLE001 - the review is best effort (SRV-B1, SRV-B20, SRV-B21, SRV-B22, SRV-B18)
             append_jsonl(log, {"ts": now_iso(), "kind": "review_failed", "error_class": "error",
@@ -727,6 +738,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             av = artifact.run(t, registry, room=None if left is None else round(left - spent, 6), log=log)
             cost["reported"] += av["cost"]["reported"]
             cost["estimated_only"] += av["cost"]["estimated_only"]
+            kinds["reviews"]["reported"] += av["cost"]["reported"]
+            kinds["reviews"]["estimated"] += av["cost"]["estimated_only"]
         except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
             append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_failed", "error_class": "error",
                                "error": type(exc).__name__})
@@ -881,7 +894,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
         append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "propose", "reason": "error",
                            "error": type(exc).__name__})
-    _retry_usage_limited(t, registry, log, limited, cost, left)  # SIL-B25, SIL-B26: once, before the summary
+    for k in ("proposals", "trials"):  # LLIM-B7: the proposals and trials this child made
+        for part in ("reported", "estimated"):
+            kinds[k][part] += float(((acted.get("spend") or {}).get(k) or {}).get(part) or 0)
+    _retry_usage_limited(t, registry, log, limited, cost, left, kinds)  # SIL-B25, SIL-B26: once, before the summary
     try:  # SIL-B22: one summary per ticket for `attention` and the detail document; never stops the loop
         from tempergraph.improve import loop_summary, reports
 
@@ -898,11 +914,14 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                                   sent=sent, waiting=waiting,
                                                   withheld=sum(1 for r in report_rows if r.get("state") == "withheld"),
                                                   notice=reports.notice(other) if other else None,
-                                                  lens_rows=_lens_rows(cost_lines, results)))
+                                                  lens_rows=_lens_rows(cost_lines, results), spend=kinds))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         pass
     Ledger(path=root / "ledger.jsonl").append({"kind": "loop", "thread_id": thread, "workflow": wf,
                                                "workflow_version": t.get("workflow_version"), "cost": cost,
+                                               "by_kind": {k: {"reported": round(kinds[k]["reported"], 6),
+                                                               "estimated_only": round(kinds[k]["estimated"], 6)}
+                                                           for k in ("judges", "reviews")},
                                                "ops": sorted({str(r.get("op")) for r in results})})
     return {"ticket": t.get("ticket_id"), "thread": thread, "results": results, "cost": cost, "acted": acted}
 

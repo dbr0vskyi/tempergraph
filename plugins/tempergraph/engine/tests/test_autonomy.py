@@ -343,7 +343,7 @@ def test_report_loop(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IM
     (w,) = doc["workflows"]
     assert w["funnel"]["findings"] >= 1 and w["funnel"]["clusters"] >= 1 and w["funnel"]["trials"] == 1
     assert w["funnel"]["shown_better"] == 1 and w["funnel"]["merged"] is None
-    assert w["loop_spend"]["trials"]["estimated"] == 4.0 and w["loop_spend"]["children"]["reported"] > 0
+    assert w["loop_spend"]["trials"]["estimated"] == 4.0 and w["loop_spend"]["judges"]["reported"] > 0  # LLIM-AC7
     assert w["issue_precision"]["value"] is None and w["issue_precision"]["not_derived"]
     assert w["label_coverage"] == {"reliable": 0.5, "unmeasured": 0.5, "unreliable": 0.0}
     cap = next(p for p in doc["params"] if p["name"] == "daily_cap_usd")

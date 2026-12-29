@@ -665,9 +665,18 @@ def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
         waiting = int(s["waiting"]) if isinstance(s.get("waiting"), int) else 0
         withheld = int(s["withheld"]) if isinstance(s.get("withheld"), int) else 0
         notice = s.get("notice") if isinstance(s.get("notice"), str) and s.get("notice") else None
-        if not (sent or waiting or withheld or notice):
+        spend: dict[str, Any] = {}
+        raw = s.get("spend")
+        if isinstance(raw, dict):  # LLIM-B7: by kind, named only when the total is above 0
+            spend = {k: {"reported": float((raw.get(k) or {}).get("reported") or 0),
+                         "estimated": float((raw.get(k) or {}).get("estimated") or 0)}
+                     for k in loop_summary.SPEND_KINDS}
+            total = round(sum(v["reported"] + v["estimated"] for v in spend.values()), 4)
+            spend = {**spend, "total_usd": total} if total > 0 else {}
+        if not (sent or waiting or withheld or notice or spend):
             return None
-        return {"sent": sent, "waiting": waiting, "withheld": withheld, **({"notice": notice} if notice else {})}
+        return {"sent": sent, "waiting": waiting, "withheld": withheld, **({"notice": notice} if notice else {}),
+                **({"spend": spend} if spend else {})}
     except Exception:  # noqa: BLE001 - the exit's own result stands
         return None
 
@@ -732,6 +741,8 @@ def _report(env: Env, out: Any, as_json: bool, since: str | None = None, *,
         for x in loop["sent"]:
             env.err.write(f"  {reports.report_line({**x, 'state': 'sent'})}\n")
         env.err.write(f"  {loop['waiting']} waiting, {loop['withheld']} withheld\n")
+        if loop.get("spend"):  # LLIM-B7
+            env.err.write(f"  loop spent ${loop['spend']['total_usd']:.2f}\n")
         if loop.get("notice"):
             env.err.write(f"  {loop['notice']}\n")
     if later:

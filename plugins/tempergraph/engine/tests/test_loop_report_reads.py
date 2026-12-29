@@ -184,7 +184,7 @@ def expected_document() -> dict[str, Any]:
                                "not_derived": None},
             "held_after_release": {"value": None, "not_derived": HELD_NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": HELD_NOT_DERIVED},
-            "loop_spend": {"children": spend, "proposer": spend, "trials": spend},
+            "loop_spend": {k: spend for k in ("judges", "reviews", "analyses", "proposals", "trials")},  # LLIM-AC7
             "reviews": 0, "skipped_daily_cap": 0, "proposal_skips": {},  # IMD-AC11
             "proposal_volume": {"causes_seen": 8, "drafted": 0, "refused": {}, "opened": 0, "merged": 0,
                                 "closed_unmerged": 0, "cost_usd": 0.0, "runs": 0, "cost_per_run_usd": None},  # IMD-AC12
@@ -206,7 +206,7 @@ def expected_text() -> str:
         lines += [
             f"{w}: findings {THREADS * 10} → clusters {CLUSTERS} → issues 2 (+{THREADS} comments) → proposals 0 (0 by the loop)"
             " → trials 0 → shown better 0 (0 cases unscorable) → not comparable 0 (0 cases unscorable) → opened 0 → merged n/a",
-            f"  spend: children {usd}, proposer {usd}, trials {usd}",
+            f"  spend: judges {usd}, reviews {usd}, analyses {usd}, proposals {usd}, trials {usd}",
             "  label coverage: reliable 0%, unmeasured 100%, unreliable 0%" if w == "demo" else "  label coverage: no gates",
             f"  reviews 0, days capped 0; held after release, saving: not derived ({HELD_NOT_DERIVED})",
             "  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run",
@@ -244,7 +244,7 @@ def test_imd_ac10_each_record_file_is_opened_once(repo: Path) -> None:  # IMD-AC
         assert seen, "the wrap saw no record file"
 
 
-def test_imd_ac10_the_golden_files_are_what_the_fixture_holds() -> None:  # IMD-AC10: golden built from the fixture; LLIM-AC5 (text: a cap prints no number), LLIM-AC8 (json: kind, why)
+def test_imd_ac10_the_golden_files_are_what_the_fixture_holds() -> None:  # IMD-AC10: golden built from the fixture; LLIM-AC5 (text: a cap prints no number), LLIM-AC7 (spend by kind), LLIM-AC8 (json: kind, why)
     assert (GOLDEN / "loop_report_reads.txt").read_text(encoding="utf-8") == expected_text()
     assert json.loads((GOLDEN / "loop_report_reads.json").read_text(encoding="utf-8")) == expected_document()
 

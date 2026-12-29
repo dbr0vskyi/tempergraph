@@ -129,13 +129,21 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
     trials = [t for t in _docs(root / "improve" / "trials") if t.get("workflow") == workflow and _in(t.get("at"), since)]
     rows = [r for r in _jsonl(root / "ledger.jsonl") if r.get("kind") == "loop" and r.get("workflow") == workflow
             and _in(r.get("ts"), since)]
-    spend = {"children": {"reported": 0.0, "estimated": 0.0}, "proposer": {"reported": 0.0, "estimated": 0.0},
-             "trials": {"reported": 0.0, "estimated": 0.0}}
+    spend = {k: {"reported": 0.0, "estimated": 0.0} for k in loop_summary.SPEND_KINDS}  # LLIM-B7
     for r in rows:
-        c = r.get("cost") or {}
-        spend["children"]["reported"] += float(c.get("reported") or 0)
-        spend["children"]["estimated"] += float(c.get("estimated_only") or 0)
-    for key, docs in (("proposer", props), ("trials", trials)):
+        by_kind = r.get("by_kind")
+        if not isinstance(by_kind, dict):  # a row of an earlier engine: its whole cost counts as the judges', none left out
+            by_kind = {"judges": r.get("cost") or {}}
+        for k in ("judges", "reviews"):
+            c = by_kind.get(k) or {}
+            spend[k]["reported"] += float(c.get("reported") or 0)
+            spend[k]["estimated"] += float(c.get("estimated_only") or 0)
+    analyses = [a for a in _docs(root / "improve" / "analyses") if a.get("workflow") == workflow and _in(a.get("at"), since)]
+    for a in analyses:
+        s = a.get("spend") or {}
+        spend["analyses"]["reported"] += float(s.get("reported_cost_usd") or 0)
+        spend["analyses"]["estimated"] += float(s.get("estimated_cost_usd") or 0)
+    for key, docs in (("proposals", props), ("trials", trials)):
         for doc in docs:
             rep, est = _spend(doc)
             spend[key]["reported"] += rep

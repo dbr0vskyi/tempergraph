@@ -183,7 +183,17 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     root = Path(str(t["state_root"]))
     wf = str(t["workflow"])
     level = str(t.get("autonomy") or "file")
-    out: dict[str, Any] = {"level": level, "proposal": None, "trial": None, "pull_request": None, "proposals": []}
+    out: dict[str, Any] = {"level": level, "proposal": None, "trial": None, "pull_request": None, "proposals": [],
+                           "spend": {"proposals": {"reported": 0.0, "estimated": 0.0},
+                                     "trials": {"reported": 0.0, "estimated": 0.0}}}  # LLIM-B7: by kind, for the child
+
+    def add(kind: str, doc: Mapping[str, Any]) -> None:
+        s = doc.get("spend") or {}
+        if isinstance(s.get("total"), (int, float)):  # a trial's total counts as estimated, as the report does
+            out["spend"][kind]["estimated"] += float(s["total"])
+        else:
+            out["spend"][kind]["reported"] += float(s.get("reported") or 0)
+            out["spend"][kind]["estimated"] += float(s.get("estimated") or 0)
 
     def note(kind: str, **kw: Any) -> None:
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **kw})
@@ -315,6 +325,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
             rec["found"] = work.found()  # LOP-B20
             rec.pop("reserved_usd", None)
             prp.save(root, rec)
+            add("proposals", rec)
             out["proposal"] = out["proposal"] or rec.get("proposal_id")
             out["proposals"].append(rec.get("proposal_id"))
             note("loop_proposed", proposal=rec.get("proposal_id"), cluster=cl["cluster_id"], state=rec.get("state"),
@@ -344,6 +355,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 reads = Reads(root)  # IMD-B38: the trial's child runs wrote findings the kept clusters do not hold
             tr["author"] = "loop"
             trl.save(root, tr)
+            add("trials", tr)
             out["trial"] = out["trial"] or tr.get("trial_id")
             note("loop_trialled", trial=tr.get("trial_id"), decision=tr.get("decision"), reason=tr.get("reason"))
             try:  # PRP-B25: one result comment per issue of the cluster; its failure never stops the pull request

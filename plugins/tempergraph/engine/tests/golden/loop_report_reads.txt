@@ -1,6 +1,6 @@
 loop report since the start
 alpha: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0 by the loop) → trials 0 → shown better 0 (0 cases unscorable) → not comparable 0 (0 cases unscorable) → opened 0 → merged n/a
-  spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
+  spend: judges $0.00 reported, $0.00 estimated, reviews $0.00 reported, $0.00 estimated, analyses $0.00 reported, $0.00 estimated, proposals $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: no gates
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
   volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
@@ -18,7 +18,7 @@ alpha: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (
   cluster cc2280ad4f9032eb workflow draft cause-7: 60 runs, no current rate
   cluster e97eaa77015a3d0e workflow draft cause-2: 60 runs, no current rate
 beta: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0 by the loop) → trials 0 → shown better 0 (0 cases unscorable) → not comparable 0 (0 cases unscorable) → opened 0 → merged n/a
-  spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
+  spend: judges $0.00 reported, $0.00 estimated, reviews $0.00 reported, $0.00 estimated, analyses $0.00 reported, $0.00 estimated, proposals $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: no gates
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
   volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
@@ -36,7 +36,7 @@ beta: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   cluster bd1ec928ea4b5c79 workflow draft cause-1: 60 runs, no current rate
   cluster e69418b66de2d2d4 workflow draft cause-0: 60 runs, no current rate
 demo: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0 by the loop) → trials 0 → shown better 0 (0 cases unscorable) → not comparable 0 (0 cases unscorable) → opened 0 → merged n/a
-  spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
+  spend: judges $0.00 reported, $0.00 estimated, reviews $0.00 reported, $0.00 estimated, analyses $0.00 reported, $0.00 estimated, proposals $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: reliable 0%, unmeasured 100%, unreliable 0%
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
   volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run

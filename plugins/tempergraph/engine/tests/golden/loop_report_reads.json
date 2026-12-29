@@ -63,11 +63,19 @@
         "not_derived": "issue and pull request states are not read from the code host in release 1"
       },
       "loop_spend": {
-        "children": {
+        "judges": {
           "reported": 0.0,
           "estimated": 0.0
         },
-        "proposer": {
+        "reviews": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "analyses": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposals": {
           "reported": 0.0,
           "estimated": 0.0
         },
@@ -220,11 +228,19 @@
         "not_derived": "issue and pull request states are not read from the code host in release 1"
       },
       "loop_spend": {
-        "children": {
+        "judges": {
           "reported": 0.0,
           "estimated": 0.0
         },
-        "proposer": {
+        "reviews": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "analyses": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposals": {
           "reported": 0.0,
           "estimated": 0.0
         },
@@ -377,11 +393,19 @@
         "not_derived": "issue and pull request states are not read from the code host in release 1"
       },
       "loop_spend": {
-        "children": {
+        "judges": {
           "reported": 0.0,
           "estimated": 0.0
         },
-        "proposer": {
+        "reviews": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "analyses": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposals": {
           "reported": 0.0,
           "estimated": 0.0
         },
