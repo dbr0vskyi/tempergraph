@@ -557,6 +557,7 @@ class EngineNodes:
                                    duration_s=res.duration_s, tool_wall_share=res.tool_wall_share,
                                    slow_host=bool(res.timed_out and res.tool_wall_share >= 0.6),
                                    **({"lessons_digest": lessons_digest} if lessons_digest else {}),
+                                   **(getattr(ex, "session_marks", None) or (lambda _res: {}))(res),  # EAD-B8, EAM-B7
                                    **(effort_facts(req.options.effort, res) if judge_views is not None else {}),  # SSN-B14
                                    **({"wrote_paths": self._wrote_paths(req, started)}
                                       if req.kind in ("step", "retry") else {}),

@@ -135,7 +135,12 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
         untested = executor_compat.finding(name, p.version) if p.ok else None  # LIF-AC4
         if untested is not None and untested not in rep.warnings:
             rep.warnings.append(untested)
-        if not p.ok:
+        closed = getattr(registry.get(name), "probe_refusal", None)  # optional: an executor with closed words
+        said = closed(p) if closed is not None and not p.ok else None
+        if said is not None:
+            rep.refusals.append(Finding(said.word, unit, f"unit {unit!r} on executor {name!r}: {said.word}: "
+                                                         f"{said.detail}; {said.line}"))
+        elif not p.ok:
             msg = f"executor {name!r}: {p.reason}"
             missing = p.facts.get("missing_flags") if isinstance(p.facts, dict) else None
             if missing:
@@ -154,6 +159,10 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
             return
         jc = caps[judge_ex]
         if not (jc.restricts_judge_tools and jc.prompt_off_argv):
+            closed = getattr(registry.get(judge_ex), "judge_refusal", None)  # optional: an executor with closed words
+            if closed is not None:
+                rep.refusals.append(Finding(closed.word, unit, f"unit {unit!r} on executor {judge_ex!r}: "
+                                                               f"{closed.word}: {closed.detail}; {closed.line}"))
             rep.refusals.append(Finding("judge-executor-unrestricted", unit,
                                         f"judge executor {judge_ex!r} does not declare the capability `restricts_judge_tools`"))
             return
@@ -211,6 +220,19 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
         if (enforce_tools or strict_permissions) and not c.enforces_step_tools:
             rep.refusals.append(Finding("enforcement-unsupported", unit,
                                         f"executor {ex!r} cannot enforce the step's declared tools"))
+        admit = getattr(registry.get(ex), "admit", None)  # optional: an executor that admits only some steps
+        if admit is not None:
+            qualified = tuple(a for a in _aliases(st.model) + _aliases(spec.model_profile.get(unit))
+                              if not a.startswith(ex + ":"))
+            got = admit(tools=tuple(st.tools), commands=tuple(st.commands),
+                        requires_confinement=enforce_tools or strict_permissions, aliases=qualified,
+                        effort=st.session_options.effort if st.session_options is not None else None)
+            if got.refusal is not None:
+                r = got.refusal
+                rep.refusals.append(Finding(r.word, unit, f"unit {unit!r} on executor {ex!r}: {r.word}: {r.detail}; "
+                                                          f"{r.line}"))
+            elif got.weaker:
+                rep.warnings.append(Finding("executor-weaker", unit, got.weaker, "warning"))
         if any(t.startswith("skill:") for t in st.tools) and not c.hosts_authoring_surface:
             rep.warnings.append(Finding("authoring-surface-missing", unit,
                                         f"executor {ex!r} loads no skills", "warning"))

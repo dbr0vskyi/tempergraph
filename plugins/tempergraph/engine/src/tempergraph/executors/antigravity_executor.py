@@ -26,6 +26,7 @@ from tempergraph.contracts import (
     ViewSet,
 )
 from tempergraph.executors import antigravity as agy
+from tempergraph.executors import antigravity_admission as adm
 from tempergraph.executors import antigravity_models as models
 from tempergraph.executors.antigravity_command import CommandRefusal, antigravity_command
 from tempergraph.executors.capabilities import ANTIGRAVITY
@@ -104,6 +105,31 @@ class AntigravityExecutor:
 
     def _report(self) -> ProbeReport:
         return self._probe if self._probe is not None else self.probe()
+
+    # -- admission ------------------------------------------------------------------------------
+
+    @property
+    def judge_refusal(self) -> adm.Refusal:
+        return adm.Refusal(adm.RESTRICTS_JUDGE_TOOLS, "the executor cannot hold a judge, reader or re-read to "
+                                                       "read-only tools")
+
+    def probe_refusal(self, report: ProbeReport) -> adm.Refusal | None:
+        return adm.probe_refusal(report.reason)
+
+    def admit(self, *, tools: tuple[str, ...], commands: tuple[str, ...] = (), requires_confinement: bool = False,
+              aliases: tuple[str, ...] = (), effort: str | None = None) -> adm.Admission:
+        """What preflight reads for a unit on this executor: the first refusal of EAD-B5 or the weaker line (EAD-B6)."""
+        report = self._report()
+        refusal = adm.admit(capabilities=tools, requires_confinement=requires_confinement, aliases=aliases,
+                            effort=effort, listing=tuple(report.facts.get("listing", ())), bindings=self._bindings)
+        if refusal is not None:
+            return adm.Admission(refusal=refusal)
+        built = antigravity_command(capabilities=tools, shell_prefixes=commands, in_worktree=False, read_only=True,
+                                    requires_confinement=False, workspace=".", model=None, effort=None,
+                                    print_timeout=1)
+        if isinstance(built, CommandRefusal):  # not reached: the confinement requirement is refused above
+            return adm.Admission(refusal=adm.Refusal(built.code, built.reason))
+        return adm.Admission(weaker=weaker_line(built.unenforced))
 
     # -- runs -----------------------------------------------------------------------------------
 

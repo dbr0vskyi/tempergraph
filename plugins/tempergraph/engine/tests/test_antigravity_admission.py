@@ -1,0 +1,185 @@
+"""Admission of a step on `antigravity` at preflight and the weaker line (EAD-AC1 to EAD-AC5, EAM-AC5; AC 3, AC 4, AC 10).
+
+Preflight runs against a registry that holds the real executor on the stand-in `agy`; no test starts the real tool.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph.api import Gate, Judge, Step, Workflow
+from tempergraph.api import Routing as _Routing
+from tempergraph.constants import ExitCode
+from tempergraph.contracts import SessionOptions
+from tempergraph.executors.antigravity_executor import AntigravityExecutor
+from tempergraph.executors.preflight import preflight
+from tempergraph.executors.registry import Registry
+from tempergraph.executors.standins import standin
+from tempergraph.observe.detail import detail
+from tempergraph.run.runner import start
+from tempergraph.store.layout import state_root_path
+
+from .fixtures.workflows import crit, named
+from .test_run import MET, NO_SLEEP, judge, records
+
+FIXTURES = Path(__file__).parent / "fixtures" / "agy"
+STANDIN = FIXTURES / "standin_agy.py"
+LISTING = FIXTURES / "listing" / "models.txt"
+CLEAN = FIXTURES / "observed" / "s01-init-text.jsonl"
+
+
+class Rig:
+    def __init__(self, tmp_path: Path, mp: pytest.MonkeyPatch) -> None:
+        self.tmp, self.mp = tmp_path, mp
+        self.binary = tmp_path / "bin" / "agy"
+        self.binary.parent.mkdir()
+        self.binary.write_text(f"#!{sys.executable}\n" + STANDIN.read_text(encoding="utf-8"), encoding="utf-8")
+        self.binary.chmod(0o755)
+        self.log = tmp_path / "standin.log.json"
+        mp.setenv("STANDIN_AGY_MODELS", str(LISTING))
+        mp.setenv("STANDIN_AGY_LOG", str(self.log))
+        mp.setenv("STANDIN_AGY_STREAM", str(CLEAN))
+
+    def registry(self, **bindings: str) -> Registry:
+        reg = Registry()
+        reg.register(standin("claude"))
+        reg.register(AntigravityExecutor(binary=str(self.binary), bindings=bindings, grace_s=1.0))
+        return reg
+
+
+@pytest.fixture
+def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
+    return Rig(tmp_path, monkeypatch)
+
+
+def spec_of(tools: list[str], *, executor: str = "antigravity", model: str | None = "small",
+            effort: str | None = None, judge_executor: str | None = None, commands: list[str] | None = None) -> Any:
+    step = Step(prompt="Look at {request}", tools=tools, commands=commands or [], executor=executor, model=model,
+                session_options=SessionOptions(effort=effort) if effort else None,  # type: ignore[arg-type]
+                gate=Gate(judge=Judge(stance="Verify.", executor=judge_executor), criteria=[crit("c1")]))
+    return named(Workflow(order=["look"], units={"look": step}, issue_repository="acme/notes",
+                          routing=_Routing(description="Look at a file")))
+
+
+def begin(repo: Path, rig: Rig, spec: Any, task: str) -> Any:
+    reg = rig.registry()
+    reg.register(standin("claude", judges=[judge(MET)]))
+    return start(spec, task, {"request": "a.txt"}, repo, reg, NO_SLEEP)
+
+
+def words(rep: Any) -> list[str]:
+    return [f.code for f in rep.refusals]
+
+
+def refusal(rep: Any, word: str) -> Any:
+    (found,) = [f for f in rep.refusals if f.code == word]
+    return found
+
+
+@pytest.mark.parametrize("tools", [["read"], ["search"], ["list"], ["web_fetch"], ["web_search"], ["read", "search"]])
+def test_a_reading_step_is_admitted_EAD_AC1(rig: Rig, tools: list[str]) -> None:
+    rep = preflight(spec_of(tools), rig.registry())
+    assert rep.ok, rep.refusals
+    assert not rig.log.exists()  # no session was started
+
+
+@pytest.mark.parametrize(("tools", "word", "named_tool"), [
+    (["read", "edit"], "not_read_only", "edit"), (["write"], "not_read_only", "write"),
+    (["read", "shell"], "not_read_only", "shell"),
+    (["subagent"], "capability_unmapped", "subagent"), (["skill:p:x"], "capability_unmapped", "skill:p:x"),
+    (["mcp:srv"], "capability_unmapped", "mcp:srv"),
+])
+def test_a_writing_or_unmapped_capability_is_refused_with_one_line_EAD_AC1_EAD_AC3(
+        rig: Rig, tools: list[str], word: str, named_tool: str) -> None:
+    rep = preflight(spec_of(tools, commands=["pytest"] if "shell" in tools else None), rig.registry())
+    assert not rep.ok
+    msg = refusal(rep, word).message
+    assert "look" in msg and "antigravity" in msg and named_tool in msg and "\n" not in msg
+    assert not rig.log.exists()
+
+
+def test_a_confinement_requirement_is_refused_and_none_is_not_EAD_AC2_EAD_AC3(rig: Rig) -> None:
+    for tools in (["read"], ["web_fetch"]):  # also a step that declares none of edit, write, shell
+        rep = preflight(spec_of(tools), rig.registry(), enforce_tools=True)
+        assert "confinement_unavailable" in words(rep)
+        assert "\n" not in refusal(rep, "confinement_unavailable").message
+    assert "confinement_unavailable" not in words(preflight(spec_of(["read"]), rig.registry()))
+
+
+def test_a_judge_on_antigravity_is_refused_EAD_AC3(rig: Rig) -> None:
+    rep = preflight(spec_of(["read"], judge_executor="antigravity"), rig.registry())
+    assert "restricts_judge_tools" in words(rep)
+    msg = refusal(rep, "restricts_judge_tools").message
+    assert "look" in msg and "antigravity" in msg and "\n" not in msg
+
+
+def test_a_missing_tool_and_a_signed_out_tool_are_refused_EAD_AC3(rig: Rig) -> None:
+    rig.binary.rename(rig.binary.with_name("other"))
+    gone = preflight(spec_of(["read"]), rig.registry())
+    assert "missing" in words(gone) and "\n" not in refusal(gone, "missing").message
+    rig.binary.with_name("other").rename(rig.binary)
+    rig.mp.setenv("STANDIN_AGY_SIGNED_OUT", "1")
+    out = preflight(spec_of(["read"]), rig.registry())
+    assert "signed_out" in words(out) and "\n" not in refusal(out, "signed_out").message
+
+
+@pytest.mark.parametrize(("bindings", "effort", "word"), [
+    ({"small": "claude-sonnet-x"}, None, "model_family"), ({"small": "other-1"}, None, "model_family"),
+    ({"small": "gemini-9-none"}, None, "model_unlisted"), ({}, "max", "effort_unlisted"),
+])
+def test_a_model_the_tool_cannot_run_is_refused_EAD_AC3(rig: Rig, bindings: dict[str, str], effort: str | None,
+                                                         word: str) -> None:
+    rep = preflight(spec_of(["read"], effort=effort), rig.registry(**bindings))
+    msg = refusal(rep, word).message
+    assert "look" in msg and "antigravity" in msg and "\n" not in msg
+    assert preflight(spec_of(["read"], model="inherit"), rig.registry(**bindings)).ok
+
+
+@pytest.mark.parametrize("version", ["1.6.1", "1.6.4"])
+def test_a_version_outside_the_range_warns_and_names_it_EAD_AC3(rig: Rig, version: str) -> None:
+    rig.mp.setenv("STANDIN_AGY_VERSION", version)
+    rep = preflight(spec_of(["read"]), rig.registry())
+    assert rep.ok
+    (warn,) = [f for f in rep.warnings if f.code == "executor-version-untested"]
+    assert "1.6.0" in warn.message and version in warn.message
+    rig.mp.setenv("STANDIN_AGY_VERSION", "1.6.0")
+    assert not [f for f in preflight(spec_of(["read"]), rig.registry()).warnings
+                if f.code == "executor-version-untested"]
+
+
+def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC4_EAD_AC5_EAM_AC5(
+        rig: Rig, repo: Path, tmp_path: Path) -> None:
+    rep = preflight(spec_of(["read"]), rig.registry())
+    (weak,) = [f for f in rep.warnings if f.code == "executor-weaker"]
+    assert weak.unit == "look" and "antigravity" in weak.message and "run_workflow" in weak.message
+    assert "outside the workspace" in weak.message and "\n" not in weak.message
+    assert not [f for f in preflight(spec_of(["read"], executor="claude"), rig.registry()).warnings
+                if f.code == "executor-weaker"]  # no unit on claude has one
+
+    stream = tmp_path / "foreign.jsonl"
+    stream.write_text(CLEAN.read_text(encoding="utf-8").replace("gemini-4-hydrogen-low", "claude-sonnet-x"),
+                      encoding="utf-8")
+    rig.mp.setenv("STANDIN_AGY_STREAM", str(stream))
+    spec = spec_of(["read"])
+    out = begin(repo, rig, spec, "T-1")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (run,) = [r for r in records(repo) if r["kind"] == "agent_run" and r["session_key"].endswith(".step")]
+    assert run["weaker"] in weak.message
+    assert run["family_mismatch"] == {"asked": "gemini", "ran": "claude"}
+    assert run["ok"] is True
+    doc = detail(state_root_path(repo), spec, "demo/T-1")
+    assert doc is not None
+    (unit,) = [u for u in doc["units"] if u["name"] == "look"]
+    (entry,) = [s for v in unit["visits"] for a in v["attempts"] for s in a["step"]["sessions"]]
+    assert entry["weaker"] == run["weaker"] and entry["family_mismatch"] == run["family_mismatch"]
+    assert entry["not_shipped"] is True
+
+    rig.mp.setenv("STANDIN_AGY_STREAM", str(CLEAN))  # gemini alone gives no family mark
+    clean = begin(repo, rig, spec, "T-2")
+    assert clean.exit_code is ExitCode.FINISHED, clean.message
+    (plain,) = [r for r in records(repo, "T-2") if r["kind"] == "agent_run" and r["session_key"].endswith(".step")]
+    assert "family_mismatch" not in plain
