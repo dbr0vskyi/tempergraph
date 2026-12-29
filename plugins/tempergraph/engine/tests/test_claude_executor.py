@@ -867,33 +867,71 @@ def test_ecc_ac4_judge_argv_sends_deny_rules_in_the_one_disallowed_value(tmp_pat
     assert flag(argv, "--disallowedTools") == "mcp__*" and not [a for a in argv if "runs" in a]
 
 
-def _step_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path,
-                 path: str) -> tuple[list[str], SessionResult]:
+def _step_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path, items: list[object],
+                 tools: tuple[str, ...] = ("read", "shell"), plugin: Path | None = None
+                 ) -> tuple[list[str], SessionResult]:
     tmp_path.mkdir(parents=True, exist_ok=True)
     rec = tmp_path / "rec.json"
-    call = {"call": {"tool": "Read", "path": path, "id": "c-1"}}
-    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), call, S.text("ok"), S.result()]})
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), *items, S.text("ok"), S.result()]})
     work.mkdir(parents=True, exist_ok=True)
     res = ClaudeExecutor(bindings=BindingTable()).run_step(
-        req(work, tools=("read",), session_dir=state / "runs" / "w" / "t" / "sessions" / "k"), EventSink())
+        req(work, tools=tools, commands=("git status",) if "shell" in tools else (), plugin_dir=plugin,
+            session_dir=state / "runs" / "w" / "t" / "sessions" / "k"), EventSink())
     return list(json.loads(rec.read_text())["argv"]), res
 
 
-def test_wsp_ac36_a_step_in_place_keeps_its_read_of_the_state_root(
+def _call(tool: str, path: str, n: int, save: Path | None = None) -> dict[str, object]:
+    return {"call": {"tool": tool, "path": path, "id": f"c-{n}", **({"save": str(save)} if save else {})}}
+
+
+def test_wsp_ac36_a_step_in_place_that_reads_is_denied_the_state_root_and_reads_its_plugin_from_a_copy(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # WSP-AC36 (WSP-B25), task AC 6: a step of a run in place (working folder holds the state root) sends
-    # no deny rule for it, so its read of its own run's records is served; a step of a run in a worktree
-    # reads nothing outside its workspace
+    # WSP-AC36 (WSP-B25, GRD-B16, GRD-B19), task AC 6: a step in place that declares `read` gets one deny rule for the whole
+    # state root (none on the shell tool), its plugin folder as a copy outside the state root, and no read, search or
+    # listing of the state root, a run folder made after the launch included; the shell is outside the rule
+    import tempfile
+
     repo = tmp_path / "repo"
     state = repo / ".tempergraph"
-    (state / "runs" / "w" / "t").mkdir(parents=True)
-    (state / "runs" / "w" / "t" / "events.jsonl").write_text("x")
-    argv, res = _step_launch(tmp_path, monkeypatch, repo, state, ".tempergraph/runs/w/t/events.jsonl")
-    assert flag(argv, "--allowedTools") == "Read(./**)"
-    assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree"
-    assert [c.ok for c in res.tool_calls] == [True]
+    held = state / "runs" / "w" / "t" / "content" / "pkg"
+    (held / ".claude-plugin").mkdir(parents=True)
+    (held / ".claude-plugin" / "plugin.json").write_text('{"name": "pkg"}')
+    (held / "marker.md").write_text("what the thread keeps")
+    (held / ".registered-from").write_text(str(tmp_path / "registered" / "pkg"))
+    (state / "runs" / "w" / "other").mkdir(parents=True)
+    (state / "runs" / "w" / "other" / "events.jsonl").write_text("secret")
+    place = tmp_path / "copyplace"
+
+    def fixed_place(prefix: str = "") -> str:
+        place.mkdir(mode=0o700)
+        return str(place)
+
+    monkeypatch.setattr(tempfile, "mkdtemp", fixed_place)
+    got, listed = tmp_path / "got.txt", tmp_path / "listed.json"
+    late = state / "runs" / "w" / "late" / "events.jsonl"
+    items: list[object] = [
+        _call("Read", ".tempergraph/runs/w/other/events.jsonl", 1),
+        _call("Read", ".tempergraph/runs/w/t/content/pkg/marker.md", 2),
+        {"make": {"path": str(late), "text": "secret"}},
+        _call("Read", ".tempergraph/runs/w/late/events.jsonl", 3),
+        _call("Grep", ".", 4, listed), _call("Glob", ".", 5, listed),
+        _call("Read", str(place / "content" / "pkg" / "marker.md"), 6, got)]
+    argv, res = _step_launch(tmp_path / "in", monkeypatch, repo, state, items, plugin=held)
+    deny = flag(argv, "--disallowedTools") or ""
+    assert deny == f"EnterWorktree,ExitWorktree,{_read_rule(state)}" and "Bash" not in deny
+    assert str(held) not in " ".join(argv) and str(place / "content" / "pkg") in argv
+    assert _read_rule(place / "content" / "pkg") in (flag(argv, "--allowedTools") or "").split(",")
+    assert [c.ok for c in res.tool_calls] == [False, False, False, True, True, True]
+    assert got.read_text() == "what the thread keeps"
+    assert not [f for f in json.loads(listed.read_text()) if state.resolve() in Path(f).parents]
+    assert not place.exists()  # the copy is gone after the session
+    # a step that declares no `read` gets no rule and no copy
+    argv, _ = _step_launch(tmp_path / "noread", monkeypatch, repo, state, [], tools=("shell",), plugin=held)
+    assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree" and str(held) in argv
+    # a step in a worktree is held to its workspace and gets no rule or copy
     (tmp_path / "outside.txt").write_text("x")
-    wt_argv, wt = _step_launch(tmp_path / "wt-rec", monkeypatch, tmp_path / "wt", state, "../outside.txt")
-    assert flag(wt_argv, "--allowedTools") == "Read(./**)"
-    assert flag(wt_argv, "--disallowedTools") == "EnterWorktree,ExitWorktree"
+    argv, wt = _step_launch(tmp_path / "wt-rec", monkeypatch, tmp_path / "wt", state,
+                            [_call("Read", "../outside.txt", 1)])
+    assert flag(argv, "--allowedTools") == "Read(./**),Bash(git status *)"
+    assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree"
     assert [c.ok for c in wt.tool_calls] == [False]

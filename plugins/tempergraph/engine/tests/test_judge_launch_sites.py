@@ -43,7 +43,7 @@ def argv_of(req: SessionRequest, views: ViewSet, tmp: Path, monkeypatch: pytest.
     S.fake_claude(tmp, monkeypatch, {"record": str(rec), "lines": [S.init(), S.text("ok"), S.result()]})
     ws = workdir or req.workdir
     ws.mkdir(parents=True, exist_ok=True)
-    sent = dataclasses.replace(req, workdir=ws, session_dir=tmp / "sess")
+    sent = dataclasses.replace(req, workdir=ws)  # the request's own session folder stays (GRD-B16)
     ClaudeExecutor(bindings=BindingTable()).run_judge(sent, views, EventSink())
     return list(json.loads(rec.read_text())["argv"])
 
@@ -95,7 +95,8 @@ def test_grd_ac10_the_gate_judge_and_its_reask_name_the_package_folder_and_its_d
         assert req.plugin_dir == held and not req.read_roots, req.kind  # the content the thread holds (TPC-B2)
         for named in (req.plugin_dir, *req.read_roots):  # GRD-B13: never the state root, a run's folder or above
             assert Path(named).resolve() not in (state, run, *state.parents), req.kind
-        argv = argv_of(req, call.views, tmp_path / f"g{n}", monkeypatch)
+        # a working folder that does not hold the state root: the held folder is named as it is (no copy)
+        argv = argv_of(req, call.views, tmp_path / f"g{n}", monkeypatch, workdir=tmp_path / "ws")
         no_pathless(argv)
         assert allowed(argv)[:3] == ["Read(./**)", read_rule(held), read_rule(dep)], req.kind  # the dependency beside the registered folder
         assert "--plugin-dir" not in argv
@@ -115,7 +116,7 @@ def test_grd_ac10_the_reread_of_a_gate_judge_names_the_package_folder_and_its_de
     start(load(pkg), "R-2", {"request": "v1.2"}, repo, registry(ex), NO_SLEEP)
     (reread,) = [c for c in ex.calls if c.request.kind == "judge_reread"]
     assert reread.request.plugin_dir == held_of(repo) and not reread.request.read_roots
-    argv = argv_of(reread.request, reread.views, tmp_path / "rr", monkeypatch)
+    argv = argv_of(reread.request, reread.views, tmp_path / "rr", monkeypatch, workdir=tmp_path / "ws")
     assert allowed(argv) == ["Read(./**)", read_rule(held_of(repo)), read_rule(dep)] and "--plugin-dir" not in argv
 
 
@@ -262,19 +263,32 @@ def _state_fixture(repo: Path) -> tuple[Path, Path]:
 
 
 def _launch(tmp: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path, views: ViewSet,
-            calls: list[tuple[str, str]] = (), **kw: Any) -> tuple[list[str], list[str] | None, Any]:
-    """`run_judge` against the scripted stand-in; returns the argv, what the last Grep/Glob listed and the result."""
+            calls: list[Any] = (), session: bool = True, scenario: dict[str, Any] | None = None,
+            **kw: Any) -> tuple[list[str], list[str] | None, Any]:
+    """`run_judge` against the scripted stand-in; returns the argv, what the last Grep/Glob listed and the result.
+    An item of `calls` is a `(tool, path)` pair, a `(tool, path, save)` triple or a raw scenario line (`make`)."""
     tmp.mkdir(parents=True, exist_ok=True)
     rec, saved = tmp / "rec.json", tmp / "files.json"
     lines: list[Any] = [S.init()]
-    lines += [{"call": {"tool": t, "path": p, "id": f"c-{n}", "save": str(saved)}} for n, (t, p) in enumerate(calls)]
-    S.fake_claude(tmp, monkeypatch, {"record": str(rec), "lines": [*lines, S.text("ok"), S.result()]})
+    for n, c in enumerate(calls):
+        if isinstance(c, dict):
+            lines.append(c)
+        else:
+            lines.append({"call": {"tool": c[0], "path": c[1], "id": f"c-{n}", "save": str(c[2] if len(c) > 2 else saved)}})
+    S.fake_claude(tmp, monkeypatch, {"record": str(rec), "lines": [*lines, S.text("ok"), S.result()], **(scenario or {})})
     work.mkdir(parents=True, exist_ok=True)
     req = SessionRequest(kind="judge", prompt="p", workdir=work, alias="medium", session_key="k",
-                         session_dir=state / "runs" / "w" / "t" / "sessions" / "k", **kw)
+                         session_dir=state / "runs" / "w" / "t" / "sessions" / "k" if session else None, **kw)
     res = ClaudeExecutor(bindings=BindingTable()).run_judge(req, views, EventSink())
     listed = json.loads(saved.read_text()) if saved.exists() else None
-    return list(json.loads(rec.read_text())["argv"]), listed, res
+    return (list(json.loads(rec.read_text())["argv"]) if rec.exists() else []), listed, res
+
+
+def _names_a_copy(argv: list[str], state: Path, held: Path) -> None:
+    """The plugin rules of the argv name folders outside the state root, and not the held folder (GRD-B19)."""
+    rules = [r for r in allowed(argv) if r.startswith("Read(/")]
+    assert rules and read_rule(held) not in rules and "--plugin-dir" not in argv
+    assert all(state not in Path("/" + r[len("Read("):-len("/**)")].lstrip("/")).parents for r in rules), rules
 
 
 def _denies(argv: list[str]) -> list[str]:
@@ -283,33 +297,35 @@ def _denies(argv: list[str]) -> list[str]:
 
 def test_grd_ac15_a_judge_in_a_folder_that_holds_the_state_root_is_denied_the_rest_of_it(
         tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC15 (GRD-B16), ECC-AC4, task AC 1: one rule for each entry of the state root, and of each folder on the way to the plugin
-    # folder, that is not on that way; a read inside another run is refused, a search and a listing show no path inside
-    # the state root outside the plugin folder, and the plugin folder is still read
+    # GRD-AC15 (GRD-B16), ECC-AC4, task AC 1, AC 3: one rule for the whole state root, with a plugin folder or none, no
+    # rule for an entry; a read inside another run, a read of a run folder made after the launch, a search and a
+    # listing return no path inside the state root
     state, held = _state_fixture(repo)
-    plugin = held
+    late = state / "runs" / "w" / "late" / "events.jsonl"
     calls = [("Read", ".tempergraph/runs/x/y/z.txt"), ("Read", ".tempergraph/runs/w/other/events.jsonl"),
-             ("Read", ".tempergraph/runs/w/t/content/pkg/marker.md"), ("Grep", "."), ("Glob", ".")]
-    argv, listed, res = _launch(tmp_path / "a", monkeypatch, repo, state, ViewSet(tools=RULES), calls,
-                                plugin_dir=plugin)
-    expect = {read_rule(state / "runs" / "x"), read_rule(state / "runs" / "w" / "other"),
-              read_rule(state / "runs" / "w" / "t" / "sessions"), read_rule(state / "config"),
-              f"Read(/{(state / 'manifest.json').resolve().as_posix()})"}
-    assert set(_denies(argv)) == expect and len(_denies(argv)) == len(expect)
-    assert not [r for r in allowed(argv) if r in expect]
-    assert [c.ok for c in res.tool_calls] == [False, False, True, True, True]
-    assert listed is not None
-    inside = [f for f in listed if state.resolve() in Path(f).parents]
-    assert inside and all(held.resolve() in Path(f).parents for f in inside)
+             {"make": {"path": str(late), "text": "secret"}},
+             ("Read", ".tempergraph/runs/w/late/events.jsonl"), ("Grep", "."), ("Glob", ".")]
+    for n, plugin in enumerate((None, held)):
+        argv, listed, res = _launch(tmp_path / f"a{n}", monkeypatch, repo, state, ViewSet(tools=RULES), calls,
+                                    plugin_dir=plugin)
+        assert _denies(argv) == [read_rule(state)]
+        assert [c.ok for c in res.tool_calls] == [False, False, False, True, True]
+        assert listed is not None and not [f for f in listed if state.resolve() in Path(f).parents]
+        late.unlink()
+        late.parent.rmdir()
 
 
-def test_grd_ac15_a_request_with_no_folder_inside_the_state_root_gets_one_rule_for_all_of_it(
+def test_grd_ac15_a_request_with_no_session_folder_gets_the_same_rule_from_its_working_folder(
         tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC15 (GRD-B16)
+    # GRD-AC15 (GRD-B16), task AC 1, 7: the calibration and the proposal judge have no session folder; the state root is
+    # found from the working folder that holds it, and a folder that does not hold it gets none
     state, _ = _state_fixture(repo)
-    argv, listed, _ = _launch(tmp_path / "b", monkeypatch, repo, state, ViewSet(tools=RULES), [("Grep", ".")])
+    argv, listed, _ = _launch(tmp_path / "b", monkeypatch, repo, state, ViewSet(tools=RULES), [("Grep", ".")],
+                              session=False)
     assert _denies(argv) == [read_rule(state)]
     assert listed is not None and not [f for f in listed if state.resolve() in Path(f).parents]
+    argv, _, _ = _launch(tmp_path / "b2", monkeypatch, tmp_path / "beside", state, ViewSet(tools=RULES), session=False)
+    assert _denies(argv) == []
 
 
 def test_grd_ac15_no_rule_for_a_worktree_a_folder_that_is_not_above_the_state_root_or_a_tool_less_judge(
@@ -359,6 +375,7 @@ def test_grd_ac12_every_launch_site_names_no_path_inside_the_state_root_but_its_
     assert not _denies(argv_of(pcall.request, pcall.views, tmp_path / "sprop", monkeypatch,
                                workdir=tmp_path / "propws"))
     _, _, calls = gate_calls(tmp_path, repo)
+    outside = tmp_path / "elsewhere"
     kinds = {c.request.kind for c in calls}
     assert {"judge", "judge_reask"} <= kinds
     held = held_of(repo)
@@ -377,13 +394,19 @@ def test_grd_ac12_every_launch_site_names_no_path_inside_the_state_root_but_its_
     extra = [(reread.request, reread.views, held_of(repo, "R-3")), (audit, first.views, held)]
     for req, views, own in extra:
         assert req.plugin_dir == own and not req.read_roots, req.kind
-        assert not _denies(argv_of(req, views, tmp_path / f"s{req.kind}", monkeypatch)), req.kind
+        argv = argv_of(req, views, tmp_path / f"s{req.kind}", monkeypatch, workdir=repo)
+        assert _denies(argv) == [read_rule(state)], req.kind
+        _names_a_copy(argv, state, own)
+        assert not _denies(argv_of(req, views, tmp_path / f"o{req.kind}", monkeypatch, workdir=outside)), req.kind
     for call in calls:
         req = call.request
         assert req.plugin_dir == held and not req.read_roots, req.kind
         named = [Path(p).resolve() for p in (req.plugin_dir, *req.read_roots) if p is not None]
         assert all(p == held or state not in p.parents and p != state for p in named), req.kind
-        assert not _denies(argv_of(req, call.views, tmp_path / f"s{req.kind}", monkeypatch)), req.kind
+        argv = argv_of(req, call.views, tmp_path / f"s{req.kind}", monkeypatch, workdir=repo)
+        assert _denies(argv) == [read_rule(state)], req.kind
+        _names_a_copy(argv, state, held)
+        assert not _denies(argv_of(req, call.views, tmp_path / f"o{req.kind}", monkeypatch, workdir=outside)), req.kind
     from tempergraph.improve import calibration as cal
 
     spec = load(minimal_package(tmp_path / "c"))
@@ -397,6 +420,11 @@ def test_grd_ac12_every_launch_site_names_no_path_inside_the_state_root_but_its_
     (ccall,) = cex.calls
     assert ccall.request.plugin_dir is None and not ccall.request.read_roots
     assert not _denies(argv_of(ccall.request, ccall.views, tmp_path / "cal", monkeypatch, workdir=tmp_path / "calws"))
+    # GRD-AC15, task AC 1, 7: no session folder, a working folder that holds the state root: the same one rule
+    assert ccall.request.session_dir is None and pcall.request.session_dir is None
+    for n, call in enumerate((ccall, pcall)):
+        assert _denies(argv_of(call.request, call.views, tmp_path / f"h{n}", monkeypatch, workdir=repo)) == \
+            [read_rule(state)]
     root = tmp_path / ".tempergraph"
     fex = standin("claude", judges=[judge_says(0.5)])
     child.process(friction_ticket(root, 1), registry(fex), MemoryCodeHost())
@@ -411,3 +439,87 @@ def test_ecc_ac4_the_session_reviewer_and_the_artifact_review_stay_tool_less(
     req = SessionRequest(kind="judge", prompt="p", workdir=tmp_path / "r", alias="medium", session_key="review.k.1")
     argv = argv_of(req, ViewSet(tool_less=True), tmp_path / "rv", monkeypatch)
     assert flag(argv, "--tools") == "" and "--allowedTools" not in argv and "--strict-mcp-config" in argv
+
+
+def _copy_fixture(tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, Path, Path]:
+    """A state root with a held plugin (marker, sidecar, a dependency beside its registered folder); the temp place of
+    the copy is fixed under the test's own folder. Returns state, held, dependency and the copy's folder."""
+    import tempfile
+
+    state, held = _state_fixture(repo)
+    reg = tmp_path / "market" / "pkg"
+    dep = tmp_path / "market" / "dep"
+    write(held, ".claude-plugin/plugin.json", {"name": "pkg", "dependencies": ["dep"]})
+    (held / ".registered-from").write_text(str(reg))
+    write(dep, ".claude-plugin/plugin.json", {"name": "dep"})
+    place = tmp_path / "copyplace"
+
+    def fixed_place(prefix: str = "") -> str:
+        place.mkdir(mode=0o700)
+        return str(place)
+
+    monkeypatch.setattr(tempfile, "mkdtemp", fixed_place)
+    return state, held, dep, place
+
+
+def test_grd_ac19_the_judge_reads_the_content_its_thread_keeps_from_a_copy_outside_the_state_root(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC19 (GRD-B19), ECC-B16, task AC 1, 2: the plugin rule names a copy outside the state root, the held folder's
+    # file is refused, the copy serves what the thread keeps, the dependency is still found, and the copy is gone after
+    # a session that succeeds and after one that fails
+    state, held, dep, place = _copy_fixture(tmp_path, repo, monkeypatch)
+    got = tmp_path / "got.txt"
+    copied = place / "content" / "pkg"
+    calls = [("Read", ".tempergraph/runs/w/t/content/pkg/marker.md"), ("Read", str(copied / "marker.md"), got)]
+    argv, _, res = _launch(tmp_path / "a", monkeypatch, repo, state, ViewSet(tools=RULES), calls, plugin_dir=held)
+    assert allowed(argv) == ["Read(./**)", read_rule(copied), read_rule(dep)] and "--plugin-dir" not in argv
+    assert _denies(argv) == [read_rule(state)]
+    assert [c.ok for c in res.tool_calls] == [False, True] and got.read_text() == "marker"
+    assert not place.exists()
+    argv, _, res = _launch(tmp_path / "b", monkeypatch, repo, state, ViewSet(tools=RULES), plugin_dir=held,
+                           scenario={"kill_self": True})
+    assert read_rule(copied) in allowed(argv) and not place.exists()
+
+
+def test_grd_ac19_a_copy_is_made_for_each_launch_and_for_none_where_no_deny_applies(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC19 (GRD-B19): two launches at once make two copies; no copy in a worktree, for a tool-less judge or for a
+    # request with no plugin folder; a copy that cannot be made ends the launch with a refusal and leaves none
+    import shutil
+    import tempfile
+    import threading
+
+    state, held = _state_fixture(repo)
+    (held / ".registered-from").write_text(str(tmp_path / "market" / "pkg"))
+    made: list[Path] = []
+    real = tempfile.mkdtemp
+
+    def spy(prefix: str = "") -> str:
+        made.append(Path(real(prefix=prefix)))
+        return str(made[-1])
+
+    monkeypatch.setattr(tempfile, "mkdtemp", spy)
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(tmp_path / "rec.json"), "hang": 0.6,
+                                          "lines": [S.init(), S.text("ok"), S.result()]})
+    req = SessionRequest(kind="judge", prompt="p", workdir=repo, alias="medium", session_key="k", plugin_dir=held,
+                         session_dir=state / "runs" / "w" / "t" / "sessions" / "k")
+    workers = [threading.Thread(target=lambda: ClaudeExecutor(bindings=BindingTable()).run_judge(
+        req, ViewSet(tools=RULES), EventSink())) for _ in range(2)]
+    for w in workers:
+        w.start()
+    for w in workers:
+        w.join()
+    assert len(made) == 2 and made[0] != made[1] and not any(p.exists() for p in made)
+    made.clear()
+    _launch(tmp_path / "wt", monkeypatch, tmp_path / "worktree", state, ViewSet(tools=RULES), plugin_dir=held)
+    _launch(tmp_path / "tl", monkeypatch, repo, state, ViewSet(tool_less=True), plugin_dir=held)
+    _launch(tmp_path / "np", monkeypatch, repo, state, ViewSet(tools=RULES))
+    assert made == []
+
+    def broken(*a: Any, **k: Any) -> None:
+        raise OSError(f"no room in {tmp_path}")
+
+    monkeypatch.setattr(shutil, "copytree", broken)
+    argv, _, res = _launch(tmp_path / "bad", monkeypatch, repo, state, ViewSet(tools=RULES), plugin_dir=held)
+    assert not res.ok and res.error_kind == "refused" and str(tmp_path) not in res.text
+    assert argv == [] and not any(p.exists() for p in made)

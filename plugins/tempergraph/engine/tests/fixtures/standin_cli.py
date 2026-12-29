@@ -72,6 +72,11 @@ def _call(call: dict, args: list[str]) -> None:
         block["content"] = "\n".join(files)
         if call.get("save"):
             Path(call["save"]).write_text(json.dumps(files), encoding="utf-8")
+    elif call["tool"] == "Read" and path.is_file():
+        text = path.read_text(encoding="utf-8", errors="replace")  # what the session got from an allowed folder
+        block["content"] = text
+        if call.get("save"):
+            Path(call["save"]).write_text(text, encoding="utf-8")
     _emit({"type": "user", "message": {"content": [block]}})
 
 
@@ -112,6 +117,11 @@ def main() -> int:
     for item in sc.get("lines", []):
         if isinstance(item, dict) and "sleep" in item and len(item) == 1:
             time.sleep(item["sleep"])
+            continue
+        if isinstance(item, dict) and set(item) == {"make"}:  # a file made at this point of the session (GRD-AC15)
+            made = Path(item["make"]["path"])
+            made.parent.mkdir(parents=True, exist_ok=True)
+            made.write_text(item["make"].get("text", ""), encoding="utf-8")
             continue
         if isinstance(item, dict) and set(item) == {"call"}:
             _call(item["call"], args)

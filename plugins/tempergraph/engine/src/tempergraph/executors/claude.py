@@ -8,12 +8,14 @@ failures are classified by ECC-B12 from structured facts and one exact text matc
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
 import re
 import shutil
-from collections.abc import Callable, Mapping, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -79,6 +81,8 @@ _EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
 
 
 SELF_CHECK = "tempergraph self-check "
+HELD_COPY_PREFIX = "tempergraph-held-"  # GRD-B19: the folder of the copy of a thread's kept content
+COPY_REFUSED = "the content the thread keeps could not be copied for the session"  # names no path
 
 
 def allow_rules(tools: tuple[str, ...], commands: tuple[str, ...], in_engine_worktree: bool) -> list[str]:
@@ -141,7 +145,8 @@ def read_rule(folder: Path | str) -> str:
 
 
 def step_argv(req: SessionRequest, model: str | None, fallback: str | None, flags: frozenset[str],
-              mcp_config: Path | None = None, listed_skills: Sequence[str] = ()) -> tuple[list[str], tuple[str, ...]]:
+              mcp_config: Path | None = None, listed_skills: Sequence[str] = (),
+              deny: Sequence[str] = ()) -> tuple[list[str], tuple[str, ...]]:
     argv = [BINARY, *BASE_ARGV, "--permission-mode", "acceptEdits" if req.in_engine_worktree else "default"]
     if "--permission-prompts" in flags:
         argv += ["--permission-prompts", "none"]
@@ -159,7 +164,8 @@ def step_argv(req: SessionRequest, model: str | None, fallback: str | None, flag
     # ECC-B8, ECC-B14: every step launch names its built-in tools, so a host's tools are never offered
     argv += ["--tools", ",".join(_with_preview(builtin_tools(req.tools), req.commands))]
     # ECC-B25: a declared skill is scoped by denying every other listed skill; with none declared, none can run
-    argv += ["--disallowedTools", ",".join([ALWAYS_DISALLOWED, *skill_deny_rules(req.tools, listed_skills)])]
+    # GRD-B16, WSP-B25: `deny` is the one rule for the state root of a step that declares `read`; never on the shell tool
+    argv += ["--disallowedTools", ",".join([ALWAYS_DISALLOWED, *skill_deny_rules(req.tools, listed_skills), *deny])]
     if not declared_skills(req.tools) and NO_SKILLS_FLAG in flags:
         argv += [NO_SKILLS_FLAG]
     # ECC-B18: every step launch is strict, so no MCP server of the account, the user or the repository is offered;
@@ -303,14 +309,19 @@ def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
 
 
 def _state_root_of(req: SessionRequest) -> Path | None:
-    """The state root, from the session's folder `<root>/runs/<workflow>/<task>/sessions/<key>` (LOS-B9); None when the
-    request's session folder has no such shape."""
-    if req.session_dir is None:
+    """The state root, from the session's folder `<root>/runs/<workflow>/<task>/sessions/<key>` (LOS-B9); with no such
+    folder, the state root of the working folder when it exists (GRD-B16: the calibration and the proposal judge)."""
+    if req.session_dir is not None:
+        parts = Path(req.session_dir).resolve().parents
+        if len(parts) > 4 and parts[0].name == "sessions" and parts[3].name == "runs":
+            return parts[4]
+    from tempergraph.store.layout import state_root_path
+
+    try:
+        found = state_root_path(req.workdir).resolve()
+    except OSError:
         return None
-    parts = Path(req.session_dir).resolve().parents
-    if len(parts) > 4 and parts[0].name == "sessions" and parts[3].name == "runs":
-        return parts[4]
-    return None
+    return found if found.is_dir() else None
 
 
 def _held_content(folder: Path, state: Path) -> bool:
@@ -319,39 +330,42 @@ def _held_content(folder: Path, state: Path) -> bool:
     return len(rel) >= 5 and rel[0] == "runs" and rel[3] == "content"
 
 
-def judge_deny_rules(req: SessionRequest, plugins: Sequence[Path], read_roots: Sequence[Path]) -> list[str]:
-    """GRD-B16, ECC-B10: `Read` deny rules (which also reach Grep and Glob) for the state root when the judge's working
-    folder holds it strictly inside; none otherwise. A folder the request names inside the state root (held content) is
-    left readable: each entry of the state root, and of each folder on the way to it, that is not on that way gets one
-    rule. With no such folder, one rule covers the whole state root."""
+def state_deny_rules(req: SessionRequest) -> list[str]:
+    """GRD-B16, ECC-B10: the one `Read` deny rule (which also reaches Grep and Glob) for the whole state root when the
+    working folder holds it strictly inside; none otherwise. One rule covers a folder made after the launch too."""
     state = _state_root_of(req)
     work = req.workdir.resolve()
     if state is None or state == work or work not in state.parents:
         return []
-    keeps = [Path(d).resolve() for d in (*plugins, *read_roots)]
-    keeps = [k for k in keeps if state in k.parents]
-    if not keeps:
-        return [read_rule(state)]
-    rules: list[str] = []
+    return [read_rule(state)]
 
-    def walk(folder: Path) -> None:
+
+@contextlib.contextmanager
+def held_copy(req: SessionRequest, deny: bool) -> Iterator[SessionRequest | None]:
+    """GRD-B19: with the state root denied whole, the content a thread keeps (the request's plugin folder, held inside
+    the state root) is handed over as a copy in a folder outside it, named as the plugin folder and removed when the
+    session ends on every exit path. Yields the request as it came when no copy applies, and None when the copy cannot
+    be made."""
+    from tempergraph.package.held import is_held
+
+    plugin = Path(req.plugin_dir) if req.plugin_dir is not None else None
+    state = _state_root_of(req) if deny else None
+    if plugin is None or state is None or not is_held(plugin) or state not in plugin.resolve().parents:
+        yield req
+        return
+    folder: Path | None = None
+    try:
         try:
-            entries = sorted(folder.iterdir())
+            folder = Path(tempfile.mkdtemp(prefix=HELD_COPY_PREFIX))
+            folder.chmod(0o700)
+            target = folder / "content" / plugin.name
+            shutil.copytree(plugin, target)
         except OSError:
-            return
-        for entry in entries:
-            real = entry.resolve()
-            if any(real == k or k in real.parents for k in keeps):
-                continue  # held content itself, or inside it
-            if any(real in k.parents for k in keeps):
-                walk(entry)  # on the way to held content
-            elif entry.is_dir():
-                rules.append(read_rule(entry))
-            else:
-                rules.append(f"Read(/{real.as_posix()})")
-
-    walk(state)
-    return rules
+            target = None
+        yield None if target is None else replace(req, plugin_dir=target)
+    finally:
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def _money(v: float) -> str:
@@ -599,6 +613,16 @@ class ClaudeExecutor:
     # -- runs -----------------------------------------------------------------------------------
 
     def run_step(self, req: SessionRequest, sink: EventSink) -> SessionResult:
+        # WSP-B25, GRD-B16, GRD-B19: a step in place that declares `read` is denied the state root whole and reads the
+        # content its thread keeps from a copy outside it
+        deny = state_deny_rules(req) if "read" in req.tools else []
+        with held_copy(req, bool(deny)) as sent:
+            if sent is None:
+                return SessionResult(ok=False, error_kind="refused", text=COPY_REFUSED)
+            return self._run_step(sent, req, sink, deny)
+
+    def _run_step(self, req: SessionRequest, came: SessionRequest, sink: EventSink, deny: Sequence[str]
+                  ) -> SessionResult:
         try:
             model = self.binding.model(req.alias)
             fb = req.options.fallback_alias
@@ -607,8 +631,8 @@ class ClaudeExecutor:
             return SessionResult(ok=False, error_kind="unknown")
         listed: list[str] = []
         if declared_skills(req.tools):
-            probe_argv, _ = step_argv(req, model, fallback, self._flags())
-            found = self._listed_skills(req, probe_argv, step_env(model))
+            probe_argv, _ = step_argv(req, model, fallback, self._flags(), deny=deny)
+            found = self._listed_skills(req, probe_argv, step_env(model), came)
             if found is None:  # ECC-B25: a declared skill never runs unscoped
                 return SessionResult(ok=False, error_kind="refused",
                                      text="the skills the step session would list could not be read, so the "
@@ -616,7 +640,7 @@ class ClaudeExecutor:
             listed = found
         declared = mcpconfig.declared_servers(req.tools)
         if not declared or self.mcp_config is not None:
-            argv, applied = step_argv(req, model, fallback, self._flags(), self.mcp_config, listed)
+            argv, applied = step_argv(req, model, fallback, self._flags(), self.mcp_config, listed, deny)
             return self._run(req, argv, applied, step_env(model), sink, idle_s=req.idle_s)
         servers = mcpconfig.operator_servers(req.workdir)
         undefined = [s for s in declared if s not in servers]
@@ -627,21 +651,31 @@ class ClaudeExecutor:
                    + ", ".join(declared))
             return SessionResult(ok=False, error_kind="refused", text=why)
         with mcpconfig.private_config(declared, servers, base, direct=True) as cfg:  # removed on every exit path
-            argv, applied = step_argv(req, model, fallback, self._flags(), cfg, listed)
+            argv, applied = step_argv(req, model, fallback, self._flags(), cfg, listed, deny)
             res = self._run(req, argv, applied, step_env(model), sink, idle_s=req.idle_s)
         return _mask_private(res)
 
-    def _listed_skills(self, req: SessionRequest, argv: list[str], env: dict[str, str]) -> list[str] | None:
+    def _listed_skills(self, req: SessionRequest, argv: list[str], env: dict[str, str],
+                       came: SessionRequest | None = None) -> list[str] | None:
         """ECC-B25: the skills a step session with these settings would list, read once per CLI version, folder and
-        plugin set from a launch stopped at `system/init`."""
+        plugin set (those of the request as it came, not a copy made for the launch) from a launch stopped at
+        `system/init`."""
         path = self._probe.path if self._probe and self._probe.path else shutil.which(BINARY)
-        key = (self._probe.version if self._probe else "", str(req.workdir),
-               tuple(a for i, a in enumerate(argv) if i and argv[i - 1] == "--plugin-dir"))
+        origin = came or req
+        folders = plugin_dirs(Path(origin.plugin_dir)) if origin.plugin_dir is not None else []
+        key = (self._probe.version if self._probe else "", str(req.workdir), tuple(str(d) for d in folders))
         if key not in self._skill_lists:
             self._skill_lists[key] = list_skills([path or BINARY, *argv[1:]], req.workdir, env)
         return self._skill_lists[key]
 
     def run_judge(self, req: SessionRequest, views: ViewSet, sink: EventSink) -> SessionResult:
+        deny = [] if views.tool_less else state_deny_rules(req)  # GRD-B16
+        with held_copy(req, bool(deny)) as sent:  # GRD-B19
+            if sent is None:
+                return SessionResult(ok=False, error_kind="refused", text=COPY_REFUSED)
+            return self._run_judge(sent, views, sink, deny)
+
+    def _run_judge(self, req: SessionRequest, views: ViewSet, sink: EventSink, deny: Sequence[str]) -> SessionResult:
         try:
             model = self.binding.model(req.alias)
         except binding_mod.BindingError:
@@ -652,7 +686,6 @@ class ClaudeExecutor:
         usable = {s: t for s, t in viewed.items() if mcpconfig.classify(s, servers) == "proxiable"}
         base = mcpconfig.scratch_base(req.session_dir) if usable else None
         plugins, roots = _judge_folders(req)
-        deny = [] if views.tool_less else judge_deny_rules(req, plugins, roots)  # GRD-B16
         effort, applied, word = judge_effort(req, views)
         if not usable or base is None:  # no proxy can be given: the launch is the read-only one, with no MCP tool
             argv = judge_argv(views, model, isolated=CLAUDE.isolates_user_config, plugins=plugins, read_roots=roots,
