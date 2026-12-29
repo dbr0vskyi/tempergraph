@@ -227,6 +227,29 @@
       "line": "Discovery now saves its few self-checks for when there is something to check.",
       "group": "Code gate and outcome gate",
       "note": "The discovery prompt now tells the session that the engine allows its check preview only a few calls in an attempt. A call made before the hand-off exists lists only the missing hand-off and is spent all the same, so the first call follows the last document and the hand-off. The session mends every failing finding of a call before the next call, and after its last call it edits only to mend a finding that call listed, a mend including what it makes stale in the hand-off, because no call checks any other edit."
+    },
+    {
+      "id": "E0.11.0-12",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the triage prompt tells the session to name what each acceptance criterion needs, search for each need and not only the task's words, open with the read tool each document it lists, decide coverage from the specs it opened with the criterion's own limits, defaults and cases, and name in a gap row only a search it ran",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "TRI-AC1",
+        "TRI-AC2",
+        "TRI-AC3",
+        "TRI-AC4",
+        "TRI-AC5"
+      ],
+      "line": "Triage now finds gaps from what each criterion needs and opens every document it lists.",
+      "group": "Triage",
+      "note": "The triage prompt now tells the session to take the acceptance criteria one at a time and name what each needs of the system, to search the capability list and the spec, decision record, research and plan folders for each need and not only for the words of the task, and to open with the read tool each document it lists, because a line a search printed shows a heading and not what the document states. It then decides for each need whether a spec it opened covers it with the limits, defaults and cases of the criterion the need comes from, and a gap row names only a search the session ran. The criterion `ts-tri-gaps`, the judge's brief and the triage check are unchanged."
     }
   ],
   "release": {
