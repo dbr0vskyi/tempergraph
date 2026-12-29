@@ -109,6 +109,26 @@
       "line": "A reading now names the search behind a claim that nothing exists, and writes only what it opened when it searched less.",
       "group": "Reading a gap",
       "note": "The brief of a reading session, on its first attempt and on a retry, now tells the session to search the claim's own words and other names for the same thing across every kind of file before it writes that nothing exists, that something is the only one or that a thing lacks a part, and to read around each hit. It names the terms and folders it searched in the sentence of the claim, and when it searched less it writes what the files it opened show. The step that stops the reading now waits until these claims have passed that rule."
+    },
+    {
+      "id": "E0.11.0-6",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code and phase prompts tell the session that a test carries the literal `AC <n>` of each task criterion it proves, even when its plan row names only a spec id",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-code-taskid",
+        "CRT-AC18"
+      ],
+      "line": "A test now carries the task criterion's own id, so the code check counts it at the first try.",
+      "group": "Code gate and outcome gate",
+      "note": "The code check counts a test that the code report names only when the test holds that criterion's own `AC <n>` in its name or in a comment on it; the id of a spec criterion alone does not count. The code and phase prompts now tell the session to carry both ids, and the code prompt tells it that the test a row of the code report names carries that row's `AC <n>`."
     }
   ],
   "release": {

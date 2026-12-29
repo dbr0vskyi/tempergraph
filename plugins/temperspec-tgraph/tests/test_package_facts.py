@@ -3,6 +3,7 @@ case with spacing ignored. A fact is no criterion of a gate: this file is what p
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -29,6 +30,13 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                              "open the criterion's own text (the spec's line for the id, or the "
                                              "task's criterion in the triage note)",
                                              "when you add an id to a test you already wrote")),
+    "ts-code-taskid": ("code.md,phase.md", ("carries, in its name or in a comment on it, the id its row names under "
+                                            "proves and the literal `ac <n>` of each task criterion it proves",
+                                            "even when its row names only a spec id",
+                                            "because the code check counts a test the code report names only when "
+                                            "the test carries that `ac <n>`")),
+    "ts-code-taskid-report": ("code.md", ("the test that a row of the rows table names carries that row's "
+                                          "`ac <n>`",)),
     "ts-code-clauses": ("code.md,phase.md", ("a row is built when every clause of its change cell has its line in the "
                                              "named file, not when its tests pass",
                                              "make the change its change cell states in the named file, every clause "
@@ -139,6 +147,61 @@ def test_ts_code_carries_is_a_row_of_the_code_spec_and_the_spec_is_within_its_bu
     assert "ts-code-carries" not in section6
     assert len(text.splitlines()) <= 400
     assert len(text.encode("utf-8")) <= 30_720
+
+
+def _step(name: str, number: int) -> str:
+    """The paragraph of a numbered step of a prompt, in lower case with spacing ignored."""
+    lines = (PROMPTS / name).read_text(encoding="utf-8").splitlines()
+    found = [ln for ln in lines if ln.startswith(f"{number}. ")]
+    assert len(found) == 1, (name, number)
+    return " ".join(found[0].split()).lower()
+
+
+def test_ts_code_taskid_both_prompts_say_a_test_carries_the_literal_ac_id_of_each_task_criterion(
+    tmp_path: Path,
+) -> None:  # ts-code-taskid, AC 1, AC 3
+    for fact, folder in (("ts-code-taskid", "rule"), ("ts-code-taskid-report", "report")):
+        (tmp_path / folder).mkdir()
+        _prove(fact, tmp_path / folder)
+    for fact in ("ts-code-taskid", "ts-code-taskid-report"):
+        pattern, phrases = SAYS[fact]
+        for name in pattern.split(","):
+            text = " ".join((PROMPTS / name).read_text(encoding="utf-8").split()).lower()
+            for phrase in phrases:
+                assert text.count(phrase) == 1, (name, phrase)
+    # step 3 holds the new rule with the rules of #432 and says no sentence twice
+    first = SAYS["ts-code-taskid"][1][0]
+    kept = SAYS["ts-code-carries"][1] + SAYS["ts-code-onetest"][1]
+    for name in ("code.md", "phase.md"):
+        step3 = _step(name, 3)
+        assert first in step3, name
+        for phrase in kept:
+            assert phrase in step3, (name, phrase)
+        sentences = re.split(r"(?<=\.)\s+", step3)
+        assert len(sentences) == len(set(sentences)), name
+    # the report step says that the test of a Rows row carries that row's `AC <n>`
+    step8 = _step("code.md", 8)
+    assert "rows table" in step8 and SAYS["ts-code-taskid-report"][1][0] in step8
+
+
+def test_ts_code_taskid_is_a_row_of_the_code_spec_and_crt_b17_and_its_criterion_are_numbered_on() -> None:
+    # ts-code-taskid, AC 5
+    specs = ROOT / "docs" / "specs"
+    code = (specs / "code.spec.md").read_text(encoding="utf-8")
+    tests = (specs / "criterion-tests.spec.md").read_text(encoding="utf-8")
+    section6, _, section7 = code.partition("## 7. Package facts")
+    assert section7, "the spec has no section 7"
+    assert "- [ ] ts-code-taskid " in section7
+    assert "ts-code-taskid" not in section6
+    lines = tests.splitlines()
+    assert sum(1 for ln in lines if ln.startswith("### CRT-B17 ")) == 1
+    assert sum(1 for ln in lines if ln.startswith("- CRT-AC18 (CRT-B17)")) == 1
+    assert not any(ln.startswith("### CRT-B18 ") or ln.startswith("- CRT-AC19") for ln in lines)
+    depends = code.partition("## Depends on")[2].partition("## ")[0]
+    assert "`criterion-tests.spec.md`" in depends
+    for text in (code, tests):
+        assert len(text.splitlines()) <= 400
+        assert len(text.encode("utf-8")) <= 30_720
 
 
 def test_ts_code_clauses_both_prompts_that_build_rows_say_a_row_is_built_when_every_clause_has_its_line(
