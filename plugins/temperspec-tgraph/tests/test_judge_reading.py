@@ -162,7 +162,7 @@ COUNT_BEFORE_ANSWERING = (
 )
 
 
-def test_the_code_brief_has_the_judge_count_what_it_has_read_before_it_answers() -> None:  # JRD-AC26, AC 2
+def test_the_code_brief_has_the_judge_count_what_it_has_read_before_it_answers() -> None:  # JRD-AC26, AC 1, AC 2
     brief = _code_brief()
     for phrase in COUNT_BEFORE_ANSWERING:
         assert phrase in brief, phrase

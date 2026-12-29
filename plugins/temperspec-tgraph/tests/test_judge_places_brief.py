@@ -219,7 +219,7 @@ def test_jpl_ac12_the_judge_reads_every_behaviour_that_concerns_the_changed_code
 
 
 def test_jrd_ac26_the_judge_is_told_to_count_what_it_read_against_the_list_before_it_answers(repo: Path) -> None:
-    # JRD-AC26, AC 2: the judge's prompt in a run holds the rule to count, and the budget rule stays after it
+    # JRD-AC26, AC 1, AC 2: the judge's prompt in a run holds the rule to count, and the budget rule stays after it
     stand = Stand("settled")
     out = _go(repo, stand)
     assert out.exit_code == 0, out.message
