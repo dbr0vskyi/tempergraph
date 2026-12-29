@@ -148,10 +148,10 @@ WHEN the loop starts a session with no tools (a session review, the friction jud
 
 ### SSN-B18 An executor declares whether it holds a judge out of paths
 
-WHEN an executor declares its capabilities THE executor SHALL state `denies_judge_paths`, true only when a judge session it launches is refused every read, search and list of a path inside the state root, one made after the session starts included ([GRD-B16](independence-guard.spec.md)), and a live check of that refusal is recorded as passed for it ([EXI-B25](executor-interface.spec.md)).
+WHEN an executor declares its capabilities THE executor SHALL state `denies_judge_paths`, true only when the launch it sends a judge session refuses every read, search and list of a path inside the state root, one made after the session starts included ([GRD-B16](independence-guard.spec.md)), and a live check of that refusal is recorded as passed for it ([EXI-B25](executor-interface.spec.md)).
 
-- GIVEN an executor whose live check of GRD-B16 has no recorded pass WHEN its capabilities are read THEN `denies_judge_paths` is false
-- GIVEN `claude` whose live check of GRD-B16 is recorded as passed on one version WHEN its capabilities are read THEN `denies_judge_paths` is true
+- GIVEN an executor whose launch sends no such rule WHEN its capabilities are read THEN `denies_judge_paths` is false
+- GIVEN `claude`, whose launch sends the rule and whose live check of GRD-B16 is recorded as passed on one version, WHEN its capabilities are read THEN `denies_judge_paths` is true, whichever version it runs on (a version not recorded is warned by GRD-B18)
 - GIVEN `executors` WHEN it prints an executor THEN `denies_judge_paths` is shown
 
 ## Acceptance criteria
@@ -170,4 +170,4 @@ WHEN an executor declares its capabilities THE executor SHALL state `denies_judg
 - SSN-AC12 (SSN-B15): A fixture gate run whose judge declares an effort writes an `agent_run` record for each judge-path session with `effort`, `applied_options` and, for an executor that reports none, `not_reported`, and a fixture judge declaring `ultra` is recorded `unsupported_level`
 - SSN-AC13 (SSN-B16): The launch of a fixture session review declaring `max` holds no `--effort`, and its `review_session` record and the friction judge's `loop_judged` record name `held_for_owner`
 - SSN-AC14 (SSN-B17): Fixture streams that report a refused call in both places or in the result only are read to one `denied` event for each refused call, two refused calls of one tool giving two
-- SSN-AC15 (SSN-B18): Every executor's declared capabilities hold `denies_judge_paths`, false for `agent-sdk`, `messages-api` and `antigravity` and for `claude` while no pass of the live check of GRD-B16 is recorded, true for `claude` once one is, and `executors` prints it for each executor it lists
+- SSN-AC15 (SSN-B18): Every executor's declared capabilities hold `denies_judge_paths`, false for `agent-sdk`, `messages-api` and `antigravity`, which send no such rule, true for `claude`, and `executors` prints it for each executor it lists

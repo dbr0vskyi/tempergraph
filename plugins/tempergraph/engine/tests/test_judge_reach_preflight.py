@@ -14,7 +14,7 @@ from tempergraph import executor_compat
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import Capabilities, ProbeReport
 from tempergraph.executors.binding import BindingTable
-from tempergraph.executors.capabilities import CLAUDE, DECLARED, with_judge_reach
+from tempergraph.executors.capabilities import CLAUDE, DECLARED
 from tempergraph.executors.claude import ClaudeExecutor
 from tempergraph.executors.preflight import judge_reach_findings, preflight
 from tempergraph.executors.standins import ScriptedExecutor, standin
@@ -41,18 +41,21 @@ def _recorded(monkeypatch: pytest.MonkeyPatch, versions: list[str]) -> None:
 
 def test_ssn_ac15_each_executor_declares_whether_it_denies_judge_paths(
         monkeypatch: pytest.MonkeyPatch) -> None:  # SSN-AC15, EXI-AC15
-    for name in ("claude", "agent-sdk", "messages-api", "antigravity"):
-        assert DECLARED[name].denies_judge_paths is False, name  # false until a pass is recorded
-    assert Capabilities(name="x", binds_aliases=frozenset()).denies_judge_paths is False
-    assert with_judge_reach(CLAUDE, []).denies_judge_paths is False
-    assert with_judge_reach(CLAUDE, ["1.2.3"]).denies_judge_paths is True
-    assert standin("claude").capabilities().denies_judge_paths is True
+    assert DECLARED["claude"].denies_judge_paths is True  # its launch carries the rule
     for name in ("agent-sdk", "messages-api", "antigravity"):
+        assert DECLARED[name].denies_judge_paths is False, name  # no adapter
         assert standin(name).capabilities().denies_judge_paths is False, name
-    # the real executor reads the table: no version recorded, then one
-    assert ClaudeExecutor(bindings=BindingTable()).capabilities().denies_judge_paths is False
-    _recorded(monkeypatch, ["1.2.3"])
+    assert Capabilities(name="x", binds_aliases=frozenset()).denies_judge_paths is False
+    assert standin("claude").capabilities().denies_judge_paths is True
+    # the real executor declares it whatever versions the table records: they decide only the warning
     assert ClaudeExecutor(bindings=BindingTable()).capabilities().denies_judge_paths is True
+    _recorded(monkeypatch, [])
+    assert ClaudeExecutor(bindings=BindingTable()).capabilities().denies_judge_paths is True
+
+
+def test_grd_ac18_the_shipped_table_records_the_probed_version() -> None:  # GRD-AC18
+    assert "2.1.358" in executor_compat.judge_reach_recorded("claude")
+    assert executor_compat.reach_finding("claude", "2.1.358") is None
 
 
 def test_ssn_ac15_the_executors_verb_prints_the_field(repo: Path) -> None:  # SSN-AC15
@@ -64,7 +67,7 @@ def test_ssn_ac15_the_executors_verb_prints_the_field(repo: Path) -> None:  # SS
     assert doc["executors"][0]["capabilities"]["denies_judge_paths"] is False
     code, doc, err = cli(repo, ClaudeExecutor(bindings=BindingTable()), "executors")
     assert code == 0, err
-    assert doc["executors"][0]["capabilities"]["denies_judge_paths"] is False
+    assert doc["executors"][0]["capabilities"]["denies_judge_paths"] is True
 
 
 def test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before_any_call(repo: Path) -> None:  # GRD-AC17, task AC 5
@@ -75,20 +78,19 @@ def test_grd_ac17_a_run_in_place_with_a_judge_that_cannot_deny_is_refused_before
     assert ex.calls == []
 
 
-def test_grd_ac17_the_declared_claude_set_with_no_recorded_pass_is_refused_in_place(repo: Path) -> None:  # GRD-AC17
+def test_grd_ac17_the_declared_claude_set_is_accepted_in_place(repo: Path) -> None:  # GRD-AC17
     ex = ScriptedExecutor(caps=CLAUDE, steps=[DRAFT, REVIEW], judges=[judge(), judge()])
     out = go(repo, ex, two_step(workspace="in_place"))
-    assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
-    assert ex.calls == []
+    assert out.exit_code is ExitCode.FINISHED and out.reason != CODE, out.message
 
 
-def test_grd_ac17_the_real_claude_executor_on_the_shipped_table_is_refused_in_place(repo: Path) -> None:  # GRD-AC17
-    class SignedIn(ClaudeExecutor):
-        def probe(self) -> ProbeReport:  # no binary on a test machine; the capabilities stay the real ones
-            return ProbeReport(ok=True, version="1.0.0", reason="ok")
-
-    out = go(repo, SignedIn(bindings=BindingTable()), two_step(workspace="in_place"))
-    assert out.exit_code is ExitCode.USAGE and out.reason == CODE, out.message
+def test_grd_ac17_the_real_claude_executor_on_a_version_not_recorded_is_warned_not_refused(
+        repo: Path) -> None:  # GRD-AC17, GRD-AC18: the recorded versions decide a warning only
+    ex = _SignedIn(bindings=BindingTable())  # version 1.0.0, which no table lists
+    rep = preflight(two_step(), registry(ex))
+    judge_reach_findings(rep, registry(ex), in_place=True)
+    assert [r for r in rep.refusals if r.code == CODE] == []
+    assert len(_untested(rep)) == 1 and "1.0.0" in _untested(rep)[0].message
 
 
 def test_grd_ac17_a_judge_that_denies_is_accepted_in_place(repo: Path) -> None:  # GRD-AC17
@@ -169,13 +171,15 @@ def _refusals(doc: Any) -> list[dict[str, Any]]:
 
 def test_grd_ac17_run_check_in_place_refuses_as_a_start_does(repo: Path) -> None:  # GRD-AC17, task AC 5
     before = hash_tree(repo)
-    for ex in (blind(), _SignedIn(bindings=BindingTable())):
-        code, doc, err = cli(repo, ex, "run", "demo", "x", "--check", "--in-place")
-        assert code == ExitCode.USAGE and doc["status"] == "error", err
-        found = _refusals(doc)
-        assert found and all(f["unit"] and "claude" in f["message"] for f in found)
-        assert getattr(ex, "calls", []) == []
+    ex = blind()
+    code, doc, err = cli(repo, ex, "run", "demo", "x", "--check", "--in-place")
+    assert code == ExitCode.USAGE and doc["status"] == "error", err
+    found = _refusals(doc)
+    assert found and all(f["unit"] and "claude" in f["message"] for f in found)
+    assert ex.calls == []
     assert hash_tree(repo) == before  # CLI-B1: the check creates nothing
+    code, doc, err = cli(repo, _SignedIn(bindings=BindingTable()), "run", "demo", "x", "--check", "--in-place")
+    assert _refusals(doc) == [], err  # the real `claude` denies judge paths: no refusal, a warning at most
     code, _, err = cli(repo, blind(), "run", "demo", "x", "--in-place")  # `run` without --check refuses alike
     assert code == ExitCode.USAGE and "judge executor" in err
 

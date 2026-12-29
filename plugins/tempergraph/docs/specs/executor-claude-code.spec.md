@@ -30,6 +30,7 @@ WHEN a judge launches with MCP views THE executor SHALL set `--tools` to the map
 
 - GIVEN a view set `read`, `search`, `list` and `mcp:tracker/get_issue` WHEN the judge launches THEN `--tools` is `Read,Grep,Glob`, the private config lists one proxy in front of `tracker` offering only `get_issue`, and the mode is `dontAsk`
 - GIVEN views `mcp:tracker/get_issue` and `mcp:tracker/get_comments` on `tracker` and `mcp:wiki/get_page` on `wiki` WHEN the judge launches THEN the private config lists two proxies, one in front of `tracker` offering the two viewed tools and one in front of `wiki` offering `get_page`
+- GIVEN a stand-in `tracker` server that offers `get_issue` and `update_issue` and a view of `mcp:tracker/get_issue` only WHEN the proxy is asked to list its tools THEN it offers `get_issue` and not `update_issue`
 
 ### ECC-B4 Reported cost
 
@@ -117,6 +118,9 @@ WHEN a step session, a retry of it or a judge session launches THE executor SHAL
 - GIVEN a pipeline that signs `claude` in with `CLAUDE_CODE_OAUTH_TOKEN` and `CLAUDE_CONFIG_DIR` WHEN a step and a judge launch THEN both names reach both sessions
 - GIVEN a host holding `CLAUDE_CODE_SUBAGENT_MODEL=haiku` and not `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` WHEN a step bound to model `sonnet` launches THEN its environment holds `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` and `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1`
 - GIVEN a judge credentials profile holding `CLAUDE_CODE_OAUTH_TOKEN` and a host holding `CLAUDE_CODE_SESSION_ID` WHEN the judge launches THEN its environment holds the profile's token and no `CLAUDE_CODE_SESSION_ID`
+- GIVEN a retry of a step declaring `read` WHEN it launches THEN `--tools` is `Read`
+- GIVEN any step or judge launch WHEN its argv is read THEN it holds no `--add-dir`
+
 ### ECC-B16 Steps are isolated from user-scope configuration
 
 WHEN a step session or a retry of it launches THE executor SHALL load no user-scope setting, plugin, skill or hook of the machine it runs on, only the repository's project settings, and SHALL pass by path the workflow plugin ([PKG-B23](workflow-package.spec.md)) and each plugin that plugin's manifest names under `dependencies` that is found beside it, as a sibling folder of that name or as the newest version folder of that name in Claude Code's plugin cache; a dependency found nowhere is left out.
@@ -220,5 +224,5 @@ WHEN a step launches THE executor SHALL deny each skill that `system/init` lists
 
 - Use `--input-format stream-json` for the prompt instead of plain stdin, to share framing with the Antigravity executor? Until answered: plain UTF-8 on stdin, then stdin closes; decided after P-CC-5. Owner: executor implementer.
 - Not built yet: probes P-CC-1 to P-CC-12 have not been confirmed on the owner's machine. Owner: engine owner.
-- Does a rejected `rate_limit_event` carry `resetsAt` in epoch seconds, as the `allowed` events of the recorded 2.1.330 streams do? Until answered: read as seconds, from the Agent SDK reference and those recordings, since no recorded stream holds a rejection ([the research note](../research/what-a-claude-session-reports-when-its-usage-allowance-is-spent.rsrch.md)); a value that is really milliseconds then reads as a reset far ahead, which the loop does not wait for. Owner: engine owner.
-- Not built yet: the ECC-B3 proxy ran live on 2.1.330 only against a stand-in (L-33: a call ran under `dontAsk`); no real tracker or wiki server, no workflow run grading a deferred criterion. Owner: engine owner.
+- Does a rejected `rate_limit_event` carry `resetsAt` in epoch seconds, as the recorded `allowed` events do? Until answered: read as seconds ([the research note](../research/what-a-claude-session-reports-when-its-usage-allowance-is-spent.rsrch.md)). Owner: engine owner.
+- Not built yet: the ECC-B3 proxy ran live only against a stand-in (L-33), not a real tracker or wiki server. Owner: engine owner.

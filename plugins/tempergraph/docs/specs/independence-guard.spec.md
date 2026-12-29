@@ -14,6 +14,7 @@ A judge can read every system its step can change and can change nothing. The en
 - `session-contract.spec.md`: the capability a judge executor declares (SSN-B18)
 - `thread-package-content.spec.md`: the content a thread keeps (TPC-B2)
 - `workflow-package.spec.md`: no judge session loads the workflow plugin (PKG-B23)
+- `workspace-and-concurrency.spec.md`: a step in place gets the same copy (WSP-B25)
 - Outside: the `claude` command-line tool, whose permission rules hold a judge session to its folders
 
 ## Does not own
@@ -140,7 +141,7 @@ WHEN a judge session with tools on `claude` launches in a working folder that ho
 
 WHEN a run that works in a folder holding the state root is preflighted and the executor chosen for a gate's judge does not declare `denies_judge_paths` ([SSN-B18](session-contract.spec.md)) THE engine SHALL refuse the run with exit 2 and the finding `judge-executor-reaches-state-root`, naming the step and the executor, before any model call ([EXI-B1](executor-interface.spec.md)).
 
-- GIVEN a run in place whose gate's judge executor does not declare `denies_judge_paths`, as `claude` does while no pass of the live check of GRD-B16 is recorded WHEN it is preflighted THEN it exits 2 with `judge-executor-reaches-state-root` naming the step and the executor, and no session starts
+- GIVEN a run in place whose gate's judge executor does not declare `denies_judge_paths`, as an executor with no adapter that sends the rule does not WHEN it is preflighted THEN it exits 2 with `judge-executor-reaches-state-root` naming the step and the executor, and no session starts
 - GIVEN the same run whose judge executor declares `denies_judge_paths` WHEN it is preflighted THEN the judge executor is accepted
 - GIVEN a run in a worktree whose judge executor does not declare `denies_judge_paths` WHEN it is preflighted THEN this behaviour refuses nothing
 
@@ -158,6 +159,14 @@ WHEN a judge session with tools on `claude` launches in a working folder that ho
 - GIVEN a gate's judge of a run in place whose thread keeps content WHEN its argv is read THEN the read rule for its plugin's folder names a folder outside the state root
 - GIVEN the same judge WHEN it reads a file of its plugin's folder THEN the read serves the file the thread keeps
 - GIVEN the same judge WHEN its session ends, whether it succeeds or fails, THEN the copy is gone
+
+### GRD-B20 A launch whose copy of the kept content cannot be given is refused before any session
+
+WHEN the copy of GRD-B19 cannot be made, or cannot be read back by the engine in the folder it was made in, for a judge or a step in place ([WSP-B25](workspace-and-concurrency.spec.md)) THE engine SHALL end the launch before any session with the closed reason `held_copy_failed` or `held_copy_unreadable`, naming no path, and remove what it made.
+
+- GIVEN a judge whose copy cannot be made WHEN it launches THEN no session starts and the reason is `held_copy_failed`
+- GIVEN a judge whose copy folder cannot be entered or read WHEN it launches THEN no session starts, the reason is `held_copy_unreadable` and no copy remains
+- GIVEN the same judge whose copy can be read WHEN it launches THEN its session starts
 
 ## Acceptance criteria
 
@@ -177,9 +186,10 @@ WHEN a judge session with tools on `claude` launches in a working folder that ho
 - GRD-AC14 (GRD-B15): The guard returns `clean` for a session whose `Read` of a path outside its folders was refused and `discarded` for a session that called a tool outside its view set
 - GRD-AC15 (GRD-B16): Against a stand-in `claude` that refuses a path a deny rule's pattern matches before it looks at any allow rule, a judge launched in a working folder that holds a fixture state root gets the refusal of a read inside a run's folder, also one made after the launch, and finds no path inside the state root in a search or a listing; launched in a working folder that does not hold it, its argv holds no deny rule
 - GRD-AC16 (GRD-B16, GRD-B19): Live, on the signed-in `claude`, a judge launched in a working folder that holds a scratch state root cannot read, search or list a file inside it, a run's folder made after the launch included, and reads the file of the plugin folder its request names from the copy outside it, and its pass is recorded with the Claude Code version it ran on
-- GRD-AC17 (GRD-B17): Against a stand-in executor whose capabilities lack `denies_judge_paths`, a run in place is refused at preflight with exit 2 and `judge-executor-reaches-state-root` naming the step and the executor, with no session started, and so is a run in place whose judge executor is `claude` while no pass of the live check of GRD-B16 is recorded; the same stand-in on a run in a worktree, and a stand-in that declares the capability on a run in place, are not refused for it
+- GRD-AC17 (GRD-B17): Against a stand-in executor whose capabilities lack `denies_judge_paths`, a run in place is refused at preflight with exit 2 and `judge-executor-reaches-state-root` naming the step and the executor, with no session started; the same stand-in on a run in a worktree, a stand-in that declares the capability on a run in place and `claude` on a run in place, are not refused for it
 - GRD-AC18 (GRD-B18): Against a stand-in `claude` that declares `denies_judge_paths` and whose version is not among the versions the live check of GRD-B16 was recorded on, preflight of a run in place warns `executor-version-untested` naming the version with no session started, and a recorded version gives no such warning
 - GRD-AC19 (GRD-B19): Against a stand-in `claude`, a gate's judge launched in a working folder that holds a fixture state root and the content its thread keeps names no folder inside the state root as a plugin folder it may read, reads a file of that plugin's folder from the copy and gets the content the thread keeps, and the copy is gone after a session that succeeds and after one that fails
+- GRD-AC20 (GRD-B20): Against a stand-in `claude`, a launch whose copy cannot be made returns a refusal with the reason `held_copy_failed`, one whose copy folder cannot be read returns `held_copy_unreadable`, neither starts a session or names a path or leaves a copy, and the same launch with a readable copy starts one
 
 ## Open questions
 

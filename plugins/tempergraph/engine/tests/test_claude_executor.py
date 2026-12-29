@@ -928,6 +928,11 @@ def test_wsp_ac36_a_step_in_place_that_reads_is_denied_the_state_root_and_reads_
     # a step that declares no `read` gets no rule and no copy
     argv, _ = _step_launch(tmp_path / "noread", monkeypatch, repo, state, [], tools=("shell",), plugin=held)
     assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree" and str(held) in argv
+    # a step that declares `search` or `list` without `read` is denied the state root as well (WSP-B25 names Grep and Glob)
+    for n, tools in enumerate((("search",), ("list",), ("search", "list", "shell"))):
+        argv, _ = _step_launch(tmp_path / f"find{n}", monkeypatch, repo, state, [], tools=tools, plugin=held)
+        assert flag(argv, "--disallowedTools") == f"EnterWorktree,ExitWorktree,{_read_rule(state)}", tools
+        assert str(held) not in " ".join(argv) and not place.exists()
     # a step in a worktree is held to its workspace and gets no rule or copy
     (tmp_path / "outside.txt").write_text("x")
     argv, wt = _step_launch(tmp_path / "wt-rec", monkeypatch, tmp_path / "wt", state,

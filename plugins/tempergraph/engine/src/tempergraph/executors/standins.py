@@ -23,7 +23,7 @@ from tempergraph.contracts import (
     Usage,
     ViewSet,
 )
-from tempergraph.executors.capabilities import DECLARED, with_judge_reach
+from tempergraph.executors.capabilities import DECLARED
 
 Reply = SessionResult | Callable[[SessionRequest], SessionResult]
 
@@ -118,7 +118,5 @@ class ScriptedExecutor:
 
 
 def standin(name: str, **kw: object) -> ScriptedExecutor:
-    """A stand-in carrying the declared capability set of executor ``name``. A stand-in `claude` stands for an executor
-    whose live judge-reach check is recorded, so it denies judge paths (GRD-B17); the other sets stay as declared."""
-    caps = with_judge_reach(DECLARED[name], ["standin"]) if name == "claude" else DECLARED[name]
-    return ScriptedExecutor(caps=caps, **kw)  # type: ignore[arg-type]
+    """A stand-in carrying the declared capability set of executor ``name``."""
+    return ScriptedExecutor(caps=DECLARED[name], **kw)  # type: ignore[arg-type]

@@ -20,7 +20,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from tempergraph import executor_compat
 from tempergraph.contracts import (
     Capabilities,
     ErrorKind,
@@ -35,7 +34,7 @@ from tempergraph.contracts import (
 )
 from tempergraph.executors import binding as binding_mod
 from tempergraph.executors import mcpconfig
-from tempergraph.executors.capabilities import CLAUDE, tool_names, with_judge_reach
+from tempergraph.executors.capabilities import CLAUDE, tool_names
 from tempergraph.executors.launcher import (
     LaunchSpec,
     RawOutcome,
@@ -82,7 +81,10 @@ _EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
 
 SELF_CHECK = "tempergraph self-check "
 HELD_COPY_PREFIX = "tempergraph-held-"  # GRD-B19: the folder of the copy of a thread's kept content
-COPY_REFUSED = "the content the thread keeps could not be copied for the session"  # names no path
+# GRD-B20: the closed words of a launch refused before any session because the copy of a thread's kept content cannot
+# be given; the text of the refusal is the word and names no path
+COPY_FAILED = "held_copy_failed"
+COPY_UNREADABLE = "held_copy_unreadable"
 
 
 def allow_rules(tools: tuple[str, ...], commands: tuple[str, ...], in_engine_worktree: bool) -> list[str]:
@@ -315,11 +317,11 @@ def _state_root_of(req: SessionRequest) -> Path | None:
         parts = Path(req.session_dir).resolve().parents
         if len(parts) > 4 and parts[0].name == "sessions" and parts[3].name == "runs":
             return parts[4]
-    from tempergraph.store.layout import state_root_path
+    from tempergraph.store.layout import NotInRepository, state_root_path
 
     try:
         found = state_root_path(req.workdir).resolve()
-    except OSError:
+    except (OSError, NotInRepository):
         return None
     return found if found.is_dir() else None
 
@@ -340,12 +342,29 @@ def state_deny_rules(req: SessionRequest) -> list[str]:
     return [read_rule(state)]
 
 
+def _read_back(folder: Path) -> bool:
+    """Whether the engine's own process can enter and read every folder and file of the copy: a copy it cannot read
+    back is one the session cannot be told to read (GRD-B20)."""
+    try:
+        for path in [folder, *folder.rglob("*")]:
+            if path.is_dir():
+                if not os.access(path, os.R_OK | os.X_OK):
+                    return False
+            elif path.is_file():
+                with path.open("rb") as f:
+                    f.read(1)
+    except OSError:
+        return False
+    return True
+
+
 @contextlib.contextmanager
-def held_copy(req: SessionRequest, deny: bool) -> Iterator[SessionRequest | None]:
-    """GRD-B19: with the state root denied whole, the content a thread keeps (the request's plugin folder, held inside
-    the state root) is handed over as a copy in a folder outside it, named as the plugin folder and removed when the
-    session ends on every exit path. Yields the request as it came when no copy applies, and None when the copy cannot
-    be made."""
+def held_copy(req: SessionRequest, deny: bool) -> Iterator[SessionRequest | str]:
+    """GRD-B19, GRD-B20: with the state root denied whole, the content a thread keeps (the request's plugin folder, held
+    inside the state root) is handed over as a copy in a folder outside it, named as the plugin folder and removed when
+    the session ends on every exit path. This is the one private copy outside the state root (WSP-B5). Yields the
+    request as it came when no copy applies, and the closed word of the refusal when the copy cannot be made
+    (`held_copy_failed`) or read back (`held_copy_unreadable`)."""
     from tempergraph.package.held import is_held
 
     plugin = Path(req.plugin_dir) if req.plugin_dir is not None else None
@@ -355,14 +374,16 @@ def held_copy(req: SessionRequest, deny: bool) -> Iterator[SessionRequest | None
         return
     folder: Path | None = None
     try:
+        sent: SessionRequest | str
         try:
             folder = Path(tempfile.mkdtemp(prefix=HELD_COPY_PREFIX))
             folder.chmod(0o700)
             target = folder / "content" / plugin.name
             shutil.copytree(plugin, target)
+            sent = replace(req, plugin_dir=target) if _read_back(folder) else COPY_UNREADABLE
         except OSError:
-            target = None
-        yield None if target is None else replace(req, plugin_dir=target)
+            sent = COPY_FAILED
+        yield sent
     finally:
         if folder is not None:
             shutil.rmtree(folder, ignore_errors=True)
@@ -571,8 +592,7 @@ class ClaudeExecutor:
 
     def capabilities(self) -> Capabilities:
         version = self._probe.version if self._probe else ""
-        caps = with_judge_reach(CLAUDE, executor_compat.judge_reach_recorded(NAME))
-        return replace(caps, binds_aliases=CLAUDE.binds_aliases | self.binding.qualified(), version=version)
+        return replace(CLAUDE, binds_aliases=CLAUDE.binds_aliases | self.binding.qualified(), version=version)
 
     def probe(self) -> ProbeReport:
         path = shutil.which(BINARY)
@@ -613,12 +633,12 @@ class ClaudeExecutor:
     # -- runs -----------------------------------------------------------------------------------
 
     def run_step(self, req: SessionRequest, sink: EventSink) -> SessionResult:
-        # WSP-B25, GRD-B16, GRD-B19: a step in place that declares `read` is denied the state root whole and reads the
-        # content its thread keeps from a copy outside it
-        deny = state_deny_rules(req) if "read" in req.tools else []
+        # WSP-B25, GRD-B16, GRD-B19: a step in place that declares `read`, `search` or `list` is denied the state root
+        # whole and reads the content its thread keeps from a copy outside it
+        deny = state_deny_rules(req) if {"read", "search", "list"} & set(req.tools) else []
         with held_copy(req, bool(deny)) as sent:
-            if sent is None:
-                return SessionResult(ok=False, error_kind="refused", text=COPY_REFUSED)
+            if isinstance(sent, str):
+                return SessionResult(ok=False, error_kind="refused", text=sent)
             return self._run_step(sent, req, sink, deny)
 
     def _run_step(self, req: SessionRequest, came: SessionRequest, sink: EventSink, deny: Sequence[str]
@@ -671,8 +691,8 @@ class ClaudeExecutor:
     def run_judge(self, req: SessionRequest, views: ViewSet, sink: EventSink) -> SessionResult:
         deny = [] if views.tool_less else state_deny_rules(req)  # GRD-B16
         with held_copy(req, bool(deny)) as sent:  # GRD-B19
-            if sent is None:
-                return SessionResult(ok=False, error_kind="refused", text=COPY_REFUSED)
+            if isinstance(sent, str):
+                return SessionResult(ok=False, error_kind="refused", text=sent)
             return self._run_judge(sent, views, sink, deny)
 
     def _run_judge(self, req: SessionRequest, views: ViewSet, sink: EventSink, deny: Sequence[str]) -> SessionResult:

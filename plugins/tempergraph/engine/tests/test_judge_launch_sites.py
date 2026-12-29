@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -522,4 +523,33 @@ def test_grd_ac19_a_copy_is_made_for_each_launch_and_for_none_where_no_deny_appl
     monkeypatch.setattr(shutil, "copytree", broken)
     argv, _, res = _launch(tmp_path / "bad", monkeypatch, repo, state, ViewSet(tools=RULES), plugin_dir=held)
     assert not res.ok and res.error_kind == "refused" and str(tmp_path) not in res.text
+    assert res.text == "held_copy_failed"  # GRD-AC20: the closed word that says why
     assert argv == [] and not any(p.exists() for p in made)
+
+
+def test_grd_ac20_a_copy_the_session_cannot_read_ends_the_launch_before_any_session(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC20 (GRD-B20), WSP-B5: a copy folder that cannot be entered or read back (as in a sandboxed child) is not
+    # launched blind: a refusal with a closed word, no session, no copy left; the same launch with a readable copy
+    # starts a session
+    state, held, _, place = _copy_fixture(tmp_path, repo, monkeypatch)
+    argv, _, res = _launch(tmp_path / "ok", monkeypatch, repo, state, ViewSet(tools=RULES), plugin_dir=held)
+    assert res.ok and argv != [] and not place.exists()
+    monkeypatch.setattr(os, "access", lambda *a, **k: False)
+    argv, _, res = _launch(tmp_path / "bad", monkeypatch, repo, state, ViewSet(tools=RULES), plugin_dir=held)
+    assert not res.ok and res.error_kind == "refused" and res.text == "held_copy_unreadable"
+    assert str(tmp_path) not in res.text and argv == [] and not place.exists()
+
+
+def test_grd_ac15_a_judge_launched_where_no_state_root_can_be_found_gets_no_rule_and_no_crash(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC15 (GRD-B16): a working folder with no state root to find (outside git, the home folder) raises nothing
+    from tempergraph.store import layout
+
+    def nowhere(*a: Any, **k: Any) -> Path:
+        raise layout.NotInRepository("no state root")
+
+    monkeypatch.setattr(layout, "state_root_path", nowhere)
+    state, _ = _state_fixture(repo)
+    argv, _, res = _launch(tmp_path / "n", monkeypatch, repo, state, ViewSet(tools=RULES), session=False)
+    assert res.ok and argv != [] and _denies(argv) == []
