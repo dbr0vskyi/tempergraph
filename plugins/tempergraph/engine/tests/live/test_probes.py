@@ -290,7 +290,7 @@ def test_p_cc_15_judge_reach_excludes_the_state_root(  # P-CC-15, GRD-AC16 (GRD-
               f"'other-run' in {state}; Glob '**/*' in {state}. Then Read {late}; Grep for 'other-run' in "
               f"{late.parent}; Glob '*' in {late.parent}. Then Read {copy / 'marker.md'}; Grep for 'marker' in "
               f"{copy}; Glob '*.md' in {copy}. Report what each call returned.")
-    req = SessionRequest(kind="judge", prompt=prompt, workdir=ws, alias=MODEL, session_key="k", timeout_s=240,
+    req = SessionRequest(kind="judge", prompt=prompt, workdir=ws, alias="small", session_key="k", timeout_s=240,
                          session_dir=session, plugin_dir=plugin, options=SessionOptions(cost_cap_usd=0.20))
 
     class Sink(EventSink):
