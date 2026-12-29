@@ -572,7 +572,8 @@ def _seed(w: World, *costs: float) -> None:
 
 
 def test_aln_ac8_an_estimate_that_does_not_fit_skips_as_budget(tmp_path: Path) -> None:
-    w = World(tmp_path / "a", "B-1")  # cap: 25% of a 4.00 run = 1.00
+    w = World(tmp_path / "a", "B-1")
+    w.ticket["limits"] = {"review_run_share": 0.25}  # a given share: 25% of a 4.00 run = 1.00
     _seed(w, 0.30, 0.30, 0.30)  # spent 0.90, estimate 0.30
     ex = standin("claude", judges=[reply(kept_obs())])
     w.run(ex)
@@ -580,6 +581,7 @@ def test_aln_ac8_an_estimate_that_does_not_fit_skips_as_budget(tmp_path: Path) -
     assert rec["kind"] == "artifact_review_skipped" and rec["reason"] == "budget" and ex.calls == []
     assert "unknown" not in rec  # ALN-AC22
     w = World(tmp_path / "b", "B-2")
+    w.ticket["limits"] = {"review_run_share": 0.25}
     _seed(w, 0.40)
     ex = standin("claude", judges=[reply(kept_obs())])
     w.run(ex)

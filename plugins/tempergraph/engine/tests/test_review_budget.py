@@ -32,7 +32,9 @@ def build_run(root: Path, task: str, n: int, model: str = "claude-sonnet-5-5") -
 
 def run_ticket(root: Path, task: str, run_cost: float) -> dict[str, Any]:
     t = ticket(root, task)
-    t["run_cost_usd"] = run_cost  # the per-run cap is a quarter of this in dev mode (SRV-B21)
+    t["run_cost_usd"] = run_cost
+    # SRV-B21: a share and a run cap a person gave (no mode has a built-in one); the cap is a quarter of the run, at most 5
+    t["limits"] = {"review_run_share": 0.25, "review_run_cap_usd": 5.0}
     t["units"] = {}
     return t
 
@@ -143,8 +145,10 @@ def signal_run(root: Path, task: str, n: int, cost: float = 30.0, model: str | N
     (rd / "run.jsonl").write_text("\n".join(lines) + "\n")
     append_findings(root, "demo", task, f"demo/{task}", found)
     t = run_ticket(root, task, cost)
+    # the limits a person gave: a tenth of the run, 2 USD a run, three signal sessions and 50 USD a day
     return {**t, "review": "signals", "mode": "stable", "workflow_version": "1.0.0",
-            "fingerprints": [f["fingerprint"] for f in found]}
+            "fingerprints": [f["fingerprint"] for f in found], "daily_cap_usd": 50.0,
+            "limits": {"review_run_share": 0.1, "review_run_cap_usd": 2.0, "review_max_sessions": 3}}
 
 
 def loop_spent(root: Path, usd: float) -> None:
@@ -165,7 +169,8 @@ def test_the_stable_cap_is_the_lowest_of_the_share_the_run_cap_and_the_days_room
     assert review.plan_for(t, room=0.3)["cap_usd"] == 0.3  # the loop child passes what its own judges left over
     loop_spent(tmp_path, 5.0)
     assert review.plan_for(t)["cap_usd"] == 0.0  # no room left
-    assert review.plan({**t, "mode": "dev", "review": "full"}, [], room=0.1)["cap_usd"] == 5.0  # dev mode: no room
+    dev = {**t, "mode": "dev", "review": "full", "limits": {"review_run_share": 0.25, "review_run_cap_usd": 5.0}}
+    assert review.plan(dev, [], room=0.1)["cap_usd"] == 5.0  # dev mode: no room (a run cap of 5 and a share of 0.25 given)
 
 
 def test_the_lift_of_a_stable_cap_stops_at_what_the_day_leaves(tmp_path: Path) -> None:

@@ -142,7 +142,7 @@ Weight: light
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 - `cd site && python -m pytest`
-- `python .github/check-versions.py`
+- `python .github/check-versions.py --base origin/main --head HEAD`
 
 The tests of the workflow packages run inside the engine suite (`tests/test_workflow_packages.py`); the tests of the `temperspec-tgraph` plugin carry no id of an edited spec and name no edited file, so `cd plugins/temperspec-tgraph && python -m pytest` is not run here. Every test file of the engine that carries an id of a spec the plan edits, tests the form of the specs or names an edited file by its path is run by the first command.
 

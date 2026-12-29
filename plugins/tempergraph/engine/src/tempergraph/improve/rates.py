@@ -244,4 +244,4 @@ def param() -> dict[str, object]:
 def param_line() -> str:
     """CRV-B17: the parameter as a text line, in the form `report --loop` prints its parameters."""
     p = params.PARAMS[MIN_RUNS]
-    return f"param {p.name} = {p.value} ({p.provenance}, {p.source})"
+    return f"param {p.name} = {p.value} ({p.kind}, {p.provenance}, {p.source})"

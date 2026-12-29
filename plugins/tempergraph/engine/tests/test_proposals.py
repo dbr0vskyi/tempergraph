@@ -675,7 +675,7 @@ def test_refusals_before_spend(repo: Path, pkg: Path, monkeypatch: pytest.Monkey
     cases(pkg, 3)
     monkeypatch.setattr(trl, "month_spend", lambda *a, **k: 10_000.0)
     with pytest.raises(trl.TrialRefused, match="monthly trial cap"):
-        trl.trial(root, spec, rec["proposal_id"], run)
+        trl.trial(root, spec, rec["proposal_id"], run, limits={"monthly_trial_cap_usd": 500.0})
     assert run.calls == []
 
 
