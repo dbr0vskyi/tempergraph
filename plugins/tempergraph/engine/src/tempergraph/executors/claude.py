@@ -166,7 +166,7 @@ def step_argv(req: SessionRequest, model: str | None, fallback: str | None, flag
     # ECC-B8, ECC-B14: every step launch names its built-in tools, so a host's tools are never offered
     argv += ["--tools", ",".join(_with_preview(builtin_tools(req.tools), req.commands))]
     # ECC-B25: a declared skill is scoped by denying every other listed skill; with none declared, none can run
-    # GRD-B16, WSP-B25: `deny` is the one rule for the state root of a step that declares `read`; never on the shell tool
+    # GRD-B16, WSP-B25: `deny` is the one rule for the state root of a step that declares `read`, `search` or `list`; never on the shell tool
     argv += ["--disallowedTools", ",".join([ALWAYS_DISALLOWED, *skill_deny_rules(req.tools, listed_skills), *deny])]
     if not declared_skills(req.tools) and NO_SKILLS_FLAG in flags:
         argv += [NO_SKILLS_FLAG]
