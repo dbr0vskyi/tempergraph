@@ -295,7 +295,7 @@ def _expand_prompt() -> str:
 def test_the_expand_prompt_tells_the_session_to_open_each_file_a_row_names() -> None:  # AC 1, AC 2, SRC-AC6 (SRC-B4)
     text = _expand_prompt()
     assert "open, with the read tool, each existing file that a task row you write names, before you write that row" in text
-    assert "each existing file that a task row you leave as it is names whose completed cell is empty" in text
+    assert "each existing file named by a task row you leave as it is, when that row's completed cell is empty" in text
     assert "whether or not the reason of your visit names a row" in text
     step_2 = text[text.index("2. for each phase"):text.index("3. write the phase's task table")]
     assert "completed mark" not in step_2  # no file of a row left with a completed mark is asked for
