@@ -30,8 +30,8 @@ class ModelRefusal:
 
 
 def parse_listing(text: str) -> tuple[str, ...]:
-    """The names of a listing: the first word of each non-blank line."""
-    names = (line.split()[0] for line in text.splitlines() if line.strip())
+    """The names of a listing: the first word of each line that is not blank and not a `#` comment."""
+    names = (line.split()[0] for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#"))
     return tuple(dict.fromkeys(names))
 
 

@@ -1,3 +1,4 @@
+# EAM-AC1: the tool's model listing, neutralised; Gemini names in four effort suffixes and names of other vendors
 gemini-4-flash-low
 gemini-4-flash-medium
 gemini-4-flash-high
