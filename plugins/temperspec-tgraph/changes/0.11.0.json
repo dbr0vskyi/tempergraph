@@ -189,6 +189,25 @@
       "line": "A reading now cites only what it opened, at the lines it read.",
       "group": "Reading a gap",
       "note": "The brief of a reading session, on its first attempt and on a retry, now tells the session to open each place with the read tool at the lines it cites before it writes its finding, and to copy lines and ids from what it opened, never from a search hit or an earlier attempt, because the check opens every place a finding cites. The step that reads the code says that a search finds a place and the read tool opens it. A retry opens a file listed as not read that exists and cites it."
+    },
+    {
+      "id": "E0.11.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code judge's brief tells it to count the edited specs and the listed source files within the reading budget it has read before it answers, and to read the rest",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one brief and its tests change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "JRD-AC26"
+      ],
+      "line": "The code gate now reads every file its evidence lists before it grades, so no criterion is graded PARTIAL for an unopened file.",
+      "group": "Code gate and outcome gate",
+      "note": "The brief of the code gate's judge now tells the judge to count, before it ends its answer, how many of the edited specs and of the listed source files within the reading budget it has read, and to read each one it has not. A reader's result counts as a reading. A criterion graded PARTIAL for a file the judge did not open sends the code step back, or the run into a pause, with nothing for the step to repair; the count keeps that from happening."
     }
   ],
   "release": {

@@ -218,6 +218,26 @@ def test_jpl_ac12_the_judge_reads_every_behaviour_that_concerns_the_changed_code
     assert "from that statement" in prompt and "neither to open the spec" in prompt
 
 
+def test_jrd_ac26_the_judge_is_told_to_count_what_it_read_against_the_list_before_it_answers(repo: Path) -> None:
+    # JRD-AC26, AC 1, AC 2: the judge's prompt in a run holds the rule to count, and the budget rule stays after it
+    stand = Stand("settled")
+    out = _go(repo, stand)
+    assert out.exit_code == 0, out.message
+    prompt = _said(stand.prompts[0])
+    phrases = ("before you end your answer, count how many of the edited specs and of the listed source files within "
+               "the reading budget you have read",
+               "counting a reader's result for one of them as a reading",
+               "read each one you have not read",
+               "a partial for a file you did not read sends the code step back, or the run into a pause, with "
+               "nothing for the step to repair",
+               "a criterion that rests on a listed source file beyond the reading budget is unverifiable")
+    at = -1
+    for phrase in phrases:
+        found = prompt.find(phrase)
+        assert found > at, phrase
+        at = found
+
+
 def test_jpl_ac7_a_reader_result_is_the_reading_of_its_place(repo: Path) -> None:
     # JPL-AC7, AC 5: a judge that grades from a reader's result and opens no file of that place is not read again
     stand = Stand("settled")
