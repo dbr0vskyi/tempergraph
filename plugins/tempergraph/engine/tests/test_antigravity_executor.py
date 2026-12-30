@@ -246,6 +246,7 @@ def test_a_planted_sign_in_is_neither_read_nor_copied_and_no_credential_variable
     canary = "canary-" + "7f3a9c"
     (home / "signin.json").write_text(canary, encoding="utf-8")
     before = (home / "signin.json").stat().st_mtime_ns
+    rig.mp.setenv("HOME", str(home))  # a launch that wrote under HOME would change the planted directory
     res, _ = rig.run()
     assert res.ok
     seen = rig.logged()
