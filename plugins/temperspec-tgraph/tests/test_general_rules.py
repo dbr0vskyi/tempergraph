@@ -116,7 +116,7 @@ def test_only_the_lines_the_run_added_are_read(tmp_path: Path) -> None:  # ts-di
     assert _named(res, "ts-dis-literal") == ["maybe"]
 
 
-def test_the_rule_the_prompt_and_the_judge_say_it() -> None:  # ts-dis-general
+def test_the_rule_the_prompt_and_the_judge_say_it() -> None:  # ts-dis-general, DIS-AC1
     rule = (ROOT / "rules" / "spec.rule.md").read_text()
     assert "## General rules, not cases" in rule
     for phrase in ("never refers to a task", "names no workflow", "not a test", "decision record",
@@ -126,7 +126,9 @@ def test_the_rule_the_prompt_and_the_judge_say_it() -> None:  # ts-dis-general
     assert "Extract the rule before you write it" in prompt and "General rules, not cases" in prompt
     assert "a case of a behaviour you wrote or of one that exists" in prompt
     assert "Write no behaviour only so that a criterion has something to name" in prompt
-    assert "Reread each behaviour you wrote as someone who has never seen the task" in prompt
+    assert ("Reread each behaviour you wrote or edited, together with its scenarios, its acceptance criteria "
+            "and the purpose of its spec, as someone who has never seen the task") in prompt
+    assert "Rewrite what only makes sense next to the task" in prompt
     assert "owns the mechanism" in (ROOT / "prompts" / "triage.md").read_text()
     judge = (ROOT / "judges" / "discovery.md").read_text()
     assert "General rules, not cases" in judge and "ts-dis-literal" in judge
