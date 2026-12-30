@@ -85,6 +85,7 @@ def refusal(rep: Any, word: str) -> Any:
 
 @pytest.mark.parametrize("tools", [["read"], ["search"], ["list"], ["web_fetch"], ["web_search"], ["read", "search"]])
 def test_a_reading_step_is_admitted_EAD_AC1(rig: Rig, tools: list[str]) -> None:
+    # EAD-AC1
     rep = preflight(spec_of(tools), rig.registry())
     assert rep.ok, rep.refusals
     assert not rig.log.exists()  # no session was started
@@ -106,6 +107,7 @@ def test_a_writing_or_unmapped_capability_is_refused_with_one_line_EAD_AC1_EAD_A
 
 
 def test_a_confinement_requirement_is_refused_and_none_is_not_EAD_AC2_EAD_AC3(rig: Rig) -> None:
+    # EAD-AC2
     for tools in (["read"], ["web_fetch"]):  # also a step that declares none of edit, write, shell
         rep = preflight(spec_of(tools), rig.registry(), enforce_tools=True)
         assert "confinement_unavailable" in words(rep)
@@ -114,6 +116,7 @@ def test_a_confinement_requirement_is_refused_and_none_is_not_EAD_AC2_EAD_AC3(ri
 
 
 def test_a_judge_on_antigravity_is_refused_EAD_AC3(rig: Rig) -> None:
+    # EAD-AC3
     rep = preflight(spec_of(["read"], judge_executor="antigravity"), rig.registry())
     assert "restricts_judge_tools" in words(rep)
     msg = refusal(rep, "restricts_judge_tools").message
@@ -198,6 +201,7 @@ def test_the_bindings_file_rows_are_read_and_a_rename_to_a_listed_gemini_name_is
 
 @pytest.mark.parametrize("version", ["1.6.1", "1.6.4"])
 def test_a_version_outside_the_range_warns_and_names_it_EAD_AC3(rig: Rig, version: str) -> None:
+    # EAD-AC3
     rig.mp.setenv("STANDIN_AGY_VERSION", version)
     rep = preflight(spec_of(["read"]), rig.registry())
     assert rep.ok
@@ -210,6 +214,9 @@ def test_a_version_outside_the_range_warns_and_names_it_EAD_AC3(rig: Rig, versio
 
 def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC4_EAD_AC5_EAM_AC5(
         rig: Rig, repo: Path, tmp_path: Path) -> None:
+    # EAD-AC4
+    # EAD-AC5
+    # EAM-AC5
     # AC 4: the weaker line names the executor and its unenforced tools, in the check, the record and the status
     rep = preflight(spec_of(["read"]), rig.registry())
     (weak,) = [f for f in rep.warnings if f.code == "executor-weaker"]

@@ -39,6 +39,7 @@ def draft_sessions(repo: Path, marks: dict[str, Any], executor: str, task: str =
 
 
 def test_a_differing_family_is_in_the_session_entry_of_the_status_EAM_AC5(repo: Path) -> None:
+    # EAM-AC5
     record = models.model_record("gemini-helium-low", "claude-sonnet-x")
     (entry,) = draft_sessions(repo, record, "antigravity")
     assert entry["family_mismatch"] == {"asked": "gemini", "ran": "claude"}
