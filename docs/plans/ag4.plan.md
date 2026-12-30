@@ -1,7 +1,7 @@
 ---
 task: ag4
 complexity: complex
-status: in-progress
+status: planned
 specs: [plugins/tempergraph/docs/specs/executor-antigravity-admission.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-models.spec.md, plugins/tempergraph/docs/specs/executor-interface.spec.md, plugins/tempergraph/docs/specs/executor-antigravity.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-tools.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md, plugins/tempergraph/docs/specs/budgets-and-failures.spec.md]
 ---
 
@@ -120,7 +120,7 @@ Weight: medium
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
 | 6.1 | test | R7, R8, R9 | `plugins/tempergraph/engine/tests/test_antigravity_run.py` | EAG-AC10 | New file, whole runs through `run` with the opt-in flag and the stand-in on `PATH`: a unit on `antigravity` whose judge is on `claude` (a scripted stand-in) runs to the end (EAG-AC10); a spent allowance and an expired sign-in each pause the run with no retry spent, and `improve/causes.py` gives the host as the cause of both (AGO-AC14, BUD-AC15); a changed file fails the session with `workspace_changed` and the retry budget reruns it; the scrub test of events, records and error texts and the credential test of the launch path (EAG-AC14, EAG-AC23, AGO-AC7); with no setting no process of `agy` starts (EXI-AC19) | ✓ 2026-12-30 | |
-| 6.2 | test | R7 | `plugins/tempergraph/engine/tests/test_antigravity_gate.py` | AGO-AC14 | The sign-in and allowance tests (lines 197-214) also assert the pause payload names the executor `antigravity` and the cause as the host's; they stay as they are otherwise | | the sign-in and allowance pauses spend no counter and escalate with `auth` and `usage_limit` as before |
+| 6.2 | test | R7 | `plugins/tempergraph/engine/tests/test_antigravity_gate.py` | AGO-AC14 | The sign-in and allowance tests (lines 198-219) also assert that the stand-in executor the paused step ran on is named `antigravity` (`ex.name`, read from the executor, not from the pause payload, which carries no executor field) and that the pause's own reason maps to the host's cause through `improve/causes.py`; they stay as they are otherwise | | the sign-in and allowance pauses spend no counter and escalate with `auth` and `usage_limit` as before |
 
 ### Phase 7: Notes and guide
 
