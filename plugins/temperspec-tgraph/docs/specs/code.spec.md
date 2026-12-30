@@ -14,7 +14,13 @@ Part of the [overview](overview.spec.md). On the arm `single` and in the quick l
 - `verification-commands.spec.md`: when a gate starts no verification command (VCG-B6, VCG-B14) and the notes left out of the tree (VCG-B1)
 - `proving-tests-at-the-base.spec.md`: the base runs of the test files that prove criteria
 - `criterion-tests.spec.md`: which test the code check counts as carrying a criterion, and which test it counts for a criterion the code report names (CRT-B4, CRT-B17)
-- `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: a base run is made once per visit of the step (CHK-B20)
+- `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the check preview and the result it prints (CHK-B17); a base run is made once per visit of the step (CHK-B20)
+- `../../../tempergraph/docs/specs/prompt-rendering.spec.md`: the `ARTIFACT` line a step ends with (PRM-B11)
+
+## Does not own
+
+- The check preview's command, the calls it allows in an attempt and the result it prints: `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`
+- How the lines a step ends with are read: `../../../tempergraph/docs/specs/prompt-rendering.spec.md`
 
 ## 6. Acceptance criteria
 
@@ -70,3 +76,4 @@ Part of the [overview](overview.spec.md). On the arm `single` and in the quick l
 - [ ] ts-code-ran The code gate's evidence names each verification command of the plan with the word `reused` for one it reused, `run` for one it ran and `not run` for one it did not start
 - [ ] ts-code-left The code prompt tells the session that a verification command the preview reports as left to the gate is run by the gate after the session, that it does not wait for that command or call the preview again for it, that its failure comes back as the gate's finding, and that `tests_passed` is `yes` when every command the preview ran exited 0 and `no` when one of them failed
 - [ ] ts-code-leftrun A verification command that the preview left to the gate is started by the code gate, once on an unchanged tree, unless a criterion that needs no verification command fails at the gate ([VCG-B6](verification-commands.spec.md)) or a failed run-first command holds it back ([VCG-B14](verification-commands.spec.md)), and a failure of it at the gate fails `ts-code-verify`, so that the next attempt of the code step is told it as the gate's finding
+- [ ] ts-code-wait The code prompt tells the session to make each preview call with the longest timeout the shell tool allows, to make no other call and write no `ARTIFACT` line while that call runs, and to leave a call that ended without printing its result to the gate, not repeating it, and tells it that a poll shows nothing until the check ends, that a repeated call starts the check over and that a line written before the check ends claims a result the session does not have; the prompt names no number of seconds as the timeout of one shell tool (CHK-B17, PRM-B11)
