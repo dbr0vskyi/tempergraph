@@ -119,12 +119,16 @@ def test_a_unit_on_agy_with_its_judge_on_claude_runs_to_the_end_EAG_AC10(rig: Ri
 def test_a_soft_denial_and_an_error_result_and_a_broken_stream_each_end_the_run_in_a_known_way(
         rig: Rig, repo: Path) -> None:
     # AC 7: a soft denial and an error result and a stream that breaks off are not accepted as a clean step
+    expected = {"s05-soft-denial.jsonl": (ExitCode.PAUSED, "escalation", "denied", None),
+                "s08-error-empty-conversation.jsonl": (ExitCode.PAUSED, "budget", "model", None),
+                "s11-no-result.jsonl": (ExitCode.BUDGET_OR_INFRA, "infra", None, "no_result")}
     for task, name in (("T-1", "s05-soft-denial.jsonl"), ("T-2", "s08-error-empty-conversation.jsonl"),
                        ("T-3", "s11-no-result.jsonl")):
         rig.stream(OBSERVED / name)
         out = start(spec_of(), task, {"request": "a.txt"}, repo, claude(), settings())
-        assert out.exit_code is not ExitCode.FINISHED or name.startswith("s05"), (name, out.message)
-        assert out.exit_code is not ExitCode.USAGE, (name, out.message)
+        first = [r for r in agent_runs(repo, task) if r["executor"] == "antigravity"][0]
+        assert first["ok"] is False, name
+        assert (out.exit_code, out.reason, first["error_kind"], first["infra_cause"]) == expected[name], name
 
 
 def test_a_session_past_the_engine_time_limit_is_stopped_and_not_accepted(
@@ -132,8 +136,9 @@ def test_a_session_past_the_engine_time_limit_is_stopped_and_not_accepted(
     # AC 7: the engine's time-out
     rig.mp.setenv("STANDIN_AGY_HANG", "30")
     out = start(spec_of(timeout_s=1), "T-1", {"request": "a.txt"}, repo, claude(), settings())
-    assert out.exit_code is not ExitCode.FINISHED and out.exit_code is not ExitCode.USAGE, out.message
-    assert rig.sessions() >= 1
+    first = [r for r in agent_runs(repo, "T-1") if r["executor"] == "antigravity"][0]
+    assert (out.exit_code, out.reason) == (ExitCode.PAUSED, "budget"), out.message
+    assert first["ok"] is False and first["timed_out"] is True
 
 
 @pytest.mark.parametrize("n,reason,cause", [(6, "auth", "auth"), (7, "usage_limit", "usage_limit")])
@@ -150,14 +155,16 @@ def test_an_expired_sign_in_and_a_spent_allowance_pause_the_run_with_no_retry_AG
 
 def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it(rig: Rig, repo: Path) -> None:
     # AC 7, EAD-AC10: the stand-in writes a file in the workspace; every attempt is a `workspace_changed` failure
-    rig.mp.setenv("STANDIN_AGY_TOUCH", "new.txt")  # relative to the session's own working folder
+    rig.mp.setenv("STANDIN_AGY_TOUCH", "new.txt")
     out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
-    # the first session leaves a new file, which fails it; the retry finds the file as it is, so its workspace is
-    # unchanged and it is accepted: exactly two sessions ran, and the judge ran once, on the second
+    # the first session leaves a new file, which fails it as a changed workspace (recorded as an unknown error of the
+    # executor); the retry finds the file as it is, so its workspace is unchanged and it is accepted
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert rig.sessions() == 2
-    judged = [r for r in agent_runs(repo, "T-1") if r["executor"] == "claude"]
-    assert len(judged) == 1 and judged[0]["session_key"].startswith("look.")
+    on_agy = [r for r in agent_runs(repo, "T-1") if r["executor"] == "antigravity"]
+    assert [(r["ok"], r["error_kind"]) for r in on_agy] == [(False, "unknown"), (True, None)]
+    finding = [r for r in records(repo, "T-1") if r["kind"] == "finding_recorded"]
+    assert finding and "executor_error:unknown" in finding[0]["causes"]
 
 
 def test_with_no_setting_no_agy_process_starts_EXI_AC19(rig: Rig, repo: Path) -> None:

@@ -120,7 +120,7 @@ Weight: medium
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
 | 6.1 | test | R7, R8, R9 | `plugins/tempergraph/engine/tests/test_antigravity_run.py` | EAG-AC10 | New file, whole runs through `run` with the opt-in flag and the stand-in on `PATH`: a unit on `antigravity` whose judge is on `claude` (a scripted stand-in) runs to the end (EAG-AC10); a spent allowance and an expired sign-in each pause the run with no retry spent, and `improve/causes.py` gives the host as the cause of both (AGO-AC14, BUD-AC15); a changed file fails the session with `workspace_changed` and the retry budget reruns it; the scrub test of events, records and error texts and the credential test of the launch path (EAG-AC14, EAG-AC23, AGO-AC7); with no setting no process of `agy` starts (EXI-AC19) | ✓ 2026-12-30 | |
-| 6.2 | test | R7 | `plugins/tempergraph/engine/tests/test_antigravity_gate.py` | AGO-AC14 | The sign-in and allowance tests (lines 197-214) also assert the pause payload names the executor `antigravity` and the cause as the host's; they stay as they are otherwise | ✓ 2026-12-30 | the sign-in and allowance pauses spend no counter and escalate with `auth` and `usage_limit` as before |
+| 6.2 | test | R7 | `plugins/tempergraph/engine/tests/test_antigravity_gate.py` | AGO-AC14 | The sign-in and allowance tests (lines 197-214) also assert the pause payload names the executor `antigravity` and the cause as the host's; they stay as they are otherwise | | the sign-in and allowance pauses spend no counter and escalate with `auth` and `usage_limit` as before |
 
 ### Phase 7: Notes and guide
 
