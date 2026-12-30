@@ -12,7 +12,7 @@
 | AC 6 | done | `plugins/tempergraph/engine/tests/test_antigravity_executor.py` and `test_antigravity_run.py`, the launch path holds no credential |
 | AC 7 | done | `plugins/tempergraph/engine/tests/test_antigravity_run.py`, every scenario through a stand-in `agy`; no test starts the real tool |
 | AC 8 | done | `plugins/tempergraph/engine/tests/test_antigravity_optin.py::test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_AC1_AC_8` (the engine's own change-note reader and entry check); the commands are below |
-| AC 9 | done | No test through a public entry point exists: the criterion asks for the live-check commands and the list of unbuilt behaviours, which are in this report, and a test that searched the plan or the test files for criterion ids was dropped as a text search; each changed behaviour has a criterion carried by the tests named in the rows above. |
+| AC 9 | done | No test through a public entry point exists: the criterion asks for the live-check commands and the list of unbuilt behaviours, which are in this report; each changed behaviour has a criterion carried by the tests named in the rows above, and `test_antigravity_optin.py::test_every_criterion_of_the_change_is_carried_by_a_test_of_the_suite_AC_9` (row 7.1) only searches the test files for the 24 criterion ids, so it shows an id is mentioned, not that its test passes. |
 | AC 10 | done | `plugins/tempergraph/engine/tests/test_antigravity_admission.py::test_a_model_the_tool_cannot_run_is_refused_EAD_AC3` (preflight refuses a model of another family, an unlisted model and an unlisted effort; the bindings and the family mark are also pinned in the models and detail tests of the same folder) |
 
 ## Live check (for the owner; no part of it ran here)
@@ -64,7 +64,7 @@ Phase runs (plain commands, the test files each phase's rows name):
 - phase 4: `test_antigravity_admission.py` and `test_antigravity_detail.py` passed (24 tests); `ruff check` clean on the changed files
 - phase 5: `test_antigravity_optin.py` and `test_antigravity_containment.py` passed (20 tests)
 - phase 6: `test_antigravity_run.py` and `test_antigravity_gate.py` passed (20 tests)
-- phase 7: `test_antigravity_optin.py` passed (11 tests)
+- phase 7: `test_antigravity_optin.py` passed (17 tests)
 
 The plan's verification commands (`python -m pytest`, `ruff check src tests`, `mypy`, `python .github/check-versions.py --base origin/main --head HEAD`) run once through the engine's preview at the end of this visit; the gate runs them itself.
 
@@ -104,4 +104,5 @@ The plan's verification commands (`python -m pytest`, `ruff check src tests`, `m
   - Default size bindings: `small` is `gemini-helium-low`, `medium` `gemini-4-neon-medium`, `large` `gemini-4-carbon-high` (`antigravity_models.py`), stated in EAM-B1, its scenario and EAM-AC1 of `executor-antigravity-models.spec.md` (the spec changed where the default is stated; no id added or removed). The recorded listing `tests/fixtures/agy/listing/models.txt` is the list of `agy models` on agy 1.6.4 (Gemini and Claude names, no Flash); `test_antigravity_models.py` pins the three defaults, that each is listed and begins with `gemini-`, and that a listed `claude-` name and an unlisted-vendor name are refused as `model_family`. The tests that named `gemini-4-flash-*` or `claude-sonnet-<effort>` names now use listed names (`test_antigravity_admission.py`, `test_antigravity_executor.py`, `test_antigravity_detail.py`, `test_antigravity_models.py`).
   - `test_antigravity_executor.py`: the test `test_a_session_that_changes_no_file_is_no_workspace_change` repeated the entry, input and assertions of the clean-step test and is dropped; the clean-step test now carries EAD-AC10 (class word `success`, no workspace change).
   - `python -m pytest -n 0` on `test_antigravity_models.py`, `_admission.py`, `_executor.py`, `_detail.py`, `_optin.py`, `_run.py`, `_gate.py` and `_containment.py` passed; `ruff check` and `mypy` clean.
+- Phase 7 (final visit): row 7.1 names two checks that only read text, and an earlier visit had dropped them as text searches; the plan is the authority, so they are back in `test_antigravity_optin.py`: the guide holds a `##` section on antigravity (AC 8) and each of 24 criterion ids of the change appears in a test file (AC 9). The final visit built no other row; every row was already marked.
 - No spec was found false by these changes; the specs read beyond the plan's front matter are none beyond those it lists.
