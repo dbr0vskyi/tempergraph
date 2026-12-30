@@ -726,8 +726,17 @@ LIMIT_KEYS = ("loop_min_room_usd", "analysis_cap_usd", "trial_cap_usd", "monthly
 LOOP_LIMIT_KEYS = ("daily_cap_usd", *LIMIT_KEYS)  # the nine caps; `daily_cap_usd` is a workflow field
 
 
+def package_limit(key: str, value: Any) -> float:
+    """LLIM-B1, LLIM-B3: a package's declared value of a limit key, taken by its type and never converted from text:
+    a JSON number in the key's range. Raises SettingError for any other value, text included."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SettingError("setting_value", f"{value!r} is not a number")
+    got: float = CATALOG[key].check(value)
+    return got
+
+
 def package_limits(spec: WorkflowSpec) -> dict[str, float]:
-    """LLIM-B3: the eight keys of the package's `improvement` object that the catalog accepts; any other value, a
+    """LLIM-B3: the eight keys of the package's `improvement` object that LLIM-B1 allows, by type; any other value, a
     missing file or a file that cannot be read declares nothing."""
     root = getattr(spec, "package_root", None)
     if root is None:
@@ -742,7 +751,7 @@ def package_limits(spec: WorkflowSpec) -> dict[str, float]:
     for key in LIMIT_KEYS:
         if key in block:
             try:
-                out[key] = CATALOG[key].check(block[key])
+                out[key] = package_limit(key, block[key])
             except SettingError:
                 continue
     return out

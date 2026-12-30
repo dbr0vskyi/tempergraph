@@ -92,6 +92,8 @@ def test_llim_ac3_a_package_declares_eight_keys_under_improvement(tmp_path: Path
     assert row["value"] == 9 and {"layer": "package", "ref": "improvement.trial_cap_usd"} in row["shadowed"]
     bad = cap_of(declared(tmp_path, {"improvement": {"review_run_share": 1.5, "loop_related_max": -1}}))
     assert bad.values["run.review_run_share"] is None and bad.values["run.loop_related_max"] is None
+    text = cap_of(declared(tmp_path, {"improvement": {"review_max_sessions": "2", "trial_cap_usd": "5"}}))
+    assert text.values["run.review_max_sessions"] is None and text.values["run.trial_cap_usd"] is None  # text is no cap
     assert cap_of(declared(tmp_path, {"improvement": {"daily_cap_usd": 5}})).values["run.daily_cap_usd"] is None
 
 
@@ -109,7 +111,8 @@ def test_llim_ac6_a_declaration_out_of_range_is_a_warning_and_no_cap(tmp_path: P
     for key, ok in (("review_max_sessions", 0), ("review_run_share", 1), ("trial_cap_usd", 0), ("loop_related_max", 7)):
         assert found({key: ok}) == [], key
     for key, bad in (("review_run_share", 1.5), ("review_max_sessions", -1), ("trial_cap_usd", "x"),
-                     ("loop_related_max", True), ("analysis_cap_usd", None), ("loop_min_room_usd", -2)):
+                     ("loop_related_max", True), ("analysis_cap_usd", None), ("loop_min_room_usd", -2),
+                     ("review_max_sessions", "2"), ("trial_cap_usd", "5"), ("review_run_share", "0.5")):
         (f,) = found({key: bad})
         assert f.severity == "warning" and f"improvement.{key}" in f.message and "no cap" in f.message, key
 

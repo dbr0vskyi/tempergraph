@@ -10,6 +10,8 @@ Stands beside [`the-loop-judges-the-findings-of-earlier-pauses-at-every-final-ex
 
 Stands beside [`review-depth-follows-mode-and-signals-outside-eval-trials`](review-depth-follows-mode-and-signals-outside-eval-trials.adr.md).
 
+Stands beside [`a-thread-that-ends-without-a-final-exit-is-handed-to-the-loop`](a-thread-that-ends-without-a-final-exit-is-handed-to-the-loop.adr.md).
+
 ## Context
 
 The owner said, on 2026-12-28, "we discussed previously there should not be limits, including by default, we could set them but it's optional and might be used by some consumers", on 2026-12-24 "I mean we should not have limits" and on 2026-12-23 "we should have proposal not only in stable mode but always". Only these words are the owner's; that the nine caps of [LLIM-B1](../specs/loop-limits.spec.md) are the ones meant, and that spend is shown by kind of work, are an agent's readings.
