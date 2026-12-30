@@ -250,6 +250,28 @@
       "line": "Triage now finds gaps from what each criterion needs and opens every document it lists.",
       "group": "Triage",
       "note": "The triage prompt now tells the session to take the acceptance criteria one at a time and name what each needs of the system, to search the capability list and the spec, decision record, research and plan folders for each need and not only for the words of the task, and to open with the read tool each document it lists, because a line a search printed shows a heading and not what the document states. It then decides for each need whether a spec it opened covers it with the limits, defaults and cases of the criterion the need comes from, and a gap row names only a search the session ran. The criterion `ts-tri-gaps`, the judge's brief and the triage check are unchanged."
+    },
+    {
+      "id": "E0.11.0-13",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery prompt tells the session to reread each behaviour it wrote or edited with its scenarios, acceptance criteria and the purpose of its spec, to replace an example value copied from the task or the reading findings with an invented one on the same side of the rule's boundary, and to keep a value the capability defines",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "DIS-AC1",
+        "DIS-AC2",
+        "DIS-AC3",
+        "DIS-AC4"
+      ],
+      "line": "Discovery now replaces the task's example values in scenarios and keeps the values a capability defines.",
+      "group": "Discovery",
+      "note": "The discovery prompt now tells the session to reread each behaviour it wrote or edited together with its scenarios, its acceptance criteria and the purpose of its spec. A value copied from the task or from the reading findings is replaced with an invented one on the same side of the rule's boundary, because the gate's judge reads a copied value as the task's case and not as the capability's rule. A limit, default, name or fixed wording that is the rule stays as the rule states it. The criteria, the judge's brief and the discovery check are unchanged."
     }
   ],
   "release": {
