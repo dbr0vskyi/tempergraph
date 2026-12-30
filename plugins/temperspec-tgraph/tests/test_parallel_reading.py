@@ -437,7 +437,7 @@ def test_never_more_than_three_reading_sessions_are_open_at_once(tmp_path: Path)
 
 def test_the_writing_session_starts_after_every_reading_session_has_ended(tmp_path: Path) -> None:
     # AC 1, PRL-AC10 (PRL-B10)
-    ex = Stand(gaps=3, hold={"G1": 0.3})
+    ex = Stand(gaps=3, hold={"G1": 1.0})  # long enough that G1 ends last on a loaded runner
     out = _run(tmp_path, ex)
     assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
     reading = [s for s in ex.sessions if s["unit"] == "read_gap"]
