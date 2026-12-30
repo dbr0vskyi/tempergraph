@@ -21,17 +21,19 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import standin
 from tempergraph.improve import causes
-from tempergraph.run.runner import RunSettings, start
-from tempergraph.store.layout import state_root_path
+from tempergraph.observe.rows import run_row
+from tempergraph.run.runner import RunSettings, resume, start
+from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import crit, named
-from .test_run import DRAFT, judge, records
+from .test_run import judge, records
 
 FIXTURES = Path(__file__).parent / "fixtures" / "agy"
 STANDIN = FIXTURES / "standin_agy.py"
 LISTING = FIXTURES / "listing" / "models.txt"
 OBSERVED = FIXTURES / "observed"
 RESULTS = FIXTURES / "assumed" / "results.jsonl"
+CLEAN_STREAM = OBSERVED / "s01-init-text.jsonl"
 CHOSEN = {"look.executor": "antigravity"}
 MET = (
     "Reviewed.\n```json\n"
@@ -167,13 +169,58 @@ def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it(rig: Ri
     assert finding and "executor_error:unknown" in finding[0]["causes"]
 
 
-def test_with_no_setting_no_agy_process_starts_EXI_AC19(rig: Rig, repo: Path) -> None:
-    # EXI-AC19
-    reg = Registry()
-    reg.register(standin("claude", steps=[DRAFT], judges=[judge(MET)]))
-    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, reg, RunSettings(sleep=lambda s: None))
+def test_a_session_that_ends_in_a_model_error_is_retried_on_agy_BUD_AC17(rig: Rig, repo: Path) -> None:
+    # BUD-AC17: the first session ends not ok with `error_kind` model; every later session of the unit runs on the
+    # executor the settings chose, and no setting names another executor to fall back to
+    rig.stream(OBSERVED / "s08-error-empty-conversation.jsonl")
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    first = [r for r in agent_runs(repo, "T-1") if r["executor"] == "antigravity"][0]
+    assert (first["ok"], first["error_kind"]) == (False, "model")
+    rig.stream(CLEAN_STREAM)
+    done = resume(spec_of(), "T-1", repo, claude(), decision="retry", settings=settings())
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    on_agy = [r for r in agent_runs(repo, "T-1") if r["executor"] == "antigravity"]
+    assert len(on_agy) >= 2 and on_agy[-1]["ok"] is True  # the next session ran on `agy` and was accepted
+    assert rig.sessions() == len(on_agy)  # every session of the unit was a process of the stand-in `agy`
+
+
+def test_a_spent_allowance_is_resumed_on_agy_and_the_threads_total_is_that_of_its_sessions_BUD_AC17_EAD_AC9(
+        rig: Rig, repo: Path) -> None:
+    # BUD-AC17: a session that ends with `usage_limit` true pauses; the resumed session runs on `agy` again.
+    # EAD-AC9: the thread's own row (the one the ledger and `report` read) totals the tokens of its sessions, and its
+    # cost line says it is incomplete, because the tool reports no cost
+    rig.result_stream(7)
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "usage_limit", out.message
+    rig.stream(CLEAN_STREAM)
+    done = resume(spec_of(), "T-1", repo, claude(), settings=settings())  # a resume with no decision (BUD-B17)
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    on_agy = [r for r in agent_runs(repo, "T-1") if r["executor"] == "antigravity"]
+    assert len(on_agy) == 2 and [r["ok"] for r in on_agy] == [False, True]  # the resume ran on `agy`
+    assert rig.sessions() == 2
+    log = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    only_agy = [r for r in records(repo, "T-1") if r["kind"] != "agent_run" or r["executor"] == "antigravity"]
+    row = run_row(log, only_agy)
+    assert row is not None
+    assert row["sessions"] == 2 and row["unmeasured_sessions"] == 2 and row["completeness"] == "incomplete"
+    assert row["tokens"]["input_tokens"] == on_agy[1]["usage"]["input_tokens"] == 10670  # the recorded stream's figure
+    assert row["reported_cost_usd"] is None and row["estimated_cost_usd"] is None
+
+
+def test_a_session_and_its_retry_add_up_in_the_threads_row_EAD_AC9(rig: Rig, repo: Path) -> None:
+    # EAD-AC9: the retry after a failed verdict is a second session on `agy`; the thread's row totals both
+    unmet = judge("Reviewed.\n```json\n" + json.dumps({"criteria": [{"n": 1, "status": "UNMET", "evidence": "a.txt:1",
+                                                                 "defect_in": "step", "no_change": False}],
+                                                      "gap": False, "confidence": 0.8}) + "\n```")
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(unmet, judge(MET)), settings())
     assert out.exit_code is ExitCode.FINISHED, out.message
-    assert rig.calls() == []
+    log = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    only_agy = [r for r in records(repo, "T-1") if r["kind"] != "agent_run" or r["executor"] == "antigravity"]
+    row = run_row(log, only_agy)
+    assert row is not None and row["sessions"] == 2 == rig.sessions()
+    assert row["tokens"]["input_tokens"] == 2 * 10670 and row["tokens"]["output_tokens"] == 2 * 10  # the stream's figures
+    assert row["completeness"] == "incomplete"
 
 
 def test_the_launch_adds_no_credential_and_the_records_hold_scrubbed_text_EAG_AC14_EAG_AC23_AGO_AC7(

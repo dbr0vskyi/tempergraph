@@ -192,7 +192,7 @@ def agent_runs(repo: Path, task: str) -> list[dict[str, Any]]:
     return [r for r in records(repo, task) if r["kind"] == "agent_run"]
 
 
-def test_a_resume_a_retry_and_a_rerun_keep_the_executor_and_the_marks_carry_EXI_AC21_BUD_AC17(
+def test_a_resume_a_retry_and_a_rerun_keep_the_executor_and_the_marks_carry_EXI_AC21(
         rig: Rig, repo: Path) -> None:
     spec = spec_of("claude")
     flags = RunSettings(sleep=lambda s: None, flags=CHOSEN)

@@ -146,8 +146,7 @@ def test_a_session_and_its_retry_each_record_their_own_usage_and_the_total_is_th
     first = ex.run_step(rig.request(session_key="k1", session_dir=rig.sessions / "k1"), EventSink())
     rig.stream(stream("retry.jsonl", 40))
     retry = ex.run_step(rig.request(session_key="k1.retry", session_dir=rig.sessions / "k1.retry"), EventSink())
-    assert (first.usage.input_tokens, retry.usage.input_tokens) == (100, 40)
-    assert first.usage.input_tokens + retry.usage.input_tokens == 140
+    assert (first.usage.input_tokens, retry.usage.input_tokens) == (100, 40)  # the thread's total is read in the run test
     rig.stream(stream("none.jsonl", None))
     bare = ex.run_step(rig.request(session_key="k2", session_dir=rig.sessions / "k2"), EventSink())
     figures = bare.usage.to_json()
@@ -256,15 +255,21 @@ def test_a_planted_sign_in_is_neither_read_nor_copied_and_no_credential_variable
     home.mkdir()
     canary = "canary-" + "7f3a9c"
     (home / "signin.json").write_text(canary, encoding="utf-8")
+    keychain = home / "Library" / "Keychains"  # the folder the tool signs in from on macOS (research row A27)
+    keychain.mkdir(parents=True)
+    (keychain / "login.keychain-db").write_text(canary, encoding="utf-8")
     before = (home / "signin.json").stat().st_mtime_ns
+    tree = sorted(p.relative_to(home).as_posix() for p in home.rglob("*"))
     rig.mp.setenv("HOME", str(home))  # a launch that wrote under HOME would change the planted directory
     res, _ = rig.run()
     assert res.ok
     seen = rig.logged()
     assert set(seen["env"]) <= set(os.environ) | {"TEMPERGRAPH_SESSION_KEY"}
     assert canary not in json.dumps(seen)
-    assert [p.name for p in home.iterdir()] == ["signin.json"]
+    assert sorted(p.relative_to(home).as_posix() for p in home.rglob("*")) == tree  # no file made, copied or linked
+    assert not any(p.is_symlink() for p in home.rglob("*"))
     assert (home / "signin.json").stat().st_mtime_ns == before
+    assert (keychain / "login.keychain-db").read_text(encoding="utf-8") == canary
     for p in rig.sessions.rglob("*"):
         if p.is_file():
             assert canary not in p.read_text(encoding="utf-8", errors="replace")

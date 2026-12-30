@@ -217,6 +217,7 @@ def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC
     # EAD-AC4
     # EAD-AC5
     # EAM-AC5
+    # EAM-AC4
     # AC 4: the weaker line names the executor and its unenforced tools, in the check, the record and the status
     rep = preflight(spec_of(["read"]), rig.registry())
     (weak,) = [f for f in rep.warnings if f.code == "executor-weaker"]
@@ -248,3 +249,14 @@ def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC
     assert clean.exit_code is ExitCode.FINISHED, clean.message
     (plain,) = [r for r in records(repo, "T-2") if r["kind"] == "agent_run" and r["session_key"].endswith(".step")]
     assert "family_mismatch" not in plain
+    # EAM-AC4: the record of a run holds the name asked for and the name the stream's `init` line gave
+    assert run["model"] == plain["model"] and run["model"].startswith("gemini-")
+    assert (run["ran_model"], plain["ran_model"]) == ("claude-sonnet-x", "gemini-4-hydrogen-low")
+    bare = tmp_path / "no-model.jsonl"
+    bare.write_text(CLEAN.read_text(encoding="utf-8").replace('"model":"gemini-4-hydrogen-low",', ""),
+                    encoding="utf-8")
+    rig.mp.setenv("STANDIN_AGY_STREAM", str(bare))  # an `init` line that names no model
+    none = begin(repo, rig, spec, "T-3")
+    assert none.exit_code is ExitCode.FINISHED, none.message
+    (unnamed,) = [r for r in records(repo, "T-3") if r["kind"] == "agent_run" and r["session_key"].endswith(".step")]
+    assert unnamed["model"] == plain["model"] and "ran_model" not in unnamed
