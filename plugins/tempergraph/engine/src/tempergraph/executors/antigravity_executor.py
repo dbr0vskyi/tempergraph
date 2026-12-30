@@ -41,6 +41,7 @@ LISTING_ARGS = ("models",)
 NOT_SHIPPED = "not_shipped"
 WRITING = frozenset({"edit", "write", "shell"})
 MARKS_KEPT = 64
+PRINT_TIMEOUT_MARGIN_S = 30  # EAG-B12: the tool's own bound sits above the engine's, which then fires first
 _VERSION_RE = re.compile(r"(\d+\.\d+\.\d+)")
 
 
@@ -186,7 +187,7 @@ class AntigravityExecutor:
         command = antigravity_command(capabilities=req.tools, shell_prefixes=req.commands,
                                       in_worktree=req.in_engine_worktree, read_only=True,
                                       requires_confinement=False, workspace=str(req.workdir), model=passed,
-                                      effort=None, print_timeout=req.timeout_s)
+                                      effort=None, print_timeout=req.timeout_s + PRINT_TIMEOUT_MARGIN_S)
         if isinstance(command, CommandRefusal):
             return _refused(f"{command.code}: {command.reason}")
         return self._launch(req, sink, report, [report.path, *command.arguments], command.unenforced, asked)

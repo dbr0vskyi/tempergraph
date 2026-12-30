@@ -104,8 +104,10 @@ def test_a_clean_read_only_step_runs_with_the_builders_arguments_and_the_prompt_
     seen = rig.logged()
     bound = models.default_binding("small")
     built = antigravity_command(capabilities=("read",), in_worktree=False, read_only=True, requires_confinement=False,
-                                workspace=str(rig.work), model=bound, effort=None, print_timeout=30)
+                                workspace=str(rig.work), model=bound, effort=None, print_timeout=60)
     assert seen["argv"] == list(built.arguments)
+    # EAG-B12: the request's limit is 30 s, so the tool's own bound is 30 s above it
+    assert seen["argv"][seen["argv"].index("--print-timeout") + 1] == "60s"
     assert "--effort" not in seen["argv"]
     assert Path(seen["cwd"]).resolve() == rig.work.resolve()
     assert json.loads(seen["stdin"]) == {"event": "user", "message": {"content": "Read a.txt and say what it holds.\n"}}
@@ -190,6 +192,9 @@ def test_the_engine_stops_a_session_past_its_time_limit_or_idle_limit(rig: Rig):
     timed, ex = rig.run(timeout_s=1)
     assert (timed.ok, timed.timed_out, timed.partial) == (False, True, True)
     assert ex.last_outcome.class_word == "engine_stop"
+    # EAG-AC24: the tool's own bound (the limit plus 30 s) was not reached; the engine's stop came first
+    assert timed.argv[timed.argv.index("--print-timeout") + 1] == "31s"
+    assert timed.duration_s is not None and timed.duration_s < 31
     idle, _ = rig.run(timeout_s=60, idle_s=1)
     assert (idle.ok, idle.stalled, idle.partial, idle.timed_out) == (False, True, True, False)
 
