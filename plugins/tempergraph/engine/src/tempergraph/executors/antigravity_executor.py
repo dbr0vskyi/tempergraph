@@ -34,6 +34,7 @@ from tempergraph.executors.launcher import LaunchSpec, StopRequest, find_program
 from tempergraph.executors.session import build_result, process_cause, summarize
 from tempergraph.git import Fingerprint, GitError, fingerprint
 from tempergraph.git import git as git_run
+from tempergraph.store import manifest
 
 NAME = "antigravity"
 BINARY = "agy"
@@ -60,6 +61,22 @@ def _without_owned(fp: Fingerprint, owned: tuple[str, ...]) -> Fingerprint:
         return fp
     lines = [ln for ln in fp.status.splitlines() if not any(ln[3:].startswith(p) for p in owned)]
     return replace(fp, status="\n".join(lines))
+
+
+def _workspace(workdir: Path, owned: tuple[str, ...]) -> tuple[Fingerprint, tuple[tuple[str, str | None], ...]]:
+    """EAD-B14: the workspace fingerprint with launcher-owned paths left out, and the content digest of each file git
+    lists as changed or untracked. The fingerprint's status line is the same before and after a session that edits a
+    file already changed, so the digests carry the difference. Outside git the manifest already holds size and time."""
+    fp = _without_owned(fingerprint(workdir), owned)
+    if fp.manifest:
+        return fp, ()
+    try:
+        listed = git_run(["ls-files", "-z", "--modified", "--others", "--exclude-standard"], workdir, check=False)
+    except GitError:
+        return fp, ()
+    paths = sorted({p for p in listed.split("\0") if p and ".tempergraph/" not in p
+                    and not any(p.startswith(o) for o in owned)})
+    return fp, tuple((p, manifest.file_hash(workdir / p)) for p in paths)
 
 
 def _refused(text: str) -> SessionResult:
@@ -195,7 +212,7 @@ class AntigravityExecutor:
     def _launch(self, req: SessionRequest, sink: EventSink, report: ProbeReport, argv: list[str],
                 unenforced: tuple[str, ...], asked: str | None) -> SessionResult:
         owned = self._owned
-        before = _without_owned(fingerprint(req.workdir), owned)
+        before = _workspace(req.workdir, owned)
         err_log = req.session_dir / "stderr.log" if req.session_dir is not None else None
         skip = err_log.stat().st_size if err_log is not None and err_log.exists() else 0
         reading = agy.Reading()
@@ -216,7 +233,7 @@ class AntigravityExecutor:
                 f.seek(skip)
                 first_error = f.readline()
         outcome = agy.classify_outcome(reading, raw.exit_code, first_error, raw.stop_reason, req.tools)
-        after = _without_owned(fingerprint(req.workdir), owned)
+        after = _workspace(req.workdir, owned)
         if before != after:  # EAD-B14: no step tool is enforced here, so the workspace itself is compared
             outcome = agy.workspace_changed(outcome)
         self.last_outcome = outcome

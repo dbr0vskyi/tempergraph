@@ -219,6 +219,22 @@ def test_a_file_changed_by_a_read_only_session_is_a_workspace_change(rig: Rig, m
     assert ex.last_outcome.class_word == "workspace_changed" and ex.last_outcome.timed_out
 
 
+@pytest.mark.parametrize("state", ["modified tracked", "untracked"])
+def test_a_session_that_edits_a_file_already_changed_before_it_is_a_workspace_change(rig: Rig, state: str):
+    # EAD-AC10, AC 4: the status line of a file changed before the session is the same after it, so the compare reads
+    # the content; a session that leaves such a file as it was is no change
+    target = rig.work / ("a.txt" if state == "modified tracked" else "pre.txt")
+    target.write_text("already changed\n", encoding="utf-8")
+    ex = rig.executor()
+    res = ex.run_step(rig.request(), EventSink())
+    assert res.ok and ex.last_outcome.class_word == "success"
+    rig.mp.setenv("STANDIN_AGY_APPEND", str(target))
+    res = ex.run_step(rig.request(session_key="k2", session_dir=rig.sessions / "k2"), EventSink())
+    assert (res.ok, res.error_kind) == (False, "unknown")
+    assert ex.last_outcome.class_word == "workspace_changed"
+    assert target.read_text(encoding="utf-8").endswith("changed by the session\n")
+
+
 def test_a_file_under_a_launcher_owned_path_is_left_out_of_the_comparison(rig: Rig):
     # EAD-AC10: the executor declares `.agy/` launcher-owned; a file the session writes there is no workspace change,
     # while the same write beside it is

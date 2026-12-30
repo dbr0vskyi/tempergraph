@@ -154,15 +154,15 @@ def test_an_expired_sign_in_and_a_spent_allowance_pause_the_run_with_no_retry_AG
 
 
 def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it(rig: Rig, repo: Path) -> None:
-    # AC 7, EAD-AC10: the stand-in writes a file in the workspace; every attempt is a `workspace_changed` failure
-    rig.mp.setenv("STANDIN_AGY_TOUCH", "new.txt")
+    # AC 7, AC 4, EAD-AC10: the stand-in appends to a file in the workspace; every attempt changes it again, so every
+    # attempt is a `workspace_changed` failure (an unknown error of the executor) and none is accepted
+    rig.mp.setenv("STANDIN_AGY_APPEND", "new.txt")
     out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
-    # the first session leaves a new file, which fails it as a changed workspace (recorded as an unknown error of the
-    # executor); the retry finds the file as it is, so its workspace is unchanged and it is accepted
-    assert out.exit_code is ExitCode.FINISHED, out.message
-    assert rig.sessions() == 2
+    assert out.exit_code is not ExitCode.FINISHED, out.message
+    assert rig.sessions() >= 2  # the retry budget reran the session
     on_agy = [r for r in agent_runs(repo, "T-1") if r["executor"] == "antigravity"]
-    assert [(r["ok"], r["error_kind"]) for r in on_agy] == [(False, "unknown"), (True, None)]
+    assert len(on_agy) >= 2
+    assert all((r["ok"], r["error_kind"]) == (False, "unknown") for r in on_agy)
     finding = [r for r in records(repo, "T-1") if r["kind"] == "finding_recorded"]
     assert finding and "executor_error:unknown" in finding[0]["causes"]
 
