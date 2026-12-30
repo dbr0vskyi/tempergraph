@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -225,11 +226,13 @@ def test_llim_ac1_a_trial_cap_of_zero_is_a_given_cap(
 
 def test_prp_ac4_no_trial_is_refused_for_its_month_unless_a_monthly_cap_is_given(
         repo: Path, trial_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PRP-AC4 (PRP-B7): 10,000 USD spent this month
+    # PRP-AC4 (PRP-B7): 10,000 USD spent this month, as a saved trial record of the workflow says
     monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
-    monkeypatch.setattr(trl, "month_spend", lambda *a, **k: 10_000.0)
     cases(trial_pkg, 3)
     root, spec, rec = drafted(repo, trial_pkg)
+    trl.save(root, {"trial_id": "tr-earlier", "proposal_id": "p-earlier", "workflow": spec.name,
+                    "at": datetime.now(UTC).isoformat(), "decision": "not_shown", "spend": {"total": 10_000.0}})
+    assert trl.month_spend(root, spec.name) == 10_000.0
     run = fake_runner({"A": [0] * 3, "B": [1] * 3})
     with pytest.raises(trl.TrialRefused, match="monthly trial cap"):
         trl.trial(root, spec, rec["proposal_id"], run, limits={"monthly_trial_cap_usd": 500.0})
