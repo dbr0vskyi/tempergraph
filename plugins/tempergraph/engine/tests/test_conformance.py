@@ -132,8 +132,11 @@ def test_timeout_and_signal_kill_the_tree(name: str, tmp_path: Path) -> None:
         res = ex.run_step(request(tmp_path, timeout_s=1 if how == "timeout" else 30), EventSink())
         assert res.partial and not res.ok
         assert res.timed_out is (how == "timeout")
-        time.sleep(0.2)
-        assert not alive(int(pid.read_text()))  # EXI-AC4
+        grandchild = int(pid.read_text())
+        deadline = time.monotonic() + 5.0
+        while alive(grandchild) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not alive(grandchild)  # EXI-AC4
 
 
 CAUSE_SCENARIOS: dict[InfraCause, dict[str, Any]] = {

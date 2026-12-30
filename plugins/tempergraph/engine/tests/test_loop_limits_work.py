@@ -259,13 +259,17 @@ def test_prp_ac4_the_caps_read_the_given_limits_then_the_package_and_none_otherw
 
 
 def test_ac1_prp_ac4_the_loops_own_trial_is_refused_once_a_given_monthly_cap_is_reached(
-        repo: Path, own_pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # AC 1, PRP-AC4 (PRP-B7, LLIM-B1): the month's spend is 600 USD and the monthly cap given by a settings file is
-    # 500; a final exit handed to the loop child drafts the proposal and its trial is refused before any case runs
+        repo: Path, own_pkg: Path) -> None:
+    # AC 1, PRP-AC4 (PRP-B7, LLIM-B1): the month's spend is 600 USD, as a saved trial record says, and the monthly cap
+    # given by a settings file is 500; a final exit handed to the loop child drafts the proposal and its trial is
+    # refused before any case runs
     from .test_loop_own_proposals import at_trial
 
     at_trial(repo, own_pkg)
-    monkeypatch.setattr(trl, "month_spend", lambda *a, **k: 600.0)
+    trl.save(state_root_path(repo), {"trial_id": "tr-earlier", "proposal_id": "p-earlier", "workflow": WF,
+                                     "at": datetime.now(UTC).isoformat(), "decision": "not_shown",
+                                     "spend": {"total": 600.0}})
+    assert trl.month_spend(state_root_path(repo), WF) == 600.0
     ex = standin("claude", steps=[drafting(0.0)], judges=[friction, judged(0.0), friction])
     recs = finished_run(repo, own_pkg, "T-1", ex, MemoryCodeHost(), limits={"monthly_trial_cap_usd": 500.0})
     refused = [r for r in recs if r["kind"] == "loop_skipped" and r["step"] == "trial"]
