@@ -72,6 +72,13 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                  "its failure comes back as the gate's finding",
                                  "`yes` when every verification command the preview ran exited 0",
                                  "`no` when one of them failed")),
+    "ts-code-wait": ("code.md", ("make each call to the preview with the longest timeout the shell tool allows",
+                                 "while that call runs, make no other call and write no `artifact` line",
+                                 "a poll shows nothing until the check ends",
+                                 "a repeated call starts the check over",
+                                 "a line written before the check ends claims a result you do not have",
+                                 "a call that ended with no result is left to the gate, and you do not repeat it",
+                                 "that the tool moved to the background")),
     "ts-dsh-limit": ("discovery_short.md", ("read at most 10 files",)),
 }
 
@@ -274,6 +281,39 @@ def test_ts_code_preview_the_code_prompt_runs_through_the_preview(tmp_path: Path
 def test_ts_code_left_the_code_prompt_says_what_a_command_left_to_the_gate_means(tmp_path: Path) -> None:
     # ts-code-left
     _prove("ts-code-left", tmp_path)
+
+
+def test_ts_code_wait_the_code_prompt_waits_for_its_one_preview_call(tmp_path: Path) -> None:
+    # ts-code-wait, AC 1, AC 2, AC 3
+    _prove("ts-code-wait", tmp_path)
+    step = _step("code.md", 9)
+    whole = " ".join((PROMPTS / "code.md").read_text(encoding="utf-8").split()).lower()
+    for phrase in SAYS["ts-code-wait"][1]:
+        assert step.count(phrase) == 1, phrase
+        assert whole.count(phrase) == 1, phrase
+    # the sentences of step 9 that stay are still there and are not said again
+    for phrase in (SAYS["ts-code-preview"][1][1], SAYS["ts-code-left"][1][1]):
+        assert step.count(phrase) == 1, phrase
+        assert whole.count(phrase) == 1, phrase
+    # the prompt names no figure as the timeout of one shell tool
+    assert re.search(r"\d\s*(?:s|sec|seconds|ms|milliseconds|min|minutes)\b", whole) is None
+
+
+def test_ts_code_wait_is_a_row_of_the_code_spec_and_the_spec_is_within_its_budget() -> None:
+    # ts-code-wait, AC 3, AC 5
+    spec = ROOT / "docs" / "specs" / "code.spec.md"
+    text = spec.read_text(encoding="utf-8")
+    section6, _, section7 = text.partition("## 7. Package facts")
+    assert section7, "the spec has no section 7"
+    assert "- [ ] ts-code-wait " in section7
+    assert "ts-code-wait" not in section6
+    depends = text.partition("## Depends on")[2].partition("## ")[0]
+    assert "check-contract-and-command-runs.spec.md" in depends
+    assert "prompt-rendering.spec.md" in depends
+    assert len(text.splitlines()) <= 400
+    assert len(text.encode("utf-8")) <= 30_720
+    positions = [text.find(h) for h in ("## 1. Overview", "## 6. Acceptance criteria", "## 7. Package facts")]
+    assert all(p >= 0 for p in positions) and positions == sorted(positions)
 
 
 def test_ts_dsh_limit_the_short_visit_reads_at_most_ten_files(tmp_path: Path) -> None:  # ts-dsh-limit

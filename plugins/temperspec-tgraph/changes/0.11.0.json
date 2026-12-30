@@ -291,6 +291,25 @@
       "line": "The code and phase sessions now start the test that carries a criterion at a public entry point.",
       "group": "Code gate and outcome gate",
       "note": "Step 3 of the code prompt and of the phase prompt now tells the session to start the test that carries a criterion's id at the public entry point that reaches the criterion's result, such as a command, a start or a resume of a run, a request or an exported function of an interface, and to hand it no input the system derives itself. A test that starts below the entry point passes while the entry point is broken, so the session gives a reason instead of such a test only when no public entry point reaches the result. The rule is for the test that carries the id: other tests of the same behaviour may start lower. The code judge is no longer the first to notice a test that starts below the entry point. The criteria, the judge's brief and the code check are unchanged."
+    },
+    {
+      "id": "E0.11.0-15",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code prompt tells the session to make each preview call with the longest timeout the shell tool allows, to make no other call and write no ARTIFACT line while it runs, and to leave a call that ended with no result to the gate",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-code-wait"
+      ],
+      "line": "The code step now waits for its check preview in one call instead of polling it.",
+      "group": "Code gate and outcome gate",
+      "note": "Step 9 of the code prompt now tells the session to make each call to the check preview with the longest timeout the shell tool allows, to make no other call and write no ARTIFACT line while that call runs, and to leave a call that ended with no result to the gate without repeating it. A poll shows nothing until the check ends, a repeated call starts the check over, and a line written early claims a result the session does not have. The criteria, the judge's briefs and the checks are unchanged."
     }
   ],
   "release": {
