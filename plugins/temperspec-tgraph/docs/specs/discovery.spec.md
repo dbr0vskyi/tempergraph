@@ -43,12 +43,33 @@ WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the 
 - GIVEN the same prompt WHEN it is read THEN it says that only a value that illustrates a rule is replaced
 - GIVEN the limits and defaults of a criterion that a spec states for a need ([TRI-B4](triage.spec.md)) WHEN the discovery prompt is read THEN it tells the session to keep them
 
+### DIS-B5 The check reports each size it measures, within its limit or over it
+
+WHEN the discovery check measures a spec, a behaviour sentence or a decision record that the session wrote or edited THE discovery check SHALL report each measured figure, its unit, its limit and the word `within` when the figure is not above the limit or `over` when it is, in a finding of the criterion that holds the limit.
+
+- GIVEN a spec of 380 lines and 21,004 bytes WHEN the session calls the check preview (CHK-B17) THEN the preview lists a passing `ts-dis-budget` line for the spec that reports 380 lines `within` 400 and 21,004 bytes `within` 30,720
+- GIVEN a spec of 412 lines and 21,004 bytes WHEN the discovery check runs THEN its `ts-dis-budget` finding fails and reports 412 lines `over` 400 and 21,004 bytes `within` 30,720
+- GIVEN a behaviour sentence of 501 characters WHEN the discovery check runs THEN its `ts-dis-wording` finding is a lead for the judge and no failure, and reports 501 characters `over` 500
+
+### DIS-B6 The prompt tells the session to spend a call only where it adds a fact
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to spend a call only where it adds a fact, saying that every call replays the whole context, so a call that adds no fact costs as much as one that does.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to read a file by the one range it needs and not in adjacent slices
+- GIVEN the same prompt WHEN it is read THEN it tells the session to make the changes it knows for a file in one edit and not in a run of one-line edits
+- GIVEN the same prompt WHEN it is read THEN it tells the session to leave measuring a limit to the check, which reports every size (DIS-B5)
+
 ## 3. Acceptance criteria of the behaviours
 
 - DIS-AC1 (DIS-B1): The discovery prompt tells the session to reread each behaviour the session wrote or edited, together with the behaviour's scenarios, its acceptance criteria and the purpose of its spec, as someone who never saw the task
 - DIS-AC2 (DIS-B2): The discovery prompt tells the session to rewrite what only makes sense next to the task, and names the old defect, a workflow, a test fixture and a reason as what only makes sense next to the task
 - DIS-AC3 (DIS-B3): The discovery prompt tells the session to replace, in a scenario or an acceptance criterion, each example value copied from the task's criteria or from the findings of the reading sessions with an invented value on the same side of the rule's boundary, and says that the gate's judge reads a copied value as the task's case and not as the capability's rule
 - DIS-AC4 (DIS-B4): The discovery prompt tells the session to keep each value the capability itself defines (a limit, a default, a name or a fixed wording that is the rule and not an illustration of it) as the rule states it, says that only a value that illustrates a rule is replaced, and keeps the limits and defaults that a spec states for a need ([TRI-B4](triage.spec.md))
+- DIS-AC5 (DIS-B5): The discovery check run on a fixture spec of exactly 400 lines and 30,720 bytes gives one passing `ts-dis-budget` finding that names the spec and reports its lines and its bytes, each with its unit, its limit and the word `within`, and run on a fixture spec of 401 lines and 30,000 bytes gives one failing `ts-dis-budget` finding that reports 401 lines `over` 400 and 30,000 bytes `within` 30,720
+- DIS-AC6 (DIS-B5): The discovery check run on a fixture spec whose added behaviour sentences have 500 and 501 characters gives a passing `ts-dis-wording` finding for the first that reports 500 characters `within` 500 and a lead for the second that reports 501 characters `over` 500, and neither finding fails the check
+- DIS-AC7 (DIS-B5): The discovery check run on a fixture decision record of 10,240 bytes and on one of 10,241 bytes, each created by the run, gives a passing `ts-dis-adrlead` finding for the first that reports 10,240 bytes `within` its limit of 10,240 bytes (about 10 KB) and a lead for the second that reports 10,241 bytes `over` that limit, and neither finding fails the check
+- DIS-AC8 (DIS-B6): The discovery prompt tells the session to spend a call only where it adds a fact, to read a file by the one range it needs and not in adjacent slices, to make the changes it knows for a file in one edit and not in a run of one-line edits, and to leave measuring a limit to the check, which reports every size
+- DIS-AC9 (DIS-B6): The discovery prompt says that every call replays the whole context, so a call that adds no fact costs as much as one that does
 
 ## 6. Acceptance criteria
 
