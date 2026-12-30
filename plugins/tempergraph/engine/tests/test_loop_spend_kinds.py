@@ -81,14 +81,19 @@ def test_ac2_llim_ac7_the_report_shows_proposal_judge_and_analysis_spend_each_un
 
 def test_ac2_llim_ac7_an_inline_exit_names_the_loops_spend_only_when_it_is_not_zero(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 2, LLIM-AC7, SIL-AC79
-    def spend(judges: float) -> dict[str, Any]:
-        return {k: {"reported": judges if k == "judges" else 0.0, "estimated": 0.0} for k in KINDS}
+    def spend(judges: float, reviews: float = 0.0) -> dict[str, Any]:
+        paid = {"judges": judges, "reviews": reviews}
+        return {k: {"reported": paid.get(k, 0.0), "estimated": 0.0} for k in KINDS}
 
     quiet = {"recorded": 0, "filed": 0, "top": [], "review_failed": {}, "sent": [], "waiting": 0, "withheld": 0}
     code, doc, err = inline_exit(repo, monkeypatch, "P-1", {**quiet, "spend": spend(0.30)})
     assert code == 0, err
-    assert "loop spent $0.30" in err
+    assert "loop spent 0.30 USD with 0.30 USD for judges\n" in err  # a kind that cost nothing is not named
     assert doc["loop"]["spend"]["judges"]["reported"] == 0.30 and doc["loop"]["spend"]["total_usd"] == 0.30
+    code, doc, err = inline_exit(repo, monkeypatch, "P-4", {**quiet, "spend": spend(0.50, 1.00)})
+    assert code == 0, err  # SIL-AC79: the total and the cost of each kind
+    assert "loop spent 1.50 USD with 0.50 USD for judges and 1.00 USD for reviews\n" in err
+    assert doc["loop"]["spend"]["total_usd"] == 1.5
     code, doc, err = inline_exit(repo, monkeypatch, "P-2", {**quiet, "spend": spend(0.0)})
     assert code == 0 and "loop spent" not in err and "spend" not in (doc.get("loop") or {})
     code, doc, err = inline_exit(repo, monkeypatch, "P-3", {**quiet, "spend": spend(0.30)}, mode="detached")

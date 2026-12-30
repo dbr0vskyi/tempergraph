@@ -742,7 +742,11 @@ def _report(env: Env, out: Any, as_json: bool, since: str | None = None, *,
             env.err.write(f"  {reports.report_line({**x, 'state': 'sent'})}\n")
         env.err.write(f"  {loop['waiting']} waiting, {loop['withheld']} withheld\n")
         if loop.get("spend"):  # LLIM-B7
-            env.err.write(f"  loop spent ${loop['spend']['total_usd']:.2f}\n")
+            sp = loop["spend"]  # the total, then each kind that cost something: `1.50 USD with 0.50 USD for judges ...`
+            kinds = [f"{sp[k]['reported'] + sp[k]['estimated']:.2f} USD for {k}" for k in sp
+                     if k != "total_usd" and sp[k]["reported"] + sp[k]["estimated"] > 0]
+            names = " and ".join([", ".join(kinds[:-1]), kinds[-1]] if len(kinds) > 1 else kinds)
+            env.err.write(f"  loop spent {sp['total_usd']:.2f} USD" + (f" with {names}" if names else "") + "\n")
         if loop.get("notice"):
             env.err.write(f"  {loop['notice']}\n")
     if later:

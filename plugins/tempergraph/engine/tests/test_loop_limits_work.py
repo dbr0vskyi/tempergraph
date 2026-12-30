@@ -126,6 +126,32 @@ def test_srv_ac20_the_dry_run_of_improve_review_says_no_cap(repo: Path) -> None:
     assert code == 0 and "no cap" in text and "cap None" not in text
 
 
+def test_llim_ac3_improve_review_honours_a_package_declared_cap_and_a_settings_file_wins_over_it(
+        repo: Path, tmp_path: Path) -> None:
+    # LLIM-AC3 (LLIM-B2, LLIM-B6): the package's `improvement.review_run_cap_usd` bounds a person's review; a settings
+    # file's value ranks above it, as for `improve analyse`
+    from tempergraph.catalog import Catalog
+
+    from .test_autonomy import write_setting
+    from .test_cli import cli
+
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    base = dataclasses.replace(two_step(), session_review="off")
+    assert go(repo, ex, spec=base, task="V-8").exit_code is ExitCode.FINISHED
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "tempergraph.json").write_text(json.dumps({"improvement": {"review_run_cap_usd": 2.0}}))
+    cat = Catalog(specs={"demo": dataclasses.replace(base, package_root=pkg)})
+
+    code, doc, err = cli(repo, standin("claude"), "improve", "review", "demo/V-8", "--dry-run", "--json", catalog=cat)
+    assert code == 0, err
+    assert doc["plan"]["cap_usd"] == 2.0
+    write_setting(repo, review_run_cap_usd=1.0)
+    code, doc, err = cli(repo, standin("claude"), "improve", "review", "demo/V-8", "--dry-run", "--json", catalog=cat)
+    assert code == 0, err
+    assert doc["plan"]["cap_usd"] == 1.0
+
+
 # -- (b), (c) the daily limit and the room a proposal needs ----------------------------------------------------
 
 def test_ac1_lop_ac2_a_stable_workflow_with_no_daily_limit_drafts_whatever_it_spent(repo: Path, own_pkg: Path) -> None:

@@ -132,11 +132,15 @@ def cmd_review(env: Any, a: argparse.Namespace) -> int:
     if a.second is not None:
         raise UsageError("improve review takes one selector, or show <selector>, or summary [workflow], or recheck "
                          "[workflow]")
+    from tempergraph import settings as rst
+
     spec, tid = _one(env, a.first)
     task = tid.split("/", 1)[-1]
+    # LLIM-B2: the package's declared cap is the lowest rank; a settings file's value wins over it
+    limits = {**rst.package_limits(spec), **_file_limits(root)}
     t = {"state_root": str(root), "workflow": spec.name, "task_id": task, "thread": tid, "review": "full",
          "mode": spec.improvement_mode, "executor": spec.default_executor, "units": unit_decls(spec),
-         "run_cost_usd": _ledger_cost(root, tid), "limits": _file_limits(root)}
+         "run_cost_usd": _ledger_cost(root, tid), "limits": limits}
     got = review.run(t, env.registry, reason="person", keys=tuple(a.session), force_full=True, dry_run=a.dry_run)
     doc = {"schema_version": 1, "thread": tid, "plan": got["plan"], "done": got["done"], "failed": got["failed"],
            "cost": got["cost"], **({} if a.dry_run else {"sessions": review.show(root, spec.name, task)["sessions"]})}
