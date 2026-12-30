@@ -238,8 +238,8 @@ def test_prp_ac4_no_trial_is_refused_for_its_month_unless_a_monthly_cap_is_given
     assert len(out["pairs"]) == 3
 
 
-def test_prp_ac4_the_caps_read_the_package_then_the_given_limits_and_none_otherwise(trial_pkg: Path) -> None:
-    # PRP-AC4 (PRP-B7)
+def test_prp_ac4_the_caps_read_the_given_limits_then_the_package_and_none_otherwise(trial_pkg: Path) -> None:
+    # PRP-AC4 (PRP-B7); LLIM-AC2 (LLIM-B2): a package's declaration is the lowest rank
     spec = load(trial_pkg)
     assert trl.caps(spec, None) == (None, None)
     assert trl.caps(spec, 9.0) == (9.0, None)
@@ -250,7 +250,9 @@ def test_prp_ac4_the_caps_read_the_package_then_the_given_limits_and_none_otherw
     manifest = trial_pkg / "tempergraph.json"
     doc = json.loads(manifest.read_text())
     manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "trial_cap_usd": 11}}))
-    assert trl.caps(load(trial_pkg), None, {"trial_cap_usd": 7.0}) == (11.0, None)
+    assert trl.caps(load(trial_pkg), None, {"trial_cap_usd": 7.0}) == (7.0, None)
+    assert trl.caps(load(trial_pkg), None, {"monthly_trial_cap_usd": 70.0}) == (11.0, 70.0)
+    assert trl.caps(load(trial_pkg), None) == (11.0, None)
 
 
 def test_ac1_prp_ac4_the_loops_own_trial_is_refused_once_a_given_monthly_cap_is_reached(

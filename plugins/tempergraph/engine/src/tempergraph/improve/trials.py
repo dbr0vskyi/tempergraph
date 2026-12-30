@@ -261,11 +261,12 @@ def _given(*sources: Mapping[str, Any] | None, key: str) -> float | None:
 
 def caps(spec: WorkflowSpec, requested: float | None, limits: Mapping[str, Any] | None = None
          ) -> tuple[float | None, float | None]:
-    """`(per, monthly)`: the package's `improvement` value, else the given `limits`, else None (no built-in cap, PRP-B7).
-    `per` is the lower of itself and `requested` where both are given, `requested` alone where only it is."""
+    """`(per, monthly)`: the given `limits`, else the package's `improvement` value (the lowest rank, LLIM-B2), else
+    None (no built-in cap, PRP-B7). `per` is the lower of itself and `requested` where both are given, `requested`
+    alone where only it is."""
     imp = _improvement(spec)
-    per = _given(imp, limits, key="trial_cap_usd")
-    monthly = _given(imp, limits, key="monthly_trial_cap_usd")
+    per = _given(limits, imp, key="trial_cap_usd")
+    monthly = _given(limits, imp, key="monthly_trial_cap_usd")
     if requested is not None:
         per = float(requested) if per is None else min(per, float(requested))
     return per, monthly
