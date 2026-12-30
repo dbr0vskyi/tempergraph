@@ -1295,7 +1295,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _links(ctx, "ts-dis-links")
     specs, _ = _edited_specs(ctx)
     found = _passes_after_failures(found + _ownership(ctx, specs, "ts-dis-form", "ts-dis-depends"), "ts-dis-form")
-    found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording")
+    found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording", sizes=True)
     found += _spec_names(ctx, specs, "ts-dis-specname")
     found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody")
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
@@ -1926,7 +1926,8 @@ def _added_lines_read(ctx: Any, path: str, reuse: bool) -> list[tuple[int, str]]
     return list(enumerate((_read_path(ctx, path) or "").splitlines(), start=1))
 
 
-def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording_id: str) -> list[CheckFinding]:
+def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording_id: str,
+             sizes: bool = False) -> list[CheckFinding]:
     """The spec rule's `General rules, not cases` and the wording of a behaviour, on the lines a step added to
     `specs`. `named_id`: no line names a workflow package or its workflow outside that package (a failure).
     `literal_id`: lines that narrate a change or cite an issue or the task (leads). `wording_id`: a behaviour sentence
@@ -1940,6 +1941,8 @@ def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording
     named: list[CheckFinding] = []
     literal: list[CheckFinding] = []
     wording: list[CheckFinding] = []
+    measured: list[CheckFinding] = []
+    oversize = 0  # size leads in `wording`, which `LITERAL_MAX` does not count
     for path in specs:
         denied = [n for folder, names in packages if not (path + "/").startswith(folder + "/") for n in names]
         pattern = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, denied)) + r")(?![\w])", re.I) if denied else None
@@ -1955,10 +1958,20 @@ def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording
                 literal.append(_find("maybe", literal_id, f"{path}:{number}",
                                      f"`{lead.group(0)}` may tie the line to the task or to a change",
                                      "state the rule as if it always held; keep the task's case in the task notes"))
-            said = _wording(text)
-            if said and len(wording) < LITERAL_MAX:
+            if sizes and fmt.BEHAVIOUR_LINE.match(text.strip()):
+                count = len(text.strip())
+                line = fmt.size_line(count, "characters", STATEMENT_MAX)
+                if count > STATEMENT_MAX:
+                    oversize += 1
+                    wording.append(_find("maybe", wording_id, f"{path}:{number}", f"the behaviour sentence is {line}",
+                                         "keep the event and the one result in the sentence; move detail to "
+                                         "scenarios, split several results"))
+                else:
+                    measured.append(_find("pass", wording_id, f"{path}:{number}", f"the behaviour sentence is {line}"))
+            said = _wording(text, length=not sizes)
+            if said and (len(wording) - oversize) < LITERAL_MAX:
                 wording.append(_find("maybe", wording_id, f"{path}:{number}", said[0], said[1]))
-    return (named or [_ok(named_id)]) + (literal or [_ok(literal_id)]) + (wording or [_ok(wording_id)])
+    return (named or [_ok(named_id)]) + (literal or [_ok(literal_id)]) + (wording + measured or [_ok(wording_id)])
 
 
 # The spec rule's Behaviours: the sentence's length limit, words two readers could measure differently, and
@@ -1969,14 +1982,15 @@ VAGUE = re.compile(r"\b(fast|quickly|robust(ly)?|secure(ly)?|intuitive(ly)?|appr
 PLACEHOLDER = re.compile(r"\b(TODO|TBD|TKTK|FIXME)\b|\?\?\?|<(…|\.\.\.)>")
 
 
-def _wording(text: str) -> tuple[str, str] | None:
-    """(message, fix) for an added spec line whose wording the spec rule warns about, or None."""
+def _wording(text: str, length: bool = True) -> tuple[str, str] | None:
+    """(message, fix) for an added spec line whose wording the spec rule warns about, or None. With `length` False
+    a long sentence is no lead here: its size is a finding of its own."""
     line = text.strip()
     held = PLACEHOLDER.search(line)
     if held:
         return f"`{held.group(0)}` is a placeholder left from drafting", "write the rule, or leave it out"
     statement = fmt.BEHAVIOUR_LINE.match(line)
-    if statement and len(line) > STATEMENT_MAX:
+    if length and statement and len(line) > STATEMENT_MAX:
         return (f"the behaviour sentence has {len(line)} characters, over {STATEMENT_MAX}",
                 "keep the event and the one result in the sentence; move detail to scenarios, split several results")
     if statement or line.startswith("- GIVEN"):
