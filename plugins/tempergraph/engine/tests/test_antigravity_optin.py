@@ -295,3 +295,25 @@ def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_
     assert entry_problems(entry) == []
     assert (entry["kind"], entry["audience"]) == ("behaviour", "operator")
     assert 0 < len(entry["line"].split()) <= 25
+
+
+def test_the_running_guide_holds_the_section_on_antigravity_AC_8() -> None:
+    guide = Path(__file__).parents[2] / "docs" / "guides" / "running-workflows.guide.md"
+    headings = [ln for ln in guide.read_text(encoding="utf-8").splitlines() if ln.startswith("## ")]
+    assert any("antigravity" in h for h in headings), headings
+
+
+CRITERIA_OF_THE_CHANGE = (
+    "EXI-AC19", "EXI-AC20", "EXI-AC21", "BUD-AC17", "EAD-AC1", "EAD-AC2", "EAD-AC3", "EAD-AC4", "EAD-AC5",
+    "EAD-AC9", "EAD-AC10", "AGT-AC4", "AGC-AC9", "AGO-AC1", "AGO-AC4", "AGO-AC14", "AGO-AC15", "EAG-AC10",
+    "EAG-AC14", "EAM-AC1", "EAM-AC2", "EAM-AC3", "EAM-AC4", "EAM-AC5",
+)
+
+
+def test_every_criterion_of_the_change_is_carried_by_a_test_of_the_suite_AC_9() -> None:
+    tests = Path(__file__).parent
+    text = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(tests.glob("test_*.py")) if p != Path(__file__))
+    text += "\n" + Path(__file__).read_text(encoding="utf-8").split("CRITERIA_OF_THE_CHANGE")[0]
+    missing = [c for c in CRITERIA_OF_THE_CHANGE if c.replace("-", "_") not in text and c not in text]
+    assert missing == []
