@@ -9,6 +9,46 @@ Part of the [overview](overview.spec.md). A triage note that lists two or more r
 ## Depends on
 
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the check preview and the number of calls an attempt may make (CHK-B17)
+- `triage.spec.md`: what a spec states for a need, the limits, defaults and cases of the criterion the need comes from (TRI-B4)
+
+## 2. Behaviours
+
+### DIS-B1 The prompt tells the session to reread what it wrote as someone who never saw the task
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to reread each behaviour the session wrote or edited, together with the behaviour's scenarios, its acceptance criteria and the purpose of its spec, as someone who never saw the task.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to reread each behaviour the session wrote or edited as someone who never saw the task
+- GIVEN the same prompt WHEN it is read THEN it names the behaviour's scenarios, its acceptance criteria and the purpose of its spec as read together with the behaviour
+
+### DIS-B2 The prompt tells the session to rewrite what only makes sense next to the task
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to rewrite what only makes sense next to the task: the old defect, a workflow, a test fixture or a reason.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to rewrite what only makes sense next to the task
+- GIVEN the same prompt WHEN it is read THEN it names the old defect, a workflow, a test fixture and a reason as what only makes sense next to the task
+
+### DIS-B3 The prompt tells the session to replace an example value copied from the task
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to replace each example value that only illustrates a rule and was copied from the task's criteria or from the findings of the reading sessions, in a scenario or an acceptance criterion, with an invented value on the same side of the rule's boundary, saying that the gate's judge reads a copied value as the task's case and not as the capability's rule.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to replace an example value copied from the task's criteria or from the findings of the reading sessions with an invented value on the same side of the rule's boundary
+- GIVEN the same prompt WHEN it is read THEN it names a scenario and an acceptance criterion as the places where the value is replaced
+- GIVEN the same prompt WHEN it is read THEN it says that the gate's judge reads a copied value as the task's case and not as the capability's rule
+
+### DIS-B4 The prompt tells the session to keep a value the capability defines
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to keep, as the rule states it, each value that the capability itself defines: a limit, a default, a name or a fixed wording that is the rule and not an illustration of it.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session that a limit, a default, a name or a fixed wording that is the rule stays as the rule states it
+- GIVEN the same prompt WHEN it is read THEN it says that only a value that illustrates a rule is replaced
+- GIVEN the limits and defaults of a criterion that a spec states for a need ([TRI-B4](triage.spec.md)) WHEN the discovery prompt is read THEN it tells the session to keep them
+
+## 3. Acceptance criteria of the behaviours
+
+- DIS-AC1 (DIS-B1): The discovery prompt tells the session to reread each behaviour the session wrote or edited, together with the behaviour's scenarios, its acceptance criteria and the purpose of its spec, as someone who never saw the task
+- DIS-AC2 (DIS-B2): The discovery prompt tells the session to rewrite what only makes sense next to the task, and names the old defect, a workflow, a test fixture and a reason as what only makes sense next to the task
+- DIS-AC3 (DIS-B3): The discovery prompt tells the session to replace, in a scenario or an acceptance criterion, each example value copied from the task's criteria or from the findings of the reading sessions with an invented value on the same side of the rule's boundary, and says that the gate's judge reads a copied value as the task's case and not as the capability's rule
+- DIS-AC4 (DIS-B4): The discovery prompt tells the session to keep each value the capability itself defines (a limit, a default, a name or a fixed wording that is the rule and not an illustration of it) as the rule states it, says that only a value that illustrates a rule is replaced, and keeps the limits and defaults that a spec states for a need ([TRI-B4](triage.spec.md))
 
 ## 6. Acceptance criteria
 
