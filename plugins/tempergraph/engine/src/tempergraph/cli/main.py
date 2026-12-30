@@ -873,7 +873,7 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             optin.register_chosen(env.registry, settled.options.settings)  # EXI-B33: a check sees what a start sees
             rv = settled.run
             rep = preflight(settled.spec, env.registry, enforce_tools=bool(rv["enforce_tools"]),
-                            strict_permissions=bool(rv["strict_permissions"]))
+                            strict_permissions=bool(rv["strict_permissions"]), workdir=env.cwd)
             if not rep.refusals:  # GRD-B17: the refusal a start gives once the working folder is known
                 from tempergraph.executors.preflight import audit_executor_of, judge_reach_findings
                 from tempergraph.workspace import WorkspaceRefused as _Refused

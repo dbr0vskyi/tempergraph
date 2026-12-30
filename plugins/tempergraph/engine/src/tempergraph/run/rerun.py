@@ -189,7 +189,7 @@ def _rerun(spec: WorkflowSpec, source_task: str, target: Path, registry: Registr
     optin.register_chosen(registry, settled.options.settings)  # EXI-B34: the executor is resolved again
     rv = settled.run
     rep = preflight(settled.spec, registry, enforce_tools=bool(rv["enforce_tools"]),
-                    strict_permissions=bool(rv["strict_permissions"]))
+                    strict_permissions=bool(rv["strict_permissions"]), workdir=target)
     if not rep.ok:
         first_f = rep.refusals[0]
         return _refuse(first_f.code, f"{first_f.unit or spec.name}: {first_f.message}", tid=new)

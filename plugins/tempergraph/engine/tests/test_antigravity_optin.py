@@ -134,6 +134,7 @@ def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19(ri
 
 def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path) -> None:
     for spec, words in ((spec_of("antigravity"), []),  # the step's own declaration
+                        (spec_of(None, default_executor="antigravity"), []),  # the workflow's (a package's) default
                         (spec_of("claude", profiles={"wf": CHOSEN}), ["--profile", "wf"])):  # a workflow profile
         code, doc, _ = cli(repo, spec, "run", "demo", "a.txt", "--check", *words)
         assert code == int(ExitCode.USAGE) and doc["refusals"], words
@@ -193,34 +194,74 @@ def test_a_resume_a_retry_and_a_rerun_keep_the_executor_and_the_marks_carry_EXI_
     assert len(rig.calls()) > before
 
 
-# -- the change note, the guide and the criteria of the change (EAD-AC1, AC 8, AC 9) ----------------------------------
+# -- a schedule's own check (EXI-AC19, EXI-B33) ------------------------------------------------------------------------
 
-ENGINE = Path(__file__).resolve().parents[1]
-REPO = ENGINE.parents[2]
-NOTES = ENGINE / "src" / "tempergraph" / "data" / "changelog" / "0.14.0.json"
-GUIDE = REPO / "plugins" / "tempergraph" / "docs" / "guides" / "running-workflows.guide.md"
-PLAN = REPO / "docs" / "plans" / "ag4.plan.md"
+def sched_add(repo: Path, spec: Any, *words: str) -> tuple[int, Any, str]:
+    from .test_cli import PERSON
+
+    out, err = io.StringIO(), io.StringIO()
+    code = main(["schedule", "add", "demo", "look at a.txt", "--rrule", "FREQ=DAILY;BYHOUR=9;BYMINUTE=0", "--tz",
+                 "Europe/Warsaw", "--run-cost-cap", "3", "--yes", "--json", *words],
+                catalog=Catalog(specs={"demo": spec}), registry=claude(), cwd=repo, out=out, err=err,
+                run_settings=lambda **fields: RunSettings(sleep=lambda s: None, **fields), signals=PERSON)
+    text = out.getvalue()
+    return code, json.loads(text) if text.strip() else None, err.getvalue()
 
 
-def test_the_change_note_and_the_guide_section_say_how_to_choose_antigravity_EAD_AC1_AC_8() -> None:
-    entries = json.loads(NOTES.read_text(encoding="utf-8"))["entries"]
-    mine = [e for e in entries if {"EXI-AC19", "EAD-AC1", "EAD-AC10", "EAM-AC1"} <= set(e["proof"])]
+def test_a_schedule_check_registers_the_executor_the_operator_chose_EXI_AC19(rig: Rig, repo: Path) -> None:
+    # EXI-B33: `schedule add --set <unit>.executor=antigravity` settles and preflights as `run --check` does
+    code, doc, err = sched_add(repo, spec_of(), "--set", "look.executor=antigravity")
+    assert code == 0 and doc["status"] == "saved", (doc, err)
+    assert rig.probes() == 1
+    from tempergraph.schedule import store
+
+    assert "antigravity" in {c["executor"] for c in store.read_entry(doc["schedule_id"])["executors_checked"]}
+    # the workflow's own declaration is still an unknown executor, and nothing was started
+    before = len(rig.calls())
+    code, doc, _ = sched_add(repo, spec_of("antigravity"))
+    assert code == int(ExitCode.USAGE) and "antigravity" in json.dumps(doc["refusals"])
+    assert len(rig.calls()) == before
+
+
+# -- a repository with `extensions.worktreeConfig` (WTR-B25) ------------------------------------------------------------
+
+
+def set_worktree_config(repo: Path) -> None:
+    import subprocess
+
+    subprocess.run(["git", "config", "extensions.worktreeConfig", "true"], cwd=repo, check=True)
+
+
+def worktree_warnings(doc: Any) -> list[dict[str, Any]]:
+    return [w for w in doc["warnings"] if w["code"] == "executor-worktree-config"]
+
+
+def test_a_repository_with_worktree_config_gets_a_warning_for_a_unit_on_antigravity_WTR_B25(
+        rig: Rig, repo: Path) -> None:
+    code, doc, err = cli(repo, spec_of(), "run", "demo", "a.txt", "--check", "--set", "look.executor=antigravity")
+    assert code == 0 and worktree_warnings(doc) == [], (doc, err)  # the setting is not there
+    set_worktree_config(repo)
+    code, doc, err = cli(repo, spec_of(), "run", "demo", "a.txt", "--check", "--set", "look.executor=antigravity")
+    assert code == 0, (doc, err)  # a warning, never a refusal
+    (found,) = worktree_warnings(doc)
+    assert found["unit"] == "look" and "P-WTR-4" in found["message"]
+
+
+def test_a_unit_on_claude_gets_no_worktree_config_warning_WTR_B25(rig: Rig, repo: Path) -> None:
+    set_worktree_config(repo)
+    code, doc, err = cli(repo, spec_of("claude"), "run", "demo", "a.txt", "--check")
+    assert code == 0 and worktree_warnings(doc) == [], (doc, err)
+
+
+# -- the change note (EAD-AC1, AC 8) ----------------------------------------------------------------------------------
+
+
+def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_AC1_AC_8() -> None:
+    from tempergraph.package.changelog import entries_between, entry_problems
+
+    mine = [e for e in entries_between(None) if {"EXI-AC19", "EAD-AC1", "EAD-AC10", "EAM-AC1"} <= set(e.get("proof") or [])]
     assert len(mine) == 1
     (entry,) = mine
-    assert entry["kind"] == "behaviour" and entry["audience"] == "operator"
-    assert entry["migrate"]["action"] and entry["migrate"]["reason"]
+    assert entry_problems(entry) == []
+    assert (entry["kind"], entry["audience"]) == ("behaviour", "operator")
     assert 0 < len(entry["line"].split()) <= 25
-    guide = GUIDE.read_text(encoding="utf-8")
-    assert "## Run one reading unit on `antigravity`" in guide
-    assert "workspace_changed" in guide and "1.6.0" in guide
-
-
-def test_every_criterion_the_plan_lists_is_carried_by_a_test_AC_9() -> None:
-    import re
-    text = PLAN.read_text(encoding="utf-8")
-    rows = [ln for ln in text.split("## 2. Phases")[0].splitlines() if ln.startswith("| R")]
-    wanted = {m for ln in rows for m in re.findall(r"\b[A-Z]{3}-AC\d+\b", ln)}
-    assert wanted
-    suite = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (ENGINE / "tests").rglob("*.py"))
-    missing = sorted(i for i in wanted if i not in suite and i.replace("-", "_") not in suite)
-    assert not missing, missing

@@ -968,7 +968,7 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
     rv = settled.run
     spec = settled.spec
     rep = preflight(spec, registry, enforce_tools=bool(rv["enforce_tools"]),
-                    strict_permissions=bool(rv["strict_permissions"]))
+                    strict_permissions=bool(rv["strict_permissions"]), workdir=target)
     rep.warnings.extend(_observer_warnings(root, settings))  # EVT-B23: a missing observer warns, the run starts
     if not rep.ok:
         first = rep.refusals[0]
@@ -1299,7 +1299,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         optin.register_chosen(registry, settled.options.settings)  # EXI-B34: resolved again from the snapshot
         rv = settled.run
         rep = preflight(settled.spec, registry, enforce_tools=bool(rv["enforce_tools"]),
-                        strict_permissions=bool(rv["strict_permissions"]))
+                        strict_permissions=bool(rv["strict_permissions"]), workdir=target)
         rep.warnings.extend(_observer_warnings(root, settings))
         if rep.ok:  # GRD-B17: the stored workspace record says whether the thread works in place (WSP-B9)
             judge_reach_findings(rep, registry, in_place=(values.get("workspace") or {}).get("mode") == "in_place",

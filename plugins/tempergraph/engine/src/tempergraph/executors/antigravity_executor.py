@@ -32,7 +32,8 @@ from tempergraph.executors.antigravity_command import CommandRefusal, antigravit
 from tempergraph.executors.capabilities import ANTIGRAVITY
 from tempergraph.executors.launcher import LaunchSpec, StopRequest, find_program, launch, run_probe
 from tempergraph.executors.session import build_result, process_cause, summarize
-from tempergraph.git import Fingerprint, fingerprint
+from tempergraph.git import Fingerprint, GitError, fingerprint
+from tempergraph.git import git as git_run
 
 NAME = "antigravity"
 BINARY = "agy"
@@ -68,8 +69,10 @@ class AntigravityExecutor:
     name = NAME
 
     def __init__(self, *, binary: str | None = None, bindings: Mapping[str, str] | None = None,
-                 home: Path | None = None, stop: StopRequest | None = None, grace_s: float = 10.0) -> None:
+                 home: Path | None = None, stop: StopRequest | None = None, grace_s: float = 10.0,
+                 launcher_owned_paths: tuple[str, ...] | None = None) -> None:
         self._binary = binary
+        self._owned = ANTIGRAVITY.launcher_owned_paths if launcher_owned_paths is None else tuple(launcher_owned_paths)
         self._home = home
         self._table: dict[str, str] | None = None if bindings is None else dict(bindings)
         self._probe: ProbeReport | None = None
@@ -92,7 +95,7 @@ class AntigravityExecutor:
     def capabilities(self) -> Capabilities:
         qualified = frozenset(k for k in self._bindings if k.startswith(NAME + ":"))
         return replace(ANTIGRAVITY, binds_aliases=ANTIGRAVITY.binds_aliases | qualified,
-                       version=self._probe.version if self._probe else "")
+                       launcher_owned_paths=self._owned, version=self._probe.version if self._probe else "")
 
     def probe(self) -> ProbeReport:
         path = self._binary if self._binary and Path(self._binary).is_file() else find_program(self._binary or BINARY)
@@ -145,6 +148,18 @@ class AntigravityExecutor:
             return adm.Admission(refusal=adm.Refusal(built.code, built.reason))
         return adm.Admission(weaker=weaker_line(built.unenforced))
 
+    def workspace_warning(self, workdir: Path) -> str | None:
+        """WTR-B25: a repository with `extensions.worktreeConfig` set gets a warning until probe P-WTR-4 shows the tool
+        behaves in one of its worktrees."""
+        try:
+            held = git_run(["config", "--type=bool", "--get", "extensions.worktreeConfig"], workdir, check=False)
+        except GitError:
+            return None
+        if held.strip() != "true":
+            return None
+        return (f"{NAME}: this repository sets extensions.worktreeConfig, and the tool's behaviour in a worktree of it "
+                "has not been checked (probe P-WTR-4)")
+
     # -- runs -----------------------------------------------------------------------------------
 
     def run_judge(self, req: SessionRequest, views: ViewSet, sink: EventSink) -> SessionResult:
@@ -178,7 +193,7 @@ class AntigravityExecutor:
 
     def _launch(self, req: SessionRequest, sink: EventSink, report: ProbeReport, argv: list[str],
                 unenforced: tuple[str, ...], asked: str | None) -> SessionResult:
-        owned = ANTIGRAVITY.launcher_owned_paths
+        owned = self._owned
         before = _without_owned(fingerprint(req.workdir), owned)
         err_log = req.session_dir / "stderr.log" if req.session_dir is not None else None
         skip = err_log.stat().st_size if err_log is not None and err_log.exists() else 0

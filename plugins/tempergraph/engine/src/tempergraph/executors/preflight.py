@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from tempergraph import executor_compat
 from tempergraph.contracts import Deferred, JudgeSpec, ProbeReport, UnitSpec, WorkflowSpec
@@ -115,7 +116,10 @@ def _slot_overrides(rep: PreflightReport, caps: dict, probe: Callable[[str, str]
 
 
 def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | None = None,
-              enforce_tools: bool = False, strict_permissions: bool = False) -> PreflightReport:
+              enforce_tools: bool = False, strict_permissions: bool = False,
+              workdir: Path | None = None) -> PreflightReport:
+    """`workdir` is the repository the run starts in, when the caller knows it: an executor that declares a
+    `workspace_warning(workdir)` hook (WTR-B25) is asked about it, once for each unit that runs on it."""
     rep = PreflightReport()
     caps = {n: registry.get(n).capabilities() for n in registry.available()}
     for f in validate(spec, caps):
@@ -234,6 +238,10 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
                                                           f"{r.line}"))
             elif got.weaker:
                 rep.warnings.append(Finding("executor-weaker", unit, got.weaker, "warning"))
+        about = getattr(registry.get(ex), "workspace_warning", None)  # optional: a warning about the repository itself
+        said = about(workdir) if about is not None and workdir is not None else None
+        if said:
+            rep.warnings.append(Finding("executor-worktree-config", unit, said, "warning"))
         if any(t.startswith("skill:") for t in st.tools) and not c.hosts_authoring_surface:
             rep.warnings.append(Finding("authoring-surface-missing", unit,
                                         f"executor {ex!r} loads no skills", "warning"))

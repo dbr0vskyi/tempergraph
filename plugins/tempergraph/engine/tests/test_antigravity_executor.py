@@ -59,8 +59,8 @@ class Rig:
     def stream(self, path: Path) -> None:
         self.mp.setenv("STANDIN_AGY_STREAM", str(path))
 
-    def executor(self) -> AntigravityExecutor:
-        ex = AntigravityExecutor(binary=str(self.binary), grace_s=1.0)
+    def executor(self, **more: Any) -> AntigravityExecutor:
+        ex = AntigravityExecutor(binary=str(self.binary), grace_s=1.0, **more)
         assert ex.probe().ok
         return ex
 
@@ -213,18 +213,25 @@ def test_a_file_changed_by_a_read_only_session_is_a_workspace_change(rig: Rig, m
     assert ex.last_outcome.class_word == "workspace_changed" and ex.last_outcome.timed_out
 
 
-def test_a_session_that_changes_no_file_and_a_launcher_owned_path_are_no_workspace_change(rig: Rig):
-    # EAD-AC10: no difference; a path declared launcher-owned is left out of the comparison
+def test_a_session_that_changes_no_file_is_no_workspace_change(rig: Rig):
+    # EAD-AC10: no difference between the fingerprints before and after
     res, ex = rig.run()
     assert res.ok and ex.last_outcome.class_word == "success"
-    from tempergraph.executors.capabilities import ANTIGRAVITY
 
-    owned = ANTIGRAVITY.launcher_owned_paths
-    if owned:
-        rig.mp.setenv("STANDIN_AGY_TOUCH", str(rig.work / owned[0] / "x"))
-        (rig.work / owned[0]).mkdir(parents=True, exist_ok=True)
-        res, ex = rig.run()
-        assert res.ok and ex.last_outcome.class_word == "success"
+
+def test_a_file_under_a_launcher_owned_path_is_left_out_of_the_comparison(rig: Rig):
+    # EAD-AC10: the executor declares `.agy/` launcher-owned; a file the session writes there is no workspace change,
+    # while the same write beside it is
+    (rig.work / ".agy").mkdir()
+    rig.mp.setenv("STANDIN_AGY_TOUCH", str(rig.work / ".agy" / "state.json"))
+    ex = rig.executor(launcher_owned_paths=(".agy/",))
+    assert ex.capabilities().launcher_owned_paths == (".agy/",)
+    res = ex.run_step(rig.request(), EventSink())
+    assert res.ok and ex.last_outcome.class_word == "success"
+    assert (rig.work / ".agy" / "state.json").is_file()
+    rig.mp.setenv("STANDIN_AGY_TOUCH", str(rig.work / "other.txt"))
+    res = ex.run_step(rig.request(session_key="k2", session_dir=rig.sessions / "k2"), EventSink())
+    assert not res.ok and ex.last_outcome.class_word == "workspace_changed"
 
 
 def test_a_planted_sign_in_is_neither_read_nor_copied_and_no_credential_variable_is_added(rig: Rig):
