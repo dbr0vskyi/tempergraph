@@ -124,6 +124,7 @@ LAYERS = ["flag", "profile", "project:overrides", "user:overrides", "project:def
 @pytest.mark.parametrize("layer", LAYERS)
 def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19(rig: Rig, repo: Path,
                                                                             layer: str) -> None:
+    # EXI-AC19
     # AC 1: the operator's layer registers the executor for the run and the check probes it once
     words = layer_files(repo, layer)
     code, doc, err = cli(repo, spec_of(), "run", "demo", "a.txt", "--check", *words)
@@ -135,7 +136,7 @@ def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19(ri
 def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path) -> None:
     # EXI-AC20: workflow data (a unit's field, the default executor, a manifest) is refused as an unknown executor.
     for spec, words in ((spec_of("antigravity"), []),  # the step's own declaration
-                        (spec_of(None, default_executor="antigravity"), []),  # the workflow's (a package's) default
+                        (spec_of(None, default_executor="antigravity"), []),  # the workflow's (a package manifest's) default
                         (spec_of("claude", profiles={"wf": CHOSEN}), ["--profile", "wf"])):  # a workflow profile
         code, doc, _ = cli(repo, spec, "run", "demo", "a.txt", "--check", *words)
         assert code == int(ExitCode.USAGE) and doc["refusals"], words
@@ -148,6 +149,7 @@ def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path)
 
 def test_with_no_setting_nothing_starts_or_probes_agy_EXI_AC19(rig: Rig, repo: Path,
                                                                capsys: pytest.CaptureFixture[str]) -> None:
+    # EXI-AC19: with no operator setting nothing starts or probes `agy`
     spec = spec_of("claude")
     assert cli(repo, spec, "run", "demo", "a.txt", "--check")[0] == 0
     assert cli(repo, spec, "executors", "--probe")[0] == 0
