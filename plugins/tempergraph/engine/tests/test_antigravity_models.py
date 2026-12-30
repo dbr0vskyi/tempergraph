@@ -21,15 +21,17 @@ def test_eam_ac1_default_sizes_bind_listed_gemini_names_and_inherit_none() -> No
         assert name.startswith("gemini-")
         assert m.check_model(name, LISTING) is None
     assert m.default_binding("inherit") is None
+    assert [m.default_binding(s) for s in ("small", "medium", "large")] == [
+        "gemini-helium-low", "gemini-4-neon-medium", "gemini-4-carbon-high"]
 
 
 def test_eam_ac2_other_family_is_refused_naming_it() -> None:
     # EAM-AC2: the same check serves a default, a bindings row, an alias and a fallback alias.
-    refusal = m.check_model("claude-sonnet-high", LISTING)
+    refusal = m.check_model("claude-sonnet-5-5-high", LISTING)
     assert refusal is not None
     assert refusal.code == "model_family"
     assert "claude" in refusal.reason
-    other = m.check_model("gpt-oss-medium", LISTING)
+    other = m.check_model("other-1-medium", LISTING)
     assert other is not None
     assert other.code == "model_family"
     assert "unknown" in other.reason
@@ -37,6 +39,9 @@ def test_eam_ac2_other_family_is_refused_naming_it() -> None:
     unlisted = m.check_model("gemini-9-none-high", LISTING)
     assert unlisted is not None
     assert unlisted.code == "model_unlisted"
+    # the listing holds claude names too: the family check refuses them before the listing is read
+    assert "claude-opus-5-5-high" in LISTING
+    assert m.check_model("claude-opus-5-5-high", LISTING).code == "model_family"  # type: ignore[union-attr]
 
 
 @pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh"])
@@ -69,8 +74,8 @@ def test_eam_ac4_record_holds_asked_and_ran_model() -> None:
 
 def test_eam_ac5_family_mismatch_is_marked_and_same_family_is_not() -> None:
     # EAM-AC5
-    record = m.model_record("gemini-4-neon-high", "claude-sonnet-high")
+    record = m.model_record("gemini-4-neon-high", "claude-sonnet-5-5-high")
     assert record["family_mismatch"] == {"asked": "gemini", "ran": "claude"}
-    same = m.model_record("gemini-4-neon-high", "gemini-4-flash-low")
+    same = m.model_record("gemini-4-neon-high", "gemini-helium-low")
     assert "family_mismatch" not in same
     assert m.family_mismatch("gemini-4-neon-high", None) is None

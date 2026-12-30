@@ -76,5 +76,5 @@ def admit(*, capabilities: Iterable[str], requires_confinement: bool, aliases: I
             continue
         bad = models.check_model(asked, listing) or (models.check_effort(asked, effort, listing) if effort else None)
         if bad is not None:
-            return Refusal(bad.code, bad.reason)
+            return Refusal(bad.code, f"alias {alias}: {bad.reason}")
     return None

@@ -1,14 +1,24 @@
-# EAM-AC1: the tool's model listing, neutralised; Gemini names in four effort suffixes and names of other vendors
-gemini-4-flash-low
-gemini-4-flash-medium
-gemini-4-flash-high
-gemini-4-flash-xhigh
+# EAM-AC1: the tool's model listing (agy 1.6.4, `agy models`), neutralised; Gemini names in effort suffixes and names of another vendor
 gemini-4-neon-low
 gemini-4-neon-medium
 gemini-4-neon-high
 gemini-4-neon-xhigh
-claude-sonnet-low
-claude-sonnet-medium
-claude-sonnet-high
-claude-sonnet-xhigh
-gpt-oss-medium
+gemini-4-carbon-low
+gemini-4-carbon-medium
+gemini-4-carbon-high
+gemini-helium-low
+gemini-helium-medium
+gemini-helium-high
+gemini-helium-xhigh
+gemini-4-hydrogen-low
+gemini-4-hydrogen-medium
+gemini-4-hydrogen-high
+gemini-4-hydrogen-xhigh
+gemini-pro-orchestrator-neon
+gemini-pro-orchestrator
+claude-opus-5-5-low
+claude-opus-5-5-medium
+claude-opus-5-5-high
+claude-sonnet-5-5-low
+claude-sonnet-5-5-medium
+claude-sonnet-5-5-high

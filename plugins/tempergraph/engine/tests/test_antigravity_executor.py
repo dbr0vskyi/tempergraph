@@ -88,7 +88,7 @@ def test_probe_reads_the_version_and_the_listing_and_names_a_missing_or_signed_o
     # EAG-AC24 (probe through the non-interactive listing); EAD-AC3
     ok = AntigravityExecutor(binary=str(rig.binary)).probe()
     assert (ok.ok, ok.version) == (True, "1.6.0")
-    assert "gemini-4-flash-low" in ok.facts["listing"]
+    assert "gemini-helium-low" in ok.facts["listing"]
     rig.mp.setenv("STANDIN_AGY_SIGNED_OUT", "1")
     assert AntigravityExecutor(binary=str(rig.binary)).probe().reason == "signed_out"
     rig.mp.delenv("STANDIN_AGY_SIGNED_OUT")
@@ -96,8 +96,9 @@ def test_probe_reads_the_version_and_the_listing_and_names_a_missing_or_signed_o
 
 
 def test_a_clean_read_only_step_runs_with_the_builders_arguments_and_the_prompt_on_stdin(rig: Rig):
-    # EAG-AC24, AGO-AC1, EAD-AC9: arguments, settings and working folder of the builder; the prompt on stdin only;
-    # the usage of the one session; a cost the tool does not report is null
+    # EAG-AC24, AGO-AC1, EAD-AC9, EAD-AC10: arguments, settings and working folder of the builder; the prompt on
+    # stdin only; the usage of the one session; a cost the tool does not report is null; a session that changes no
+    # file is no workspace change (the class word is `success`)
     res, ex = rig.run()
     assert (res.ok, res.error_kind, res.infra_cause, res.timed_out, res.partial) == (True, None, None, False, False)
     assert ex.last_outcome.class_word == "success"
@@ -160,7 +161,7 @@ def test_the_effort_is_part_of_the_model_name_passed(rig: Rig):
 
     rig.run(options=SessionOptions(effort="high"))
     argv = rig.logged()["argv"]
-    assert argv[argv.index("--model") + 1] == "gemini-4-flash-high" and "--effort" not in argv
+    assert argv[argv.index("--model") + 1] == "gemini-helium-high" and "--effort" not in argv
 
 
 def test_a_soft_denial_is_a_denied_session(rig: Rig):
@@ -216,12 +217,6 @@ def test_a_file_changed_by_a_read_only_session_is_a_workspace_change(rig: Rig, m
     stopped, ex = rig.run(timeout_s=1, in_engine_worktree=mode == "worktree")
     assert (stopped.ok, stopped.timed_out) == (False, True)
     assert ex.last_outcome.class_word == "workspace_changed" and ex.last_outcome.timed_out
-
-
-def test_a_session_that_changes_no_file_is_no_workspace_change(rig: Rig):
-    # EAD-AC10: no difference between the fingerprints before and after
-    res, ex = rig.run()
-    assert res.ok and ex.last_outcome.class_word == "success"
 
 
 def test_a_file_under_a_launcher_owned_path_is_left_out_of_the_comparison(rig: Rig):

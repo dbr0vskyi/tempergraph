@@ -143,6 +143,15 @@ def test_a_model_the_tool_cannot_run_is_refused_EAD_AC3(rig: Rig, bindings: dict
     assert preflight(spec_of(["read"], model="inherit"), rig.registry(**bindings)).ok
 
 
+@pytest.mark.parametrize("alias", ["small", "medium", "large"])
+def test_an_unlisted_slug_is_refused_naming_the_alias_EAG_AC10(rig: Rig, alias: str) -> None:
+    # EAG-B15: a binding of an alias to a slug the tool does not list exits 2 with `model_unlisted` naming the alias
+    rep = preflight(spec_of(["read"], model=alias), rig.registry(**{alias: "gemini-9-none"}))
+    assert not rep.ok
+    msg = refusal(rep, "model_unlisted").message
+    assert f"alias {alias}" in msg and "gemini-9-none" in msg and "\n" not in msg
+
+
 @pytest.mark.parametrize(("alias", "fallback", "bound", "word", "family"), [
     ("antigravity:pick", None, "claude-sonnet-x", "model_family", "claude"),
     ("antigravity:pick", None, "other-1", "model_family", "unknown"),
@@ -157,7 +166,7 @@ def test_an_alias_and_a_fallback_alias_of_another_family_are_refused_EAM_AC2(
     assert not rep.ok
     msg = refusal(rep, word).message
     assert "\n" not in msg and (family is None or family in msg)
-    listed = preflight(spec_of(["read"], model=alias, fallback=fallback), rig.registry(**{name: "gemini-4-flash-low"}))
+    listed = preflight(spec_of(["read"], model=alias, fallback=fallback), rig.registry(**{name: "gemini-helium-low"}))
     assert not {"model_family", "model_unlisted"} & set(words(listed))
     assert fallback is not None or listed.ok  # the executor takes no fallback option: that refusal is its own word
 
@@ -180,7 +189,7 @@ def test_the_bindings_file_rows_are_read_and_a_rename_to_a_listed_gemini_name_is
     assert "claude" in refusal(bad, "model_family").message
     odd = preflight(spec_of(["read"], model="antigravity:pick"), registry({"aliases": {"pick": "other-1"}}))
     assert "unknown" in refusal(odd, "model_family").message
-    renamed = {"tiers": {"large": "gemini-4-flash-high"}, "aliases": {"pick": "gemini-4-flash-low"}}
+    renamed = {"tiers": {"large": "gemini-4-neon-high"}, "aliases": {"pick": "gemini-helium-low"}}
     assert preflight(spec_of(["read"], model="large"), registry(renamed)).ok
     assert preflight(spec_of(["read"], model="antigravity:pick"), registry(renamed)).ok
     unbound = preflight(spec_of(["read"], model="antigravity:none"), registry(renamed))

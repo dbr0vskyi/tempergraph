@@ -23,9 +23,9 @@ The models the `antigravity` executor binds. The engine's own model names bind t
 
 ### EAM-B1 Default sizes bind Gemini models
 
-WHEN no bindings file or row binds an alias of `antigravity` THE executor SHALL bind each of `small`, `medium` and `large` to a model name of the Gemini family that the tool's own listing holds, and pass no model for `inherit`.
+WHEN no bindings file or row binds an alias of `antigravity` THE executor SHALL bind `small` to `gemini-helium-low`, `medium` to `gemini-4-neon-medium` and `large` to `gemini-4-carbon-high`, each a model name of the Gemini family that the tool's own listing holds, and pass no model for `inherit`.
 
-- GIVEN no bindings file WHEN `medium` is bound on `antigravity` THEN the name is one the tool lists and its first word is `gemini`
+- GIVEN no bindings file WHEN `large` is bound on `antigravity` THEN the name is `gemini-4-carbon-high`, one the tool lists, and its first word is `gemini`
 - GIVEN no bindings file WHEN `inherit` is bound on `antigravity` THEN no model is passed
 
 ### EAM-B2 A name of another family is refused
@@ -73,7 +73,7 @@ WHEN the status of a thread is read for a unit that holds a session marked `fami
 
 ## Acceptance criteria
 
-- EAM-AC1 (EAM-B1): With no bindings file, `small`, `medium` and `large` on `antigravity` each bind a name that a stand-in listing holds and that begins with `gemini-`, `inherit` passes no model, and `claude` binds as [EXI-B29](executor-interface.spec.md) says
+- EAM-AC1 (EAM-B1): With no bindings file, `small`, `medium` and `large` on `antigravity` bind `gemini-helium-low`, `gemini-4-neon-medium` and `gemini-4-carbon-high`, each a name that a stand-in listing holds, `inherit` passes no model, and `claude` binds as [EXI-B29](executor-interface.spec.md) says
 - EAM-AC2 (EAM-B2): A bindings row, an `antigravity:` alias and a fallback alias ([RST-B18](run-settings-and-overrides.spec.md)) that each bind a name of another first word are each refused at exit 2 with `model_family` naming `claude` or `unknown`, and a bindings file that only renames the aliases to listed Gemini names is not refused
 - EAM-AC3 (EAM-B3, EAM-B4): For each of the four effort suffixes the model argument is the bound name with that suffix and no effort argument is given, and an effort whose name the listing lacks, `max` among them, exits 2 with `effort_unlisted` ([EAD-B5](executor-antigravity-admission.spec.md)) naming the model and the effort
 - EAM-AC4 (EAM-B5): A stand-in stream whose `init` line names a model gives a record that holds the name asked for and the name given, and one whose `init` line names none gives a record with no model the session ran on

@@ -17,9 +17,9 @@ MODEL_FAMILY = "model_family"
 FAMILY_MISMATCH = "family_mismatch"
 
 _DEFAULTS = {
-    "small": "gemini-4-flash-low",
+    "small": "gemini-helium-low",
     "medium": "gemini-4-neon-medium",
-    "large": "gemini-4-neon-high",
+    "large": "gemini-4-carbon-high",
 }
 
 

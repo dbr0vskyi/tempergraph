@@ -39,7 +39,7 @@ def draft_sessions(repo: Path, marks: dict[str, Any], executor: str, task: str =
 
 
 def test_a_differing_family_is_in_the_session_entry_of_the_status_EAM_AC5(repo: Path) -> None:
-    record = models.model_record("gemini-4-flash-low", "claude-sonnet-x")
+    record = models.model_record("gemini-helium-low", "claude-sonnet-x")
     (entry,) = draft_sessions(repo, record, "antigravity")
     assert entry["family_mismatch"] == {"asked": "gemini", "ran": "claude"}
     assert entry["ran_model"] == "claude-sonnet-x"
@@ -47,7 +47,7 @@ def test_a_differing_family_is_in_the_session_entry_of_the_status_EAM_AC5(repo: 
 
 
 def test_a_matching_family_and_a_session_on_claude_have_no_mark_EAM_AC5(repo: Path) -> None:
-    same = models.model_record("gemini-4-flash-low", "gemini-4-flash-low")
+    same = models.model_record("gemini-helium-low", "gemini-helium-low")
     (entry,) = draft_sessions(repo, same, "antigravity")
     assert "family_mismatch" not in entry
     (plain,) = draft_sessions(repo, {}, "claude", "T-2")
