@@ -86,6 +86,15 @@ def test_srv_ac20_a_given_cap_under_one_review_is_lifted_to_one_review(tmp_path:
     assert skipped(out) == [x["session_key"] for x in out["plan"]["targets"]][len(out["done"]):]
 
 
+def test_srv_ac19_a_given_share_of_0_is_a_cap_of_0_lifted_to_one_review(tmp_path: Path) -> None:
+    # SRV-AC19 (SRV-B33): a share of 0 of a 4 USD run is given, so it bounds the plan: one review, the rest `budget`
+    build_run(tmp_path, "W-7", 3)
+    t = {**run_ticket(tmp_path, "W-7", 4.0), "limits": {"review_run_share": 0}}
+    out = review.run(t, registry(reviewer(0.01, 3)))
+    assert out["plan"]["cap_usd"] is not None and out["plan"]["cap_usd"] < 0.5
+    assert len(out["done"]) == 1 and len(skipped(out)) == 2
+
+
 def test_srv_ac20_a_signals_plan_keeps_every_session_unless_a_count_is_given(tmp_path: Path) -> None:
     # SRV-AC20 (SRV-B21): stable mode, five sessions with a signal each
     t = given_none(signal_run(tmp_path, "W-4", 5))

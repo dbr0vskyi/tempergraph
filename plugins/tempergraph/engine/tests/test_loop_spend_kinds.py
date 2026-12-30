@@ -34,10 +34,16 @@ def test_ac2_llim_ac7_a_review_that_is_retried_is_counted_under_reviews_and_not_
     ex = standin("claude", judges=[spent(c.now + 3600, cost=0.10), answer(NONE_FOUND, cost=0.10, session_id="again")])
     child.process(retry_ticket(tmp_path, "S-1"), registry(ex), MemoryCodeHost())
     spend = summary_of(tmp_path, "S-1")["spend"]
-    assert set(spend) == set(KINDS)
+    assert set(spend) == {"reviews"}  # SIL-B66: a kind that cost nothing is left out; the review's cost is no judge's
     assert spend["reviews"]["reported"] == pytest.approx(0.20)
-    assert spend["judges"] == {"reported": 0.0, "estimated": 0.0}  # the review's cost is no judge's
-    assert all(spend[k] == {"reported": 0.0, "estimated": 0.0} for k in ("analyses", "proposals", "trials"))
+
+
+def test_ac2_sil_b66_a_child_that_spent_nothing_holds_an_empty_spend(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 2, SIL-AC78 (SIL-B66)
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "detached")
+    build_run(tmp_path, "S-3", 1)
+    child.process({**retry_ticket(tmp_path, "S-3"), "review": "off"}, registry(standin("claude")), MemoryCodeHost())
+    assert summary_of(tmp_path, "S-3")["spend"] == {}
 
 
 def test_ac2_llim_ac7_a_review_cap_that_is_reached_still_shows_the_kinds_and_what_it_held_back(
@@ -48,7 +54,7 @@ def test_ac2_llim_ac7_a_review_cap_that_is_reached_still_shows_the_kinds_and_wha
     t = {**retry_ticket(tmp_path, "S-2"), "limits": {"review_run_cap_usd": 0.25}}
     child.process(t, registry(ex), MemoryCodeHost())
     spend = summary_of(tmp_path, "S-2")["spend"]
-    assert set(spend) == set(KINDS) and spend["reviews"]["reported"] == pytest.approx(0.20)
+    assert set(spend) == {"reviews"} and spend["reviews"]["reported"] == pytest.approx(0.20)
     held = [r for r in loop_rows(tmp_path, "S-2") if r["kind"] == "review_skipped" and r["reason"] == "budget"]
     assert held  # the cap was reached and still records what it held back
 
@@ -83,7 +89,7 @@ def test_ac2_llim_ac7_an_inline_exit_names_the_loops_spend_only_when_it_is_not_z
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 2, LLIM-AC7, SIL-AC79
     def spend(judges: float, reviews: float = 0.0) -> dict[str, Any]:
         paid = {"judges": judges, "reviews": reviews}
-        return {k: {"reported": paid.get(k, 0.0), "estimated": 0.0} for k in KINDS}
+        return {k: {"reported": v, "estimated": 0.0} for k, v in paid.items() if v > 0}  # as a child writes it
 
     quiet = {"recorded": 0, "filed": 0, "top": [], "review_failed": {}, "sent": [], "waiting": 0, "withheld": 0}
     code, doc, err = inline_exit(repo, monkeypatch, "P-1", {**quiet, "spend": spend(0.30)})

@@ -6,6 +6,8 @@ import dataclasses
 import json
 from pathlib import Path
 
+import pytest
+
 from tempergraph.improve import params
 from tempergraph.settings import config_paths
 from tempergraph.store.layout import home_path, state_root_path
@@ -16,13 +18,17 @@ from .test_loop_report_reads import _thread, run
 def test_llim_ac9_the_suite_names_a_parameter_with_no_kind_no_why_or_a_cap_with_a_value() -> None:  # AC 3; LLIM-AC9
     ok = params.PARAMS["mute.days"]
     assert params.problems(params.PARAMS) == []
-    no_kind = dataclasses.replace(ok, name="x.no_kind", kind="")  # type: ignore[arg-type]
     no_why = dataclasses.replace(ok, name="x.no_why", why="")
     cap_value = dataclasses.replace(ok, name="x.cap_value", kind="cap", value=5)
-    table = {p.name: p for p in (ok, no_kind, no_why, cap_value)}
+    table = {p.name: p for p in (ok, no_why, cap_value)}
     found = " ".join(params.problems(table))
-    assert "x.no_kind" in found and "x.no_why" in found and "x.cap_value" in found
+    assert "x.no_why" in found and "x.cap_value" in found
     assert "mute.days" not in found
+
+
+def test_llim_ac9_a_parameter_written_without_its_kind_cannot_be_built() -> None:  # AC 3; LLIM-AC9
+    with pytest.raises(TypeError):
+        params.Param(name="x.no_kind", value=1, why="a reason")  # type: ignore[call-arg]
 
 
 def _params_of(repo: Path, *argv: str) -> tuple[int, str, str]:

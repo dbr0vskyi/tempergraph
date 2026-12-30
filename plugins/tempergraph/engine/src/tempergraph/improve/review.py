@@ -410,7 +410,7 @@ def _cap(out: dict[str, Any], t: Mapping[str, Any], reason: str, room: float | N
     run_share = limits.get("review_run_share")
     if isinstance(run_share, (int, float)) and not isinstance(run_share, bool):
         share = float(run_share) * float(t.get("run_cost_usd") or 0.0)
-        if share > 0:
+        if share > 0 or run_share == 0:  # a given 0 is a cap of 0, lifted to one review (SRV-B33)
             given.append(share)
     cap = round(min(given), 4) if given else None
     if _mode(t, reason) == "stable":

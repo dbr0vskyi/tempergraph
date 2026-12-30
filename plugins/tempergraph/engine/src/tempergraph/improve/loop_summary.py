@@ -90,10 +90,11 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
     # rows, and the summary holds no member of its own for it
     if undeclared:  # LRF-B20: the reports withheld for a field the list does not declare, held only when any
         out["undeclared_field"] = undeclared
-    if spend is not None:  # LLIM-B7: what the child spent by kind of work, held always for a child's summary
-        out["spend"] = {k: {"reported": round(float((spend.get(k) or {}).get("reported") or 0), 4),
-                            "estimated": round(float((spend.get(k) or {}).get("estimated") or 0), 4)}
-                        for k in SPEND_KINDS}
+    if spend is not None:  # SIL-B66: by kind of work, a kind that cost nothing left out, empty when nothing was spent
+        paid = {k: {"reported": round(float((spend.get(k) or {}).get("reported") or 0), 4),
+                    "estimated": round(float((spend.get(k) or {}).get("estimated") or 0), 4)}
+                for k in SPEND_KINDS}
+        out["spend"] = {k: v for k, v in paid.items() if v["reported"] > 0 or v["estimated"] > 0}
     if notice:
         out["notice"] = notice
     if lens_rows:  # LCR-B8: the cross-run rules' findings of this child, held only when any

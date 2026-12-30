@@ -19,7 +19,7 @@ class Param:
     provenance: Literal["default_no_data", "fitted", "owner_decision"] = "default_no_data"
     source: str = ""
     words: tuple[str, ...] = ()  # a word list parameter: `value` is its length
-    kind: Literal["cap", "threshold"] = "threshold"
+    kind: Literal["cap", "threshold"]  # required: a parameter written without its kind fails (LLIM-B9)
     why: str = ""
 
     def to_json(self) -> dict[str, object]:
