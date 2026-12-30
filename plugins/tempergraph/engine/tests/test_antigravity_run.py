@@ -1,5 +1,5 @@
-"""Whole runs of a unit on `antigravity` through a stand-in `agy` (EAG-AC10, AGO-AC14, BUD-AC15, EAG-AC14, EAG-AC23,
-AGO-AC7, EXI-AC19; AC 5, AC 7).
+"""Whole runs of a unit on `antigravity` through a stand-in `agy` (EAG-AC10, AGO-AC14, BUD-AC15, BUD-AC17, EAG-AC14,
+EAG-AC23, AGO-AC7, EXI-AC19; AC 5, AC 7).
 
 The operator chooses the executor with a flag; the stand-in `tests/fixtures/agy/standin_agy.py` replays a recorded
 stream and sits first on `PATH`; the judge runs on a scripted `claude`. No test starts the real tool.
@@ -17,7 +17,7 @@ import pytest
 
 from tempergraph.constants import ExitCode
 from tempergraph.improve import causes
-from tempergraph.run.runner import RunSettings, start
+from tempergraph.run.runner import RunSettings, resume, start
 from tempergraph.store.layout import run_dir, state_root_path
 
 from .test_antigravity_classify import results_line
@@ -93,6 +93,31 @@ def test_a_spent_allowance_and_an_expired_sign_in_pause_with_no_retry_AGO_AC14_B
     found = {f["cause"] for f in causes.derive(records(repo, "T-1"))}
     assert cause in found
     assert causes.cause_of(cause).side == "host" and causes.cause_of(cause).klass == "infra"
+
+
+def test_a_session_that_ends_in_a_model_error_is_retried_on_agy_BUD_AC17(rig: Rig, repo: Path) -> None:
+    # BUD-B19: the first session ends not ok with `error_kind` model; no setting names another executor to fall back to
+    rig.mp.setenv("STANDIN_AGY_STREAM", str(STANDIN.parent / "observed" / "s08-error-empty-conversation.jsonl"))
+    start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), FLAGS)
+    runs = [r for r in agent_runs(repo, "T-1") if r["session_kind"] in ("step", "retry")]
+    assert (runs[0]["session_kind"], runs[0]["ok"], runs[0]["error_kind"]) == ("step", False, "model")
+    assert "retry" in [r["session_kind"] for r in runs], [r["session_kind"] for r in runs]
+    assert {r["executor"] for r in runs} == {"antigravity"}
+    assert rig.sessions() == len(runs)  # every session of the unit was a process of `agy`
+
+
+def test_a_session_that_ends_with_a_spent_allowance_is_resumed_on_agy_BUD_AC17(rig: Rig, repo: Path) -> None:
+    rig.stream([results_line(7)], exit_code=1)
+    paused = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), FLAGS)
+    assert paused.exit_code is ExitCode.PAUSED, paused.message
+    assert paused.payload["reason"] == "usage_limit" and rig.sessions() == 1
+    rig.stream(text="all fine")  # the allowance is fresh again
+    done = resume(spec_of(), "T-1", repo, claude(judge(MET)), settings=RunSettings(sleep=lambda s: None))
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    runs = [r for r in agent_runs(repo, "T-1") if r["session_kind"] not in ("judge",)]
+    assert len(runs) == 2 and rig.sessions() == 2  # the resumed session started a second process of `agy`
+    assert [r["executor"] for r in runs] == ["antigravity", "antigravity"]
+    assert runs[0]["ok"] is False and runs[1]["ok"] is True
 
 
 def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it_EAG_AC10(rig: Rig, repo: Path) -> None:
