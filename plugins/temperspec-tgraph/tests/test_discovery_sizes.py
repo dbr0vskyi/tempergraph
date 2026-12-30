@@ -4,6 +4,7 @@ not, in one form `<figure> <unit> <within|over> <limit>` (DIS-B5). `AC <n>` are 
 from __future__ import annotations
 
 import importlib
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -116,6 +117,26 @@ def test_a_record_at_and_one_over_ten_kilobytes_reports_its_bytes(tmp_path: Path
     assert res.result != "FAIL", res.evidence
     none = _discovery(_copy(FIXTURE, tmp_path / "none"))  # a run that wrote no record is not measured
     assert [f.status for f in _named(none, "ts-dis-adrlead")] == ["n_a"]
+    # an accepted record (the base holds it) that gained only a pointer line, however large, gets no size finding
+    work = tmp_path / "accepted"
+    work.mkdir()
+    old = "docs/adr/the-older-choice.adr.md"
+    text = ("# The older choice\n\n## Context\n\n" + "x" * 10_500 + "\n\n## Decision\n\nUse the older way.\n")
+    (work / "docs/adr").mkdir(parents=True)
+    (work / old).write_text(text, encoding="utf-8")
+    for args in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "base")):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=work, check=True,
+                       capture_output=True)
+    base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, check=True, capture_output=True,
+                          text=True).stdout.strip()
+    title, rest = text.split("\n", 1)
+    (work / old).write_text(f"{title}\n\nRules now live in `docs/specs/overview.spec.md`.\n{rest}", encoding="utf-8")
+    _copy(FIXTURE, work)
+    ctx = CheckContext(unit="discovery", workdir=work, request={}, artifacts={"discovery": {"handoff": "handoff.md"}},
+                       git=GitFacts(base=base, changed_paths=("handoff.md", old)), allow=SPEC.allow_commands,
+                       out_dir=work.parent / "accepted.out", deadline_at=time.monotonic() + 60)
+    res = run_check(SPEC.units["discovery"].gate, ctx)[0]
+    assert [f.status for f in _named(res, "ts-dis-adrlead")] == ["n_a"]
 
 
 def test_the_helper_writes_one_form_for_every_unit() -> None:
