@@ -127,7 +127,7 @@ def test_the_other_steps_keep_their_rules_and_no_sentence_is_repeated() -> None:
         assert phrase in step11, phrase
 
 
-def test_the_sentence_about_the_judge_is_borne_out_by_its_criterion_and_brief() -> None:  # AC 2, AC 4
+def test_the_sentence_about_the_judge_is_borne_out_by_its_criterion_and_brief() -> None:
     outcome = _norm((ROOT / "outcome.json").read_text(encoding="utf-8"))
     assert ("a scenario carries a value copied from the task or a fixture that could be replaced "
             "by an illustrative one without loss") in outcome
@@ -135,7 +135,7 @@ def test_the_sentence_about_the_judge_is_borne_out_by_its_criterion_and_brief() 
     assert "copies a test fixture into a scenario" in brief
 
 
-def test_each_behaviour_is_defined_once_with_its_criterion_in_a_spec_within_its_limits() -> None:  # DIS-AC1 to DIS-AC4, AC 6
+def test_each_behaviour_is_defined_once_with_its_criterion_in_a_spec_within_its_limits() -> None:  # AC 6
     texts = {f: f.read_text(encoding="utf-8") for f in sorted(SPECS.glob("*.spec.md"))}
     spec = SPECS / "discovery.spec.md"
     for n in range(1, 5):
