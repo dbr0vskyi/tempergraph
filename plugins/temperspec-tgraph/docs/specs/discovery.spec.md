@@ -37,7 +37,7 @@ WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the 
 
 ### DIS-B4 The prompt tells the session to keep a value the capability defines
 
-WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to keep, as the rule states it, each value that the capability itself defines: a limit, a default, a name or a fixed wording that is the rule and not an illustration of it.
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to keep, as the rule states it, each value that the capability itself defines, even when the task gives the same value: a limit, a default, a name or a fixed wording that is the rule and not an illustration of it.
 
 - GIVEN the discovery prompt WHEN it is read THEN it tells the session that a limit, a default, a name or a fixed wording that is the rule stays as the rule states it
 - GIVEN the same prompt WHEN it is read THEN it says that only a value that illustrates a rule is replaced

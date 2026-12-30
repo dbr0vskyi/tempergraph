@@ -27,7 +27,8 @@ SAYS: dict[str, tuple[str, ...]] = {
     "DIS-AC4": ("keep, as the rule states it, each value the capability itself defines",
                 "a limit, a default, a name or a fixed wording that is the rule and not an illustration of it",
                 "only a value that illustrates a rule is replaced",
-                "the limits and defaults that a spec states for a need"),
+                "the limits and defaults that a spec states for a need",
+                "even when the task gives the same value"),
 }
 
 
