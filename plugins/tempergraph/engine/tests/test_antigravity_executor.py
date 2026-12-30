@@ -119,6 +119,39 @@ def test_a_clean_read_only_step_runs_with_the_builders_arguments_and_the_prompt_
     assert (rig.sessions / "k1" / "raw.jsonl").is_file()
 
 
+def test_a_session_and_its_retry_each_record_their_own_usage_and_the_total_is_the_sum_EAD_AC9(
+        rig: Rig, tmp_path: Path):
+    # EAD-AC9: 100 tokens for the session, 40 for its retry, a total of 140; a result with no usage records null
+    def stream(name: str, tokens: int | None) -> Path:
+        body = ""
+        for line in CLEAN.read_text(encoding="utf-8").splitlines():
+            if line.startswith("{") and '"usage"' in line:
+                doc = json.loads(line)
+                holder = doc["result"] if "result" in doc else doc["step_update"]
+                if tokens is None:
+                    del holder["usage"]
+                else:
+                    holder["usage"] = {"input_tokens": tokens, "output_tokens": 0}
+                line = json.dumps(doc)
+            body += line + "\n"
+        path = tmp_path / name
+        path.write_text(body, encoding="utf-8")
+        return path
+
+    ex = rig.executor()
+    rig.stream(stream("first.jsonl", 100))
+    first = ex.run_step(rig.request(session_key="k1", session_dir=rig.sessions / "k1"), EventSink())
+    rig.stream(stream("retry.jsonl", 40))
+    retry = ex.run_step(rig.request(session_key="k1.retry", session_dir=rig.sessions / "k1.retry"), EventSink())
+    assert (first.usage.input_tokens, retry.usage.input_tokens) == (100, 40)
+    assert first.usage.input_tokens + retry.usage.input_tokens == 140
+    rig.stream(stream("none.jsonl", None))
+    bare = ex.run_step(rig.request(session_key="k2", session_dir=rig.sessions / "k2"), EventSink())
+    figures = bare.usage.to_json()
+    assert figures["reported_cost_usd"] is None and figures["estimated_cost_usd"] is None
+    assert not any(v == 0 for v in figures.values() if isinstance(v, int | float) and not isinstance(v, bool)), figures
+
+
 def test_the_effort_is_part_of_the_model_name_passed(rig: Rig):
     # EAG-AC24, EAM-AC3
     from tempergraph.contracts import SessionOptions

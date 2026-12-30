@@ -222,11 +222,12 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
                                         f"executor {ex!r} cannot enforce the step's declared tools"))
         admit = getattr(registry.get(ex), "admit", None)  # optional: an executor that admits only some steps
         if admit is not None:
-            qualified = tuple(a for a in _aliases(st.model) + _aliases(spec.model_profile.get(unit))
-                              if not a.startswith(ex + ":"))
+            opts = st.session_options
             got = admit(tools=tuple(st.tools), commands=tuple(st.commands),
-                        requires_confinement=enforce_tools or strict_permissions, aliases=qualified,
-                        effort=st.session_options.effort if st.session_options is not None else None)
+                        requires_confinement=enforce_tools or strict_permissions,
+                        aliases=tuple(_aliases(st.model) + _aliases(spec.model_profile.get(unit))),
+                        effort=opts.effort if opts is not None else None,
+                        fallback=opts.fallback_alias if opts is not None else None)
             if got.refusal is not None:
                 r = got.refusal
                 rep.refusals.append(Finding(r.word, unit, f"unit {unit!r} on executor {ex!r}: {r.word}: {r.detail}; "

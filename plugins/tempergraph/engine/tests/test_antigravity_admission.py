@@ -5,6 +5,7 @@ Preflight runs against a registry that holds the real executor on the stand-in `
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -57,9 +58,11 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
 
 
 def spec_of(tools: list[str], *, executor: str = "antigravity", model: str | None = "small",
-            effort: str | None = None, judge_executor: str | None = None, commands: list[str] | None = None) -> Any:
+            effort: str | None = None, judge_executor: str | None = None, commands: list[str] | None = None,
+            fallback: str | None = None) -> Any:
+    options = SessionOptions(effort=effort, fallback_alias=fallback) if effort or fallback else None  # type: ignore[arg-type]
     step = Step(prompt="Look at {request}", tools=tools, commands=commands or [], executor=executor, model=model,
-                session_options=SessionOptions(effort=effort) if effort else None,  # type: ignore[arg-type]
+                session_options=options,
                 gate=Gate(judge=Judge(stance="Verify.", executor=judge_executor), criteria=[crit("c1")]))
     return named(Workflow(order=["look"], units={"look": step}, issue_repository="acme/notes",
                           routing=_Routing(description="Look at a file")))
@@ -138,6 +141,50 @@ def test_a_model_the_tool_cannot_run_is_refused_EAD_AC3(rig: Rig, bindings: dict
     msg = refusal(rep, word).message
     assert "look" in msg and "antigravity" in msg and "\n" not in msg
     assert preflight(spec_of(["read"], model="inherit"), rig.registry(**bindings)).ok
+
+
+@pytest.mark.parametrize(("alias", "fallback", "bound", "word", "family"), [
+    ("antigravity:pick", None, "claude-sonnet-x", "model_family", "claude"),
+    ("antigravity:pick", None, "other-1", "model_family", "unknown"),
+    ("small", "antigravity:spare", "claude-sonnet-x", "model_family", "claude"),
+    ("small", "antigravity:spare", "other-1", "model_family", "unknown"),
+    ("antigravity:pick", None, "gemini-9-none", "model_unlisted", None),
+])
+def test_an_alias_and_a_fallback_alias_of_another_family_are_refused_EAM_AC2(
+        rig: Rig, alias: str, fallback: str | None, bound: str, word: str, family: str | None) -> None:
+    name = fallback or alias
+    rep = preflight(spec_of(["read"], model=alias, fallback=fallback), rig.registry(**{name: bound}))
+    assert not rep.ok
+    msg = refusal(rep, word).message
+    assert "\n" not in msg and (family is None or family in msg)
+    listed = preflight(spec_of(["read"], model=alias, fallback=fallback), rig.registry(**{name: "gemini-4-flash-low"}))
+    assert not {"model_family", "model_unlisted"} & set(words(listed))
+    assert fallback is not None or listed.ok  # the executor takes no fallback option: that refusal is its own word
+
+
+def test_the_bindings_file_rows_are_read_and_a_rename_to_a_listed_gemini_name_is_not_refused_EAM_AC2(
+        rig: Rig, tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    (home / "config").mkdir(parents=True)
+    rig.mp.setenv("TEMPERGRAPH_HOME", str(home))
+
+    def registry(row: dict[str, Any]) -> Registry:
+        (home / "config" / "bindings.json").write_text(
+            json.dumps({"schema_version": 1, "bindings": [{"executor": "antigravity", **row}]}), encoding="utf-8")
+        reg = Registry()
+        reg.register(standin("claude"))
+        reg.register(AntigravityExecutor(binary=str(rig.binary), grace_s=1.0))  # no table given: the file is read
+        return reg
+
+    bad = preflight(spec_of(["read"], model="large"), registry({"tiers": {"large": "claude-opus-x"}}))
+    assert "claude" in refusal(bad, "model_family").message
+    odd = preflight(spec_of(["read"], model="antigravity:pick"), registry({"aliases": {"pick": "other-1"}}))
+    assert "unknown" in refusal(odd, "model_family").message
+    renamed = {"tiers": {"large": "gemini-4-flash-high"}, "aliases": {"pick": "gemini-4-flash-low"}}
+    assert preflight(spec_of(["read"], model="large"), registry(renamed)).ok
+    assert preflight(spec_of(["read"], model="antigravity:pick"), registry(renamed)).ok
+    unbound = preflight(spec_of(["read"], model="antigravity:none"), registry(renamed))
+    assert "alias-unbound" in words(unbound)  # a name the table does not hold binds nothing
 
 
 @pytest.mark.parametrize("version", ["1.6.1", "1.6.4"])

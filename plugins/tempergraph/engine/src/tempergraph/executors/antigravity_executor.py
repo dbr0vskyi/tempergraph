@@ -27,6 +27,7 @@ from tempergraph.contracts import (
 from tempergraph.executors import antigravity as agy
 from tempergraph.executors import antigravity_admission as adm
 from tempergraph.executors import antigravity_models as models
+from tempergraph.executors import binding as binding_mod
 from tempergraph.executors.antigravity_command import CommandRefusal, antigravity_command
 from tempergraph.executors.capabilities import ANTIGRAVITY
 from tempergraph.executors.launcher import LaunchSpec, StopRequest, find_program, launch, run_probe
@@ -67,9 +68,10 @@ class AntigravityExecutor:
     name = NAME
 
     def __init__(self, *, binary: str | None = None, bindings: Mapping[str, str] | None = None,
-                 stop: StopRequest | None = None, grace_s: float = 10.0) -> None:
+                 home: Path | None = None, stop: StopRequest | None = None, grace_s: float = 10.0) -> None:
         self._binary = binary
-        self._bindings = dict(bindings or {})
+        self._home = home
+        self._table: dict[str, str] | None = None if bindings is None else dict(bindings)
         self._probe: ProbeReport | None = None
         self.stop = stop
         self.grace_s = grace_s
@@ -78,8 +80,19 @@ class AntigravityExecutor:
 
     # -- declarations ---------------------------------------------------------------------------
 
+    @property
+    def _bindings(self) -> dict[str, str]:
+        """The operator's bindings row for this executor (EXI-B18, EXI-B29): a size alias or an `antigravity:<name>`
+        alias to a model name; read from `bindings.json` on first use unless the constructor was given a table."""
+        if self._table is None:
+            row = binding_mod.load(self._home).for_executor(NAME)
+            self._table = {**row.tiers, **{f"{NAME}:{k}": v for k, v in row.aliases.items()}}
+        return self._table
+
     def capabilities(self) -> Capabilities:
-        return replace(ANTIGRAVITY, version=self._probe.version if self._probe else "")
+        qualified = frozenset(k for k in self._bindings if k.startswith(NAME + ":"))
+        return replace(ANTIGRAVITY, binds_aliases=ANTIGRAVITY.binds_aliases | qualified,
+                       version=self._probe.version if self._probe else "")
 
     def probe(self) -> ProbeReport:
         path = self._binary if self._binary and Path(self._binary).is_file() else find_program(self._binary or BINARY)
@@ -116,10 +129,12 @@ class AntigravityExecutor:
         return adm.probe_refusal(report.reason)
 
     def admit(self, *, tools: tuple[str, ...], commands: tuple[str, ...] = (), requires_confinement: bool = False,
-              aliases: tuple[str, ...] = (), effort: str | None = None) -> adm.Admission:
-        """What preflight reads for a unit on this executor: the first refusal of EAD-B5 or the weaker line (EAD-B6)."""
+              aliases: tuple[str, ...] = (), effort: str | None = None, fallback: str | None = None) -> adm.Admission:
+        """What preflight reads for a unit on this executor: the first refusal of EAD-B5 or the weaker line (EAD-B6);
+        the aliases and the fallback alias are each bound and checked (EAM-B2)."""
         report = self._report()
-        refusal = adm.admit(capabilities=tools, requires_confinement=requires_confinement, aliases=aliases,
+        refusal = adm.admit(capabilities=tools, requires_confinement=requires_confinement,
+                            aliases=(*aliases, *((fallback,) if fallback else ())),
                             effort=effort, listing=tuple(report.facts.get("listing", ())), bindings=self._bindings)
         if refusal is not None:
             return adm.Admission(refusal=refusal)
@@ -144,6 +159,8 @@ class AntigravityExecutor:
         listing = tuple(report.facts.get("listing", ()))
         asked = self._bindings.get(req.alias) or models.default_binding(req.alias)
         passed: str | None = None
+        if asked is None and req.alias != "inherit":  # no row and no default: no model is guessed
+            return _refused(f"alias-unbound: the binding table has no {req.alias!r}")
         if asked is not None:
             effort = req.options.effort
             passed = models.with_effort(asked, effort)
