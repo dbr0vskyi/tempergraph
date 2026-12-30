@@ -284,19 +284,59 @@ def test_ts_code_left_the_code_prompt_says_what_a_command_left_to_the_gate_means
 
 
 def test_ts_code_wait_the_code_prompt_waits_for_its_one_preview_call(tmp_path: Path) -> None:
-    # ts-code-wait, AC 1, AC 2, AC 3
+    # ts-code-wait, AC 1, AC 3
     _prove("ts-code-wait", tmp_path)
     step = _step("code.md", 9)
     whole = " ".join((PROMPTS / "code.md").read_text(encoding="utf-8").split()).lower()
     for phrase in SAYS["ts-code-wait"][1]:
         assert step.count(phrase) == 1, phrase
         assert whole.count(phrase) == 1, phrase
-    # the sentences of step 9 that stay are still there and are not said again
-    for phrase in (SAYS["ts-code-preview"][1][1], SAYS["ts-code-left"][1][1]):
-        assert step.count(phrase) == 1, phrase
-        assert whole.count(phrase) == 1, phrase
     # the prompt names no figure as the timeout of one shell tool
     assert re.search(r"\d\s*(?:s|sec|seconds|ms|milliseconds|min|minutes)\b", whole) is None
+
+
+def test_ts_code_wait_leaves_every_other_rule_of_step_9_as_it_was() -> None:
+    # AC 2, ts-code-once, ts-code-preview, ts-code-left
+    step = _step("code.md", 9)
+    whole = " ".join((PROMPTS / "code.md").read_text(encoding="utf-8").split()).lower()
+    wait = SAYS["ts-code-wait"][1]
+    kept = (
+        "call it once, when nothing is left to change",
+        "the phases' own test runs stay plain commands",
+        "change no file after that run",
+        "checking each fix with only the failing test files as plain commands, then call the preview once more",
+        "reports as left to the gate, or as killed at its limit, is run by the gate after the session",
+        "do not wait for it and do not call the preview again for it",
+        "its failure comes back as the gate's finding",
+    )
+    # (a) each retained rule is said once in step 9 and once in the prompt
+    for phrase in kept:
+        assert step.count(phrase) == 1, phrase
+        assert whole.count(phrase) == 1, phrase
+    # (b) the rules stand in order, with the wait sentences between the first rules and "change no file"
+    ordered = (
+        kept[0],
+        kept[1],
+        wait[0],
+        wait[5],
+        kept[2],
+        kept[3],
+        kept[4],
+        kept[5],
+        kept[6],
+    )
+    positions = [step.find(phrase) for phrase in ordered]
+    assert all(p >= 0 for p in positions), positions
+    assert positions == sorted(set(positions)), positions
+    # (c) the tests_passed hand-over is as it was, outside step 9
+    for sentence in SAYS["ts-code-left"][1][3:]:
+        assert whole.count(sentence) == 1, sentence
+        assert sentence not in step, sentence
+    # (d) the wait rule is in step 9 only: no other step is changed
+    rest = whole.replace(step, "")
+    assert rest != whole
+    for phrase in wait:
+        assert phrase not in rest, phrase
 
 
 def test_ts_code_wait_is_a_row_of_the_code_spec_and_the_spec_is_within_its_budget() -> None:
