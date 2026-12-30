@@ -133,6 +133,7 @@ def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19(ri
 
 
 def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path) -> None:
+    # EXI-AC20: workflow data (a unit's field, the default executor, a manifest) is refused as an unknown executor.
     for spec, words in ((spec_of("antigravity"), []),  # the step's own declaration
                         (spec_of(None, default_executor="antigravity"), []),  # the workflow's (a package's) default
                         (spec_of("claude", profiles={"wf": CHOSEN}), ["--profile", "wf"])):  # a workflow profile
