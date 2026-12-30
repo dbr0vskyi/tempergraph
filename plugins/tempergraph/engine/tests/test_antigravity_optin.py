@@ -136,7 +136,7 @@ def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19(ri
 def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path) -> None:
     # EXI-AC20: workflow data (a unit's field, the default executor, a manifest) is refused as an unknown executor.
     for spec, words in ((spec_of("antigravity"), []),  # the step's own declaration
-                        (spec_of(None, default_executor="antigravity"), []),  # the workflow's (a package manifest's) default
+                        (spec_of(None, default_executor="antigravity"), []),  # the workflow's default executor
                         (spec_of("claude", profiles={"wf": CHOSEN}), ["--profile", "wf"])):  # a workflow profile
         code, doc, _ = cli(repo, spec, "run", "demo", "a.txt", "--check", *words)
         assert code == int(ExitCode.USAGE) and doc["refusals"], words
@@ -144,6 +144,33 @@ def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path)
         out = start(spec, "T-9", {"request": "a.txt"}, repo, claude(),
                     RunSettings(sleep=lambda s: None, profiles=("wf",) if words else None))
         assert out.exit_code is ExitCode.USAGE
+    assert rig.calls() == []
+
+
+def test_a_model_alias_naming_the_executor_is_refused_EXI_AC20(rig: Rig, repo: Path) -> None:
+    # EXI-AC20: an alias in workflow data that names `antigravity` is refused as unknown, and nothing is started
+    spec = spec_of("claude", model_profile={"look": "antigravity"})
+    code, doc, _ = cli(repo, dataclasses.replace(spec, units={"look": dataclasses.replace(
+        spec.units["look"], step=dataclasses.replace(spec.units["look"].step, model=None))}),
+        "run", "demo", "a.txt", "--check")
+    assert code == int(ExitCode.USAGE) and doc["refusals"]
+    assert "antigravity" in json.dumps(doc["refusals"])
+    assert rig.calls() == []
+
+
+def test_a_package_manifests_executor_is_refused_EXI_AC20(rig: Rig, repo: Path, tmp_path: Path) -> None:
+    # EXI-AC20: a package that declares `antigravity` as its executor is workflow data too
+    from tempergraph.package.loader import load_package
+
+    from .fixtures.packages import DECLARATION, minimal_package
+
+    root = minimal_package(tmp_path / "pk", declaration=DECLARATION.replace(
+        "issue_repository=", 'default_executor="antigravity",\n        issue_repository='))
+    spec = load_package(root).spec
+    assert spec.default_executor == "antigravity"
+    code, doc, _ = cli(repo, spec, "run", "demo", "a.txt", "--check")
+    assert code == int(ExitCode.USAGE) and doc["refusals"]
+    assert "antigravity" in json.dumps(doc["refusals"])
     assert rig.calls() == []
 
 
