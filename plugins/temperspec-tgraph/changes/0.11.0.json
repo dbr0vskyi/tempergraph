@@ -310,6 +310,29 @@
       "line": "The code step now waits for its check preview in one call instead of polling it.",
       "group": "Code gate and outcome gate",
       "note": "Step 9 of the code prompt now tells the session to make each call to the check preview with the longest timeout the shell tool allows, to make no other call and write no ARTIFACT line while that call runs, and to leave a call that ended with no result to the gate without repeating it. A poll shows nothing until the check ends, a repeated call starts the check over, and a line written early claims a result the session does not have. The criteria, the judge's briefs and the checks are unchanged."
+    },
+    {
+      "id": "E0.11.0-16",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery check reports each spec's lines and bytes, each behaviour sentence's characters and each decision record's bytes against their limits, within or over, and the discovery prompt tells the session to spend a call only where it adds a fact",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one check report, one prompt, one spec and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "DIS-AC5",
+        "DIS-AC6",
+        "DIS-AC7",
+        "DIS-AC8",
+        "DIS-AC9"
+      ],
+      "line": "The discovery check now reports every size against its limit, and the session spends a call only where it adds a fact.",
+      "group": "Discovery",
+      "note": "The criteria, the judge briefs and every limit are unchanged."
     }
   ],
   "release": {
