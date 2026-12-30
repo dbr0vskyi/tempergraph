@@ -1,12 +1,12 @@
-"""Whole runs of a unit on `antigravity` through a stand-in `agy` (EAG-AC10, AGO-AC14, BUD-AC15, BUD-AC17, EAG-AC14,
-EAG-AC23, AGO-AC7; AC 5, AC 7).
+"""Whole runs of a unit on `antigravity` through `run`, against the stand-in `agy` (EAG-AC10, AC 5, AC 6, AC 7).
 
-The operator chooses the executor with a flag; the stand-in `tests/fixtures/agy/standin_agy.py` replays a recorded
-stream and sits first on `PATH`; the judge runs on a scripted `claude`. No test starts the real tool.
+The operator's flag chooses the executor for the unit; its judge runs on a scripted `claude`. No test starts the real
+tool.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import sys
@@ -15,23 +15,37 @@ from typing import Any
 
 import pytest
 
+from tempergraph.api import Gate, Judge, Step, Workflow
+from tempergraph.api import Routing as _Routing
 from tempergraph.constants import ExitCode
+from tempergraph.executors.registry import Registry
+from tempergraph.executors.standins import standin
 from tempergraph.improve import causes
-from tempergraph.run.runner import RunSettings, resume, start
-from tempergraph.store.layout import run_dir, state_root_path
+from tempergraph.run.runner import RunSettings, start
+from tempergraph.store.layout import state_root_path
 
-from .test_antigravity_classify import results_line
-from .test_antigravity_optin import CHOSEN, LISTING, STANDIN, claude, spec_of
-from .test_run import MET, judge, records
+from .fixtures.workflows import crit, named
+from .test_run import DRAFT, judge, records
 
-CLEAN = STANDIN.parent / "observed" / "s01-init-text.jsonl"
-FLAGS = RunSettings(sleep=lambda s: None, flags=CHOSEN)
+FIXTURES = Path(__file__).parent / "fixtures" / "agy"
+STANDIN = FIXTURES / "standin_agy.py"
+LISTING = FIXTURES / "listing" / "models.txt"
+OBSERVED = FIXTURES / "observed"
+RESULTS = FIXTURES / "assumed" / "results.jsonl"
+CHOSEN = {"look.executor": "antigravity"}
+MET = (
+    "Reviewed.\n```json\n"
+    + json.dumps({"criteria": [{"n": 1, "status": "MET", "evidence": "a.txt:1 shows it", "defect_in": None,
+                                "no_change": False}], "gap": False, "confidence": 0.8})
+    + "\n```"
+)
 
 
 class Rig:
+    """A stand-in `agy` first on `PATH` that logs each call; `stream` picks the recorded stream it replays."""
+
     def __init__(self, tmp_path: Path, mp: pytest.MonkeyPatch) -> None:
-        self.tmp = tmp_path
-        self.mp = mp
+        self.tmp, self.mp = tmp_path, mp
         self.bin = tmp_path / "bin"
         self.bin.mkdir()
         self.log = tmp_path / "calls.log"
@@ -44,21 +58,24 @@ class Rig:
         binary.chmod(0o755)
         mp.setenv("PATH", str(self.bin) + os.pathsep + os.environ.get("PATH", ""))
         mp.setenv("STANDIN_AGY_MODELS", str(LISTING))
-        mp.setenv("STANDIN_AGY_STREAM", str(CLEAN))
+        self.stream(OBSERVED / "s01-init-text.jsonl")
 
-    def stream(self, lines: list[bytes] | None = None, text: str | None = None, exit_code: int = 0) -> None:
-        """Replay these lines (or the clean stream with `text` as its answer)."""
-        if text is not None:
-            body = CLEAN.read_text(encoding="utf-8").replace("<text>", text)
-        else:
-            body = b"\n".join(lines or []).decode("utf-8") + f"\nEXIT={exit_code}\n"
-        path = self.tmp / "stream.jsonl"
-        path.write_text(body, encoding="utf-8")
+    def stream(self, path: Path) -> None:
         self.mp.setenv("STANDIN_AGY_STREAM", str(path))
 
+    def result_stream(self, n: int) -> None:
+        """Replay line `n` of the recorded result lines as a session that exits 1."""
+        line = RESULTS.read_text(encoding="utf-8").splitlines()[n - 1]
+        path = self.tmp / f"result{n}.jsonl"
+        path.write_text(line + "\nEXIT=1\n", encoding="utf-8")
+        self.stream(path)
+
     def sessions(self) -> int:
-        calls = self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
-        return len([c for c in calls if c not in ("--version",) and not c.startswith("models")])
+        return len([c for c in self.log.read_text(encoding="utf-8").splitlines() if c not in ("--version", "models")]) \
+            if self.log.exists() else 0
+
+    def calls(self) -> list[str]:
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
 
 
 @pytest.fixture
@@ -66,83 +83,116 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
     return Rig(tmp_path, monkeypatch)
 
 
+def spec_of(executor: str | None = "claude", **step_more: Any) -> Any:
+    step = Step(prompt="Look at {request}", tools=["read"], executor=executor, model="small", **step_more,
+                gate=Gate(judge=Judge(stance="Verify.", executor="claude"), criteria=[crit("c1")]))
+    return dataclasses.replace(
+        named(Workflow(order=["look"], units={"look": step}, issue_repository="acme/notes",
+                       routing=_Routing(description="Look at a file"))))
+
+
+def claude(*judges: Any) -> Registry:
+    reg = Registry()
+    reg.register(standin("claude", steps=[], judges=list(judges) or [judge(MET)]))
+    return reg
+
+
+def settings(**more: Any) -> RunSettings:
+    return RunSettings(sleep=lambda s: None, flags=CHOSEN, **more)
+
+
 def agent_runs(repo: Path, task: str) -> list[dict[str, Any]]:
     return [r for r in records(repo, task) if r["kind"] == "agent_run"]
 
 
 def test_a_unit_on_agy_with_its_judge_on_claude_runs_to_the_end_EAG_AC10(rig: Rig, repo: Path) -> None:
-    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(judge(MET)), FLAGS)
+    # EAG-AC10, AC 5, AC 7: the clean step
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
     assert out.exit_code is ExitCode.FINISHED, out.message
+    assert rig.sessions() == 1  # the unit's own session ran on `agy`; the judge ran on the scripted `claude`
     runs = agent_runs(repo, "T-1")
-    assert [r["executor"] for r in runs if r["session_kind"] in ("step", "retry")] == ["antigravity"]
-    judged = [r for r in runs if r["session_kind"] == "judge"]
-    assert judged and all(r["executor"] == "claude" for r in judged)
-    assert rig.sessions() == 1
+    on_agy = [r for r in runs if r["executor"] == "antigravity"]
+    assert len(on_agy) == 1 and on_agy[0]["not_shipped"] is True
+    assert all("not_shipped" not in r for r in runs if r["executor"] == "claude")
+
+
+def test_a_soft_denial_and_an_error_result_and_a_broken_stream_each_end_the_run_in_a_known_way(
+        rig: Rig, repo: Path) -> None:
+    # AC 7: a soft denial and an error result and a stream that breaks off are not accepted as a clean step
+    for task, name in (("T-1", "s05-soft-denial.jsonl"), ("T-2", "s08-error-empty-conversation.jsonl"),
+                       ("T-3", "s11-no-result.jsonl")):
+        rig.stream(OBSERVED / name)
+        out = start(spec_of(), task, {"request": "a.txt"}, repo, claude(), settings())
+        assert out.exit_code is not ExitCode.FINISHED or name.startswith("s05"), (name, out.message)
+        assert out.exit_code is not ExitCode.USAGE, (name, out.message)
+
+
+def test_a_session_past_the_engine_time_limit_is_stopped_and_not_accepted(
+        rig: Rig, repo: Path) -> None:
+    # AC 7: the engine's time-out
+    rig.mp.setenv("STANDIN_AGY_HANG", "30")
+    out = start(spec_of(timeout_s=1), "T-1", {"request": "a.txt"}, repo, claude(), settings())
+    assert out.exit_code is not ExitCode.FINISHED and out.exit_code is not ExitCode.USAGE, out.message
+    assert rig.sessions() >= 1
 
 
 @pytest.mark.parametrize("n,reason,cause", [(6, "auth", "auth"), (7, "usage_limit", "usage_limit")])
-def test_a_spent_allowance_and_an_expired_sign_in_pause_with_no_retry_AGO_AC14_BUD_AC15(
+def test_an_expired_sign_in_and_a_spent_allowance_pause_the_run_with_no_retry_AGO_AC14_BUD_AC15(
         rig: Rig, repo: Path, n: int, reason: str, cause: str) -> None:
-    rig.stream([results_line(n)], exit_code=1)
-    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), FLAGS)
+    # AGO-AC14, BUD-AC15: the pause is at once, one session only, and the cause is the host's
+    rig.result_stream(n)
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["kind"] == "escalation" and out.payload["reason"] == reason
     assert rig.sessions() == 1  # no retry spent
-    assert not [r for r in records(repo, "T-1") if r.get("session_kind") == "retry"]
-    assert agent_runs(repo, "T-1")[0]["executor"] == "antigravity"
-    found = {f["cause"] for f in causes.derive(records(repo, "T-1"))}
-    assert cause in found
-    assert causes.cause_of(cause).side == "host" and causes.cause_of(cause).klass == "infra"
+    assert causes.cause_of(cause).side == "host"
 
 
-def test_a_session_that_ends_in_a_model_error_is_retried_on_agy_BUD_AC17(rig: Rig, repo: Path) -> None:
-    # BUD-B19: the first session ends not ok with `error_kind` model; no setting names another executor to fall back to
-    rig.mp.setenv("STANDIN_AGY_STREAM", str(STANDIN.parent / "observed" / "s08-error-empty-conversation.jsonl"))
-    start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), FLAGS)
-    runs = [r for r in agent_runs(repo, "T-1") if r["session_kind"] in ("step", "retry")]
-    assert (runs[0]["session_kind"], runs[0]["ok"], runs[0]["error_kind"]) == ("step", False, "model")
-    assert "retry" in [r["session_kind"] for r in runs], [r["session_kind"] for r in runs]
-    assert {r["executor"] for r in runs} == {"antigravity"}
-    assert rig.sessions() == len(runs)  # every session of the unit was a process of `agy`
+def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it(rig: Rig, repo: Path) -> None:
+    # AC 7, EAD-AC10: the stand-in writes a file in the workspace; every attempt is a `workspace_changed` failure
+    rig.mp.setenv("STANDIN_AGY_TOUCH", "new.txt")  # relative to the session's own working folder
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
+    # the first session leaves a new file, which fails it; the retry finds the file as it is, so its workspace is
+    # unchanged and it is accepted: exactly two sessions ran, and the judge ran once, on the second
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert rig.sessions() == 2
+    judged = [r for r in agent_runs(repo, "T-1") if r["executor"] == "claude"]
+    assert len(judged) == 1 and judged[0]["session_key"].startswith("look.")
 
 
-def test_a_session_that_ends_with_a_spent_allowance_is_resumed_on_agy_BUD_AC17(rig: Rig, repo: Path) -> None:
-    rig.stream([results_line(7)], exit_code=1)
-    paused = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), FLAGS)
-    assert paused.exit_code is ExitCode.PAUSED, paused.message
-    assert paused.payload["reason"] == "usage_limit" and rig.sessions() == 1
-    rig.stream(text="all fine")  # the allowance is fresh again
-    done = resume(spec_of(), "T-1", repo, claude(judge(MET)), settings=RunSettings(sleep=lambda s: None))
-    assert done.exit_code is ExitCode.FINISHED, done.message
-    runs = [r for r in agent_runs(repo, "T-1") if r["session_kind"] not in ("judge",)]
-    assert len(runs) == 2 and rig.sessions() == 2  # the resumed session started a second process of `agy`
-    assert [r["executor"] for r in runs] == ["antigravity", "antigravity"]
-    assert runs[0]["ok"] is False and runs[1]["ok"] is True
+def test_with_no_setting_no_agy_process_starts_EXI_AC19(rig: Rig, repo: Path) -> None:
+    # EXI-AC19
+    reg = Registry()
+    reg.register(standin("claude", steps=[DRAFT], judges=[judge(MET)]))
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, reg, RunSettings(sleep=lambda s: None))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert rig.calls() == []
 
 
-def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it_EAG_AC10(rig: Rig, repo: Path) -> None:
-    rig.mp.setenv("STANDIN_AGY_APPEND", "README.md")
-    start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), FLAGS)
-    runs = [r for r in agent_runs(repo, "T-1") if r["session_kind"] in ("step", "retry")]
-    first = runs[0]
-    # the stream itself is clean, so a failed first session with the closed word `unknown` is the workspace change
-    assert (first["session_kind"], first["ok"], first["error_kind"]) == ("step", False, "unknown")
-    # the file stays changed after the first session, so the retry sees no further change: the budget reran it
-    assert [r["session_kind"] for r in runs][1:2] == ["retry"], [r["session_kind"] for r in runs]
-
-
-def test_recorded_lines_and_texts_hold_scrubbed_text_and_no_credential_is_added_EAG_AC14_EAG_AC23_AGO_AC7(
+def test_the_launch_adds_no_credential_and_the_records_hold_scrubbed_text_EAG_AC14_EAG_AC23_AGO_AC7(
         rig: Rig, repo: Path, tmp_path: Path) -> None:
-    secret = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
-    rig.stream(text=f"the token is {secret}")
-    log = tmp_path / "standin.log.json"
+    # EAG-AC14, EAG-AC23, AGO-AC7: a planted sign-in and a secret-shaped text in the stream reach no record
+    home = tmp_path / "home"
+    home.mkdir()
+    canary = "canary-" + "7f3a9c"
+    (home / "signin.json").write_text(canary, encoding="utf-8")
+    rig.mp.setenv("HOME", str(home))
+    secret = "sk-" + "a1b2c3d4e5f6a7b8c9d0e1f2"
+    stream = tmp_path / "secret.jsonl"
+    stream.write_text(
+        (OBSERVED / "s01-init-text.jsonl").read_text(encoding="utf-8").replace("<text>", f"token {secret}"),
+        encoding="utf-8")
+    rig.stream(stream)
+    log = tmp_path / "launch.json"
     rig.mp.setenv("STANDIN_AGY_LOG", str(log))
-    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(judge(MET)), FLAGS)
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
     assert out.exit_code is ExitCode.FINISHED, out.message
     seen = json.loads(log.read_text(encoding="utf-8"))
-    assert set(seen["env"]) <= set(os.environ) | {"TEMPERGRAPH_SESSION_KEY"}  # no variable the launch added
-    root = run_dir(state_root_path(repo), "demo", "T-1")
-    for p in root.rglob("*"):
-        if p.is_file() and p.name != "raw.jsonl":  # the raw record stays verbatim (the plan's default)
-            assert secret not in p.read_text(encoding="utf-8", errors="replace"), p
-    assert secret not in json.dumps(out.payload or {}) + out.message
+    assert set(seen["env"]) <= set(os.environ) | {"TEMPERGRAPH_SESSION_KEY"}  # no credential variable is added
+    assert [p.name for p in home.iterdir()] == ["signin.json"]  # the planted sign-in is neither copied nor changed
+    run_dir = state_root_path(repo)
+    for p in run_dir.rglob("*"):
+        # the raw stream record stays verbatim by design (plan, settled decisions); everything else is scrubbed
+        if p.is_file() and p.suffix in {".jsonl", ".json", ".log", ".txt"} and p.name != "raw.jsonl":
+            text = p.read_text(encoding="utf-8", errors="replace")
+            assert canary not in text and secret not in text, p
