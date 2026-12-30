@@ -384,15 +384,23 @@ def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
     found = [_find("fail", criterion, p, "the hand-off lists this spec but the file does not exist",
                    "write the spec or drop it from the list") for p in gone]
     over: list[CheckFinding] = []
+    within: list[CheckFinding] = []
     index = _definitions(ctx, have) if have else {}
     for path in have:
         # An id a split moved is defined in another file; the parser reads it there, whatever the run's history.
         elsewhere = {i: [f for f in files if f != path] for i, files in index.items() if any(f != path for f in files)}
         spec = fmt.parse_spec(_read_path(ctx, path) or "", elsewhere)
         if budget_criterion:
-            figures = _over_budget(ctx, path, spec.lines)
-            if figures:
-                over.append(_find("fail", budget_criterion, path, "; ".join(figures), "split the spec by capability"))
+            try:
+                size = (Path(ctx.workdir) / path).stat().st_size
+            except OSError:
+                size = 0
+            said = (f"{fmt.size_line(spec.lines, 'lines', fmt.SPEC_CAP_LINES)}; "
+                    f"{fmt.size_line(size, 'bytes', fmt.SPEC_CAP_BYTES)}")
+            if spec.lines > fmt.SPEC_CAP_LINES or size > fmt.SPEC_CAP_BYTES:
+                over.append(_find("fail", budget_criterion, path, said, "split the spec by capability"))
+            else:
+                within.append(_find("pass", budget_criterion, path, said))
         elif spec.lines > fmt.SPEC_CAP_LINES:
             over.append(_find("fail", cap_criterion or criterion, path,
                               f"{spec.lines} lines, over the cap of {fmt.SPEC_CAP_LINES}",
@@ -404,8 +412,7 @@ def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
     if not any(f.status == "fail" for f in found):
         found.append(_ok(criterion) if have else _find("n_a", criterion, message="the run edited no spec"))
     if budget_criterion:
-        found += over or ([_ok(budget_criterion)] if have else [
-            _find("n_a", budget_criterion, message="the run edited no spec")])
+        found += (over + within) or [_find("n_a", budget_criterion, message="the run edited no spec")]
     elif cap_criterion:
         found += over or [_ok(cap_criterion)]
     else:
@@ -1527,6 +1534,7 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[Check
               "renamed it", FIX_BODY) for p in records if p not in have and p in accepted]
     form: list[CheckFinding] = []
     leads: list[CheckFinding] = []
+    sizes: list[CheckFinding] = []
     read = 0
     for path, text in texts:
         if path in accepted:
@@ -1540,11 +1548,14 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[Check
         fails, said = fmt.decision_problems(text)
         form += [_find("fail", form_id, f"{path}:{n}", msg, fix) for n, msg, fix in fails[:LITERAL_MAX]]
         leads += [_find("maybe", lead_id, f"{path}:{n}", msg, fix) for n, msg, fix in said[:LITERAL_MAX]]
+        size = len(text.encode("utf-8"))
+        if size <= fmt.DECISION_CAP_BYTES:  # an over-size record's size is the lead `decision_problems` gave
+            sizes.append(_find("pass", lead_id, path, fmt.size_line(size, "bytes", fmt.DECISION_CAP_BYTES)))
     out: list[CheckFinding] = []
     out += (body or [_ok(body_id)]) if accepted else [
         _find("n_a", body_id, message="the step changed no decision record the base commit holds as accepted")]
     if read:
-        out += (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
+        out += (form or [_ok(form_id)]) + leads + sizes
     else:
         out += [_find("n_a", c, message="the step created or changed no decision record") for c in (form_id, lead_id)]
     return out
