@@ -333,6 +333,38 @@
       "line": "The discovery check now reports every size against its limit, and the session spends a call only where it adds a fact.",
       "group": "Discovery",
       "note": "The criteria, the judge briefs and every limit are unchanged."
+    },
+    {
+      "id": "E0.11.0-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the plan prompt tells the session to size the plan before it reads code, to read by one range or search without repeating a search, and on a trip back to start from the reason of the visit",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "PLN-AC1",
+        "PLN-AC2",
+        "PLN-AC3",
+        "PLN-AC4",
+        "PLN-AC5",
+        "PLN-AC6",
+        "PLN-AC7",
+        "PLN-AC8",
+        "PLN-AC9",
+        "PLN-AC10",
+        "PLN-AC11",
+        "PLN-AC12",
+        "PLN-AC13",
+        "PLN-AC14"
+      ],
+      "line": "The plan step now sizes the plan before it reads code and reads by search and range, so planning costs less context.",
+      "group": "Plan",
+      "note": "The criteria, the judge briefs and the plan checks are unchanged."
     }
   ],
   "release": {
