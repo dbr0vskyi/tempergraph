@@ -335,11 +335,14 @@ def test_the_check_output_holds_the_weaker_line_for_a_unit_on_antigravity_and_no
     assert code == 0 and weaker_warnings(doc) == [], (doc, err)
 
 
-# -- the change note (EAD-AC1, AC 8) ----------------------------------------------------------------------------------
+# -- the change note (AC 8, AC 9) -------------------------------------------------------------------------------------
 
 
-def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_AC1_AC_8_AC_9() -> None:
-    # AC 8: the operator-facing note an entry gives.  AC 9: each changed behaviour names the criterion ids a test decides.
+def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_AC_8_AC_9() -> None:
+    # AC 8: the operator-facing note an entry gives.  AC 9: each changed behaviour names the criterion ids a test decides,
+    # and each of those ids is a criterion some spec of the engine defines.
+    import re
+
     from tempergraph.package.changelog import entries_between, entry_problems
 
     mine = [e for e in entries_between(None) if {"EXI-AC19", "EAD-AC1", "EAD-AC10", "EAM-AC1"} <= set(e.get("proof") or [])]
@@ -348,4 +351,6 @@ def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_
     assert entry_problems(entry) == []
     assert (entry["kind"], entry["audience"]) == ("behaviour", "operator")
     assert 0 < len(entry["line"].split()) <= 25
-    assert all(isinstance(c, str) and "-AC" in c for c in entry["proof"])  # AC 9: criterion ids in the proof list
+    specs = Path(__file__).resolve().parents[2] / "docs" / "specs"
+    defined = {m for f in specs.glob("*.spec.md") for m in re.findall(r"^- ([A-Z]+-AC\d+)\b", f.read_text(), re.M)}
+    assert entry["proof"] and set(entry["proof"]) <= defined, sorted(set(entry["proof"]) - defined)  # AC 9
