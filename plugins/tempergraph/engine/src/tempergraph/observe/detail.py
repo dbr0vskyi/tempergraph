@@ -323,7 +323,7 @@ class _Fold:
             att["check"] = {"result": r.get("result"), "environmental": r.get("environmental"),
                             "duration_s": r.get("duration_s"), "output_path": r.get("output_path"),
                             "evidence": _text(r.get("evidence"), EVIDENCE_CLIP)}
-            for key in ("commands", "command_count", "command_digest"):
+            for key in ("commands", "command_count", "command_digest", "evidence_omitted"):
                 if key in r:
                     att["check"][key] = r[key]
 
