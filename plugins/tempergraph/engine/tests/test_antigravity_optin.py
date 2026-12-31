@@ -363,3 +363,4 @@ def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_
     assert entry_problems(entry) == []
     assert (entry["kind"], entry["audience"]) == ("behaviour", "operator")
     assert 0 < len(entry["line"].split()) <= 25
+    assert entry["migrate"]["action"] in {"transform", "assisted", "owner", "none"}  # the entry states its action

@@ -64,7 +64,7 @@ Phase runs (plain commands, the test files each phase's rows name):
 - phase 4: `test_antigravity_admission.py` and `test_antigravity_detail.py` passed (24 tests); `ruff check` clean on the changed files
 - phase 5: `test_antigravity_optin.py` and `test_antigravity_containment.py` passed (20 tests)
 - phase 6: `test_antigravity_run.py` and `test_antigravity_gate.py` passed (20 tests)
-- phase 7: `test_antigravity_optin.py` passed (17 tests)
+- phase 7: `test_antigravity_optin.py` passed (the change-note test now also asserts the entry's `migrate` action is one of the four words)
 
 The plan's verification commands (`python -m pytest`, `ruff check src tests`, `mypy`, `python .github/check-versions.py --base origin/main --head HEAD`) run once through the engine's preview at the end of this visit; the gate runs them itself.
 
