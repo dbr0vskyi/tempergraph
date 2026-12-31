@@ -94,6 +94,14 @@ WHEN a proposal is recorded THE engine SHALL put in its record `rules_version`, 
 - GIVEN a proposer whose prompt stated version 3 WHEN its proposal is recorded THEN the record holds `rules_version` 3
 - GIVEN a person's patch recorded while version 3 is in force WHEN the proposal is recorded THEN the record holds `rules_version` 3
 
+### PBR-B11 With no recorded cause the change is for the cluster's own cause
+
+WHEN the engine says in the proposer's prompt that no cause is recorded (PBR-B4) THE engine SHALL state in it that the proposer changes the package for the cause that PBR-B1 states and for no other cause, or makes no change.
+
+- GIVEN a cluster of the cause `a:1` whose newest analysis is `refused` WHEN the proposer starts THEN its prompt says that no cause is recorded and that a change is for `a:1` and for no other cause, or none
+- GIVEN a cluster of the cause `a:1` with no analysis record and a member run that kept a review observation of the category `b` at the cluster's unit WHEN the proposer starts THEN its prompt holds the observation as data and says that a change is for `a:1` and for no other cause, or none
+- GIVEN a cluster whose newest analysis is `no_cause_found` WHEN the proposer starts THEN its prompt says that no cause is recorded and that a change is for the cluster's cause and for no other, or none
+
 ## Acceptance criteria
 
 - PBR-AC1 (PBR-B1): The prompt a scripted proposer receives for a fixture cluster states its cause, side, unit, number of runs, number of distinct requests and repeat cost
@@ -103,3 +111,4 @@ WHEN a proposal is recorded THE engine SHALL put in its record `rules_version`, 
 - PBR-AC5 (PBR-B7, PBR-B8): Against a record of two candidates, a scripted proposer whose reply writes the line with a full stop after the number, inside markdown emphasis, indented, in lower case, with a list mark and `#`, or with text after the number each leaves a record with `candidate` 2 and no `candidate_unstated` refusal; `none` in another letter case inside emphasis leaves `candidate` null with its reason; a line with no number, two lines naming candidates 1 and 2, and one line naming both each leave a record `refused` with `candidate_unstated` that started no judge session
 - PBR-AC6 (PBR-B9): The prompt that a scripted proposer receives for a fixture cluster of the producer side and for one of the grader side each holds the rendering of the set in force: its version and the id and sentence of each rule
 - PBR-AC7 (PBR-B10): A proposal recorded from a scripted proposer's reply and one recorded from a person's patch each hold `rules_version` equal to the version in force, and the first equals the version that its prompt stated
+- PBR-AC8 (PBR-B11): For a fixture cluster of the cause `a:1` whose newest analysis is `refused`, with a member run that kept a review note at the cluster's unit and one at another unit, the prompt a scripted proposer receives says that no cause is recorded, names `a:1`, says that a change is for it and for no other cause, or none, and holds the first note as data and no text of the second; a cluster with no analysis record and one whose newest record is `no_cause_found` get the same statement
