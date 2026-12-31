@@ -464,8 +464,8 @@ def test_a_row_whose_mark_is_kept_asks_for_no_opening(tmp_path: Path, monkeypatc
 
 
 def _code(work: Path, session: list[dict[str, Any]] | None, edit: dict[str, str] | None = None,
-          preview: bool = False) -> tuple[Any, list[Any]]:
-    ctx = ctx_for("code", work, session, preview=preview)
+          preview: bool = False, visit_session: Any = "same") -> tuple[Any, list[Any]]:
+    ctx = ctx_for("code", work, session, preview=preview, visit_session=visit_session)
     plan = work / "phases.md"
     text = plan.read_text()
     for old, new in (edit or {}).items():
@@ -492,7 +492,21 @@ def test_a_phase_whose_source_is_changed_before_its_test_is_written_fails_naming
            call("write", "tests/test_b.py")]
     res, found = _code(tmp_path / "b", bad, OWN_FILES)
     assert [(f.status, f.place) for f in found] == [("fail", "phase 2")] and res.result == "FAIL"
-    assert "src/b.py" not in found[0].message and "src/b.py" not in found[0].fix  # names the phase only
+    # AC 5: the finding names the first source file changed before the test file
+    assert "src/b.py" in found[0].message or "src/b.py" in found[0].fix
+    assert "phase 2" in found[0].message
+
+
+def test_a_retry_attempt_that_edits_the_test_before_the_source_passes(tmp_path: Path) -> None:
+    # SRC-AC21, AC 2 (SRC-B16, SRC-B6): an earlier attempt of the visit wrote the phase's test file
+    earlier = [*RULES_READ, call("write", "tests/test_b.py"), call("edit", "src/b.py")]
+    good = [*RULES_READ, call("edit", "tests/test_b.py"), call("edit", "src/b.py")]
+    _, found = _code(tmp_path / "a", good, OWN_FILES, visit_session=[*earlier, *good])
+    assert [f.status for f in found] == ["pass"]
+    bad = [*RULES_READ, call("edit", "src/b.py"), call("edit", "tests/test_b.py")]
+    _, found = _code(tmp_path / "b", bad, OWN_FILES, visit_session=[*earlier, *bad])
+    assert [(f.status, f.place) for f in found] == [("fail", "phase 2")]
+    assert "src/b.py" in found[0].message or "src/b.py" in found[0].fix
 
 
 def test_what_counts_for_a_phase_and_what_does_not(tmp_path: Path) -> None:  # AC 4, SRC-AC9 (SRC-B6)

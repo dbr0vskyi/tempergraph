@@ -67,8 +67,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 2.1 | test | R3, R7 | `plugins/temperspec-tgraph/tests/test_session_record_checks.py` | SRC-AC21, SRC-AC8, AC 2, AC 5 | Give the `_code` helper an optional `visit_session` beside `session`. Add a test carrying `SRC-AC21, AC 2` in which an earlier attempt of the visit wrote a phase's test file and the checked session edits the test file before the source (pass) and a second case where it edits the source first (fail). Change the assertion at line 495 so the finding of `ts-code-order` names the first source file changed before its test file (`src/b.py`) in its message or fix, and carry `AC 5` | | |
-| 2.2 | code | R7 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | In `_test_first`, name the first source file of the phase changed before the phase's first test write in the message and the fix of the failing finding, keeping the phase label, so the code check and the phase check (`ts-phs-order`) both name it; update the docstring | | |
+| 2.1 | test | R3, R7 | `plugins/temperspec-tgraph/tests/test_session_record_checks.py` | SRC-AC21, SRC-AC8, AC 2, AC 5 | Give the `_code` helper an optional `visit_session` beside `session`. Add a test carrying `SRC-AC21, AC 2` in which an earlier attempt of the visit wrote a phase's test file and the checked session edits the test file before the source (pass) and a second case where it edits the source first (fail). Change the assertion at line 495 so the finding of `ts-code-order` names the first source file changed before its test file (`src/b.py`) in its message or fix, and carry `AC 5` | ✓ 2026-12-31 | |
+| 2.2 | code | R7 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | In `_test_first`, name the first source file of the phase changed before the phase's first test write in the message and the fix of the failing finding, keeping the phase label, so the code check and the phase check (`ts-phs-order`) both name it; update the docstring | ✓ 2026-12-31 | |
 
 ### Phase 3: The naming finding says which condition failed
 

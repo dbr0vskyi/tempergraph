@@ -227,7 +227,8 @@ def _phase_label(heading: str) -> str:
 def _test_first(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
     """ts-code-order: a phase's source files are not changed before its test files are first written (SRC-B6). A file
     counts for the first phase that names it; a phase is measured only when the record writes a test file of the
-    phase; `docs` and `chore` rows count for no phase; a call that ended with an error is not a change."""
+    phase; `docs` and `chore` rows count for no phase; a call that ended with an error is not a change. A failing
+    finding names the phase and the first source file changed before the phase's first test write."""
     if _quick(ctx) is not None:
         return [_find("n_a", criterion, message="the quick lane has no phases")]
     calls = _record(ctx)
@@ -246,11 +247,12 @@ def _test_first(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
         source = {_norm(r.file) for r in plan.rows if r.phase == phase and r.kind == "code" and r.file
                   and owner.get(_norm(r.file)) == phase} - tests
         written = [i for i, path in changes if path in tests]
-        if written and any(i < min(written) for i, path in changes if path in source):
+        early = [path for i, path in changes if written and path in source and i < min(written)]
+        if early:
             found.append(_find("fail", criterion, _phase_label(phase),
-                               f"{_phase_label(phase)}: a source file of the phase was changed before its test file "
-                               "was first written", "write the phase's tests first, see them fail, then change the "
-                               "source"))
+                               f"{_phase_label(phase)}: the source file `{early[0]}` was changed before the phase's "
+                               "test file was first written", f"write the phase's tests first, see them fail, then "
+                               f"change the source; `{early[0]}` was the first source file changed"))
     return found or [_ok(criterion)]
 
 
