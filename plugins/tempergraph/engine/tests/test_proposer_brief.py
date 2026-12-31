@@ -298,7 +298,7 @@ def test_with_no_recorded_cause_a_change_is_for_the_clusters_own_cause_or_none_p
     before = prp.brief_version()
     for state in ("none", "refused", "no_cause_found"):
         if state != "none":
-            put(root, f"a-{state}", "2026-12-0%dT00:00:00Z" % (2 if state == "refused" else 3), state=state)
+            put(root, f"a-{state}", f"2026-12-0{2 if state == 'refused' else 3}T00:00:00Z", state=state)
         seen: list[str] = []
         assert prp.propose(root, load(pkg), cluster, spying_ex(seen))["state"] == "drafted", state
         (prompt,) = seen

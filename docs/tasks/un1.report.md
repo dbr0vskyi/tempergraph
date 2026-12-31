@@ -1,0 +1,27 @@
+# Code report: un1
+
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_diagnosis.py::test_record_holds_reason_and_no_text_cad_ac2` |
+| AC 2 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_diagnosis.py::test_reasons_and_fields_cad_ac1` |
+| AC 3 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_cli.py::test_analyses_counts_by_cause_kind_cad_ac5` |
+| AC 4 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_diagnosis.py::test_second_session_cad_ac3` |
+| AC 5 | done | `plugins/tempergraph/engine/tests/test_cause_analysis.py::test_refusal_order_and_one_reask_hold_can_ac8` |
+| AC 6 | done | `plugins/tempergraph/engine/tests/test_proposer_brief.py::test_with_no_recorded_cause_a_change_is_for_the_clusters_own_cause_or_none_pbr_ac8` |
+| AC 7 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_cli.py::test_author_is_read_from_the_caller_cad_ac4` |
+| AC 8 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_diagnosis.py::test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5` |
+
+## Verification
+
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_cause_analysis.py tests/test_cause_analysis_cli.py tests/test_cause_analysis_diagnosis.py tests/test_analysis_case_isolation.py tests/test_gate_judgement_files.py tests/test_loop_analysis_result.py tests/test_defect_records_finding.py tests/test_cause_rates_cli.py tests/test_improve_reads_once.py tests/test_proposals.py tests/test_proposer_brief.py tests/test_loop_own_proposals.py tests/test_claude_executor.py`: the phases' own runs of `test_cause_analysis.py`, `test_cause_analysis_cli.py`, `test_cause_analysis_diagnosis.py`, `test_proposals.py` and `test_proposer_brief.py` passed; the full command is run by the preview and the gate.
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_spec_form.py ... tests/test_provenance.py` (second list of the plan): run by the preview and the gate.
+- `cd plugins/tempergraph/engine && ruff check src tests`: run by the preview and the gate.
+- `cd plugins/tempergraph/engine && mypy`: run by the preview and the gate.
+
+## Deviations
+
+- None in the rows: every row of the plan carries its mark and its change is in its file.
+- The plan is inconsistent with itself in two places, both left as written (the code step edits no plan text): row 3.2 and the plan's hand-off section (the line on tests that pin old shapes) say `no_cause_sentence(None)` in `tests/test_proposals.py` "stays true", while row 3.5 changes that expectation to `no_cause_sentence(None, CLUSTER["cause"])`. Row 3.5 is the one built, because criterion 6 changes the proposer's prompt with no cause recorded.
+- Specs outside the plan's front matter: this visit read none beyond the plan's own list (`proposal-case-isolation.spec.md` and `loop-analysis-result.spec.md` are named in the plan's hand-off section as read and unchanged).
