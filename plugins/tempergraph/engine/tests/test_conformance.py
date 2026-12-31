@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -127,9 +126,8 @@ def test_timeout_and_signal_kill_the_tree(name: str, tmp_path: Path) -> None:
         stop = StopRequest()
         ex = CliStandin(DECLARED[name], scenario(tmp_path, {"grandchild": str(pid), "lines": [S.init()],
                                                             "hang": 60, "ignore_term": True}), stop=stop)
-        if how == "signal":
-            threading.Timer(0.5, stop.request, args=("signal",)).start()
-        res = ex.run_step(request(tmp_path, timeout_s=1 if how == "timeout" else 30), EventSink())
+        sink = S.StopOnFirstEvent(lambda stop=stop: stop.request("signal")) if how == "signal" else EventSink()
+        res = ex.run_step(request(tmp_path, timeout_s=1 if how == "timeout" else 30), sink)
         assert res.partial and not res.ok
         assert res.timed_out is (how == "timeout")
         time.sleep(0.2)

@@ -166,8 +166,7 @@ def test_graceful_stop_session_ends_by_itself(tmp_path: Path, monkeypatch: pytes
 def test_graceful_stop_still_running_is_killed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     stop = StopRequest()
     spec = spec_for(monkeypatch, tmp_path, {"lines": [S.init()], "hang": 60, "ignore_term": True}, grace_s=0.5)
-    threading.Timer(0.3, stop.request).start()
-    out = launch(spec, parse_line, EventSink(), stop=stop)
+    out = launch(spec, parse_line, S.StopOnFirstEvent(stop.request), stop=stop)  # the stand-in ignores SIGTERM by now
     assert out.stop_reason == "stop" and out.killed  # EXI-B15 second row
 
 

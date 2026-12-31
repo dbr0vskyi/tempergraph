@@ -93,30 +93,6 @@ def test_a_reading_step_is_admitted_EAD_AC1(rig: Rig, tools: list[str]) -> None:
     assert not rig.log.exists()  # no session was started
 
 
-@pytest.mark.parametrize(("tools", "word", "named_tool"), [
-    (["read", "edit"], "not_read_only", "edit"), (["write"], "not_read_only", "write"),
-    (["read", "shell"], "not_read_only", "shell"),
-    (["subagent"], "capability_unmapped", "subagent"), (["skill:p:x"], "capability_unmapped", "skill:p:x"),
-    (["mcp:srv"], "capability_unmapped", "mcp:srv"),
-])
-def test_a_writing_or_unmapped_capability_is_refused_with_one_line_EAD_AC1_EAD_AC3(
-        rig: Rig, tools: list[str], word: str, named_tool: str) -> None:
-    rep = preflight(spec_of(tools, commands=["pytest"] if "shell" in tools else None), rig.registry())
-    assert not rep.ok
-    msg = refusal(rep, word).message
-    assert "look" in msg and "antigravity" in msg and named_tool in msg and "\n" not in msg
-    assert not rig.log.exists()
-
-
-def test_a_confinement_requirement_is_refused_and_none_is_not_EAD_AC2_EAD_AC3(rig: Rig) -> None:
-    # EAD-AC2
-    for tools in (["read"], ["web_fetch"]):  # also a step that declares none of edit, write, shell
-        rep = preflight(spec_of(tools), rig.registry(), enforce_tools=True)
-        assert "confinement_unavailable" in words(rep)
-        assert "\n" not in refusal(rep, "confinement_unavailable").message
-    assert "confinement_unavailable" not in words(preflight(spec_of(["read"]), rig.registry()))
-
-
 def test_a_judge_on_antigravity_is_refused_EAD_AC3(rig: Rig) -> None:
     # EAD-AC3
     rep = preflight(spec_of(["read"], judge_executor="antigravity"), rig.registry())
@@ -133,19 +109,6 @@ def test_a_missing_tool_and_a_signed_out_tool_are_refused_EAD_AC3(rig: Rig) -> N
     rig.mp.setenv("STANDIN_AGY_SIGNED_OUT", "1")
     out = preflight(spec_of(["read"]), rig.registry())
     assert "signed_out" in words(out) and "\n" not in refusal(out, "signed_out").message
-
-
-@pytest.mark.parametrize(("bindings", "effort", "word"), [
-    ({"small": "claude-sonnet-x"}, None, "model_family"), ({"small": "other-1"}, None, "model_family"),
-    ({"small": "gemini-9-none"}, None, "model_unlisted"), ({}, "max", "effort_unlisted"),
-])
-def test_a_model_the_tool_cannot_run_is_refused_EAD_AC3(rig: Rig, bindings: dict[str, str], effort: str | None,
-                                                         word: str) -> None:
-    # AC 10: a model of another family, an unlisted model or an unlisted effort is refused at preflight
-    rep = preflight(spec_of(["read"], effort=effort), rig.registry(**bindings))
-    msg = refusal(rep, word).message
-    assert "look" in msg and "antigravity" in msg and "\n" not in msg
-    assert preflight(spec_of(["read"], model="inherit"), rig.registry(**bindings)).ok
 
 
 def council_of(*, member: str = "antigravity", chair: str = "claude", model: str | None = None) -> Any:
@@ -271,25 +234,32 @@ def check_by_cli(rig: Rig, repo: Path, spec: Any, *words: str) -> tuple[int, Any
     return code, doc
 
 
-@pytest.mark.parametrize(("tools", "words", "word"), [
-    (["read", "edit"], [], "not_read_only"), (["write"], [], "not_read_only"),
-    (["subagent"], [], "capability_unmapped"),
-    (["read"], ["--enforce-tools"], "confinement_unavailable"),
-    (["web_fetch"], ["--enforce-tools"], "confinement_unavailable"),
+@pytest.mark.parametrize(("tools", "words", "word", "named_tool"), [
+    (["read", "edit"], [], "not_read_only", "edit"), (["write"], [], "not_read_only", "write"),
+    (["read", "shell"], [], "not_read_only", "shell"),
+    (["subagent"], [], "capability_unmapped", "subagent"), (["skill:p:x"], [], "capability_unmapped", "skill:p:x"),
+    (["mcp:srv"], [], "capability_unmapped", "mcp:srv"),
+    (["read"], ["--enforce-tools"], "confinement_unavailable", "read"),
+    (["web_fetch"], ["--enforce-tools"], "confinement_unavailable", "web_fetch"),
 ])
-def test_a_check_that_the_operator_set_refuses_by_a_closed_word_at_exit_2_EAD_AC3(
-        rig: Rig, repo: Path, tools: list[str], words: list[str], word: str) -> None:
-    # EAD-AC3, AC 3: through `run --check`, the refusal comes before any session, with one closed word and one line
-    code, doc = check_by_cli(rig, repo, spec_of(tools, executor=None), *words)  # type: ignore[arg-type]
+def test_a_check_that_the_operator_set_refuses_by_a_closed_word_at_exit_2_EAD_AC1_EAD_AC2_EAD_AC3(
+        rig: Rig, repo: Path, tools: list[str], words: list[str], word: str, named_tool: str) -> None:
+    # EAD-AC1, EAD-AC2, EAD-AC3, AC 3: through `run --check --set look.executor=antigravity`, a writing, unmapped or
+    # confinement-requiring unit is refused before any session, with one closed word and one line
+    spec = spec_of(tools, executor=None, commands=["pytest"] if "shell" in tools else None)
+    code, doc = check_by_cli(rig, repo, spec, *words)
     assert code == int(ExitCode.USAGE), doc
     (found,) = [r for r in doc["refusals"] if r["code"] == word]
     assert found["unit"] == "look" and "antigravity" in found["message"] and "\n" not in found["message"]
+    assert named_tool in found["message"] or word == "confinement_unavailable"
     assert not rig.log.exists()  # the stand-in was asked for its version and its listing only
+    if word == "confinement_unavailable":  # EAD-AC2: the same unit with no confinement requirement is not refused so
+        assert "confinement_unavailable" not in [r["code"] for r in check_by_cli(rig, repo, spec)[1]["refusals"]]
 
 
 @pytest.mark.parametrize(("bound", "effort", "word"), [
     ("gemini-9-none", None, "model_unlisted"), ("claude-sonnet-x", None, "model_family"),
-    ("gemini-4-hydrogen-low", "max", "effort_unlisted"),
+    ("other-1", None, "model_family"), ("gemini-4-hydrogen-low", "max", "effort_unlisted"),
 ])
 def test_a_model_the_tool_cannot_run_is_refused_through_the_check_EAD_AC3(
         rig: Rig, repo: Path, tmp_path: Path, bound: str, effort: str | None, word: str) -> None:
@@ -305,6 +275,9 @@ def test_a_model_the_tool_cannot_run_is_refused_through_the_check_EAD_AC3(
     (found,) = [r for r in doc["refusals"] if r["code"] == word]
     assert found["unit"] == "look" and "\n" not in found["message"]
     assert not rig.log.exists()
+    # a unit that inherits its model is not refused for the binding
+    inherits = check_by_cli(rig, repo, spec_of(["read"], executor=None, model="inherit"))
+    assert inherits[0] == 0, inherits
 
 
 @pytest.mark.parametrize("version", ["1.7.0", "1.5.0"])

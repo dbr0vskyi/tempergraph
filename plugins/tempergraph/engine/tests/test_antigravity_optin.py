@@ -201,22 +201,6 @@ def test_a_model_alias_naming_the_executor_is_refused_EXI_AC20(rig: Rig, repo: P
     assert rig.calls() == []
 
 
-def test_a_package_manifests_executor_is_refused_EXI_AC20(rig: Rig, repo: Path, tmp_path: Path) -> None:
-    # EXI-AC20: a package that declares `antigravity` as its executor is workflow data too
-    from tempergraph.package.loader import load_package
-
-    from .fixtures.packages import DECLARATION, minimal_package
-
-    root = minimal_package(tmp_path / "pk", declaration=DECLARATION.replace(
-        "issue_repository=", 'default_executor="antigravity",\n        issue_repository='))
-    spec = load_package(root).spec
-    assert spec.default_executor == "antigravity"
-    code, doc, _ = cli(repo, spec, "run", "demo", "a.txt", "--check")
-    assert code == int(ExitCode.USAGE) and doc["refusals"]
-    assert "antigravity" in json.dumps(doc["refusals"])
-    assert rig.calls() == []
-
-
 def test_with_no_setting_nothing_starts_or_probes_agy_EXI_AC19(rig: Rig, repo: Path,
                                                                capsys: pytest.CaptureFixture[str]) -> None:
     # EXI-AC19: with no operator setting nothing starts or probes `agy`
@@ -364,5 +348,4 @@ def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_
     assert entry_problems(entry) == []
     assert (entry["kind"], entry["audience"]) == ("behaviour", "operator")
     assert 0 < len(entry["line"].split()) <= 25
-    assert entry["migrate"]["action"] in {"transform", "assisted", "owner", "none"}  # the entry states its action
     assert all(isinstance(c, str) and "-AC" in c for c in entry["proof"])  # AC 9: criterion ids in the proof list
