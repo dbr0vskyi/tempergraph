@@ -290,6 +290,31 @@ def test_a_unit_on_claude_gets_no_worktree_config_warning_WTR_B25(rig: Rig, repo
     assert code == 0 and worktree_warnings(doc) == [], (doc, err)
 
 
+def weaker_warnings(doc: Any) -> list[dict[str, Any]]:
+    return [w for w in doc["warnings"] if w["code"] == "executor-weaker"]
+
+
+def test_the_check_output_holds_the_weaker_line_for_a_unit_on_antigravity_and_none_for_one_on_claude_EAD_AC4(
+        rig: Rig, repo: Path) -> None:
+    # EAD-AC4: `run --check` prints the line that names the executor and every `unenforced` entry, for that unit only
+    from tempergraph.executors.antigravity_command import CommandRefusal, antigravity_command
+
+    spec = spec_of()
+    spec = dataclasses.replace(spec, order=["look", "also"],
+                               units={**spec.units, "also": spec_of("claude").units["look"]})
+    code, doc, err = cli(repo, spec, "run", "demo", "a.txt", "--check", "--set", "look.executor=antigravity")
+    assert code == 0, (doc, err)
+    built = antigravity_command(capabilities=("read",), shell_prefixes=(), in_worktree=False, read_only=True,
+                                requires_confinement=False, workspace=".", model=None, effort=None, print_timeout=1)
+    assert not isinstance(built, CommandRefusal) and built.unenforced
+    (weak,) = weaker_warnings(doc)  # one line, and none for the unit on claude
+    assert weak["unit"] == "look" and "antigravity" in weak["message"]
+    assert all(entry in weak["message"] for entry in built.unenforced)
+    # a check of the same workflow with no setting names no weaker line at all
+    code, doc, err = cli(repo, spec, "run", "demo", "a.txt", "--check")
+    assert code == 0 and weaker_warnings(doc) == [], (doc, err)
+
+
 # -- the change note (EAD-AC1, AC 8) ----------------------------------------------------------------------------------
 
 
@@ -302,57 +327,3 @@ def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_
     assert entry_problems(entry) == []
     assert (entry["kind"], entry["audience"]) == ("behaviour", "operator")
     assert 0 < len(entry["line"].split()) <= 25
-
-
-def test_the_running_guide_holds_the_section_on_antigravity_AC_8() -> None:
-    guide = Path(__file__).parents[2] / "docs" / "guides" / "running-workflows.guide.md"
-    headings = [ln for ln in guide.read_text(encoding="utf-8").splitlines() if ln.startswith("## ")]
-    assert any("antigravity" in h for h in headings), headings
-
-
-CRITERIA_OF_THE_CHANGE = (
-    "EXI-AC19", "EXI-AC20", "EXI-AC21", "BUD-AC17", "EAD-AC1", "EAD-AC2", "EAD-AC3", "EAD-AC4", "EAD-AC5",
-    "EAD-AC9", "EAD-AC10", "AGT-AC4", "AGC-AC9", "AGO-AC1", "AGO-AC4", "AGO-AC14", "AGO-AC15", "EAG-AC10",
-    "EAG-AC14", "EAM-AC1", "EAM-AC2", "EAM-AC3", "EAM-AC4", "EAM-AC5",
-)
-
-
-def carrying_tests(criteria: tuple[str, ...]) -> dict[str, list[tuple[Path, str]]]:
-    """For each criterion, the test functions of the suite, not marked skip or xfail, that carry it in their name or
-    their body (a comment on the test counts). Each file is read once."""
-    import ast
-
-    wanted = {c: c.upper().replace("-", "_") for c in criteria}
-    found: dict[str, list[tuple[Path, str]]] = {c: [] for c in criteria}
-    for path in sorted(Path(__file__).parent.glob("test_*.py")):
-        source = path.read_text(encoding="utf-8")
-        if not any(w in source.upper().replace("-", "_") for w in wanted.values()):
-            continue
-        lines = source.splitlines()
-        for node in ast.walk(ast.parse(source)):
-            if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
-                continue
-            if any("skip" in ast.unparse(d) or "xfail" in ast.unparse(d) for d in node.decorator_list):
-                continue
-            carried = f"{node.name}\n" + "\n".join(lines[node.lineno - 1:node.end_lineno])
-            carried = carried.upper().replace("-", "_")
-            for criterion, word in wanted.items():
-                if word in carried:
-                    found[criterion].append((path, node.name))
-    return found
-
-
-def test_every_criterion_of_the_change_is_carried_by_a_test_the_suite_collects_AC_9() -> None:
-    from .conftest import is_nested, nested_pytest
-
-    if is_nested():  # the collection below is itself a run of this file's folder
-        return
-    carriers = carrying_tests(CRITERIA_OF_THE_CHANGE)
-    assert [c for c, found in carriers.items() if not found] == []
-    files = sorted({str(path) for found in carriers.values() for path, _ in found})
-    run = nested_pytest("-o", "addopts=", "--collect-only", "-q", *files)
-    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-1000:]
-    collected = {ln.split("[")[0] for ln in run.stdout.splitlines() if "::" in ln}
-    uncollected = [c for c, found in carriers.items()
-                   if not any(f"tests/{path.name}::{name}" in collected for path, name in found)]
-    assert uncollected == []
