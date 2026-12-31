@@ -1306,8 +1306,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                  audit=audit_executor_of(rv))
         if not rep.ok:
             first = rep.refusals[0]
-            at = held_content.registered_root(spec)  # TPC-B8: a missing file is named in the registered folder
-            where = f"{at}: " if at is not None and first.code in ("text-ref", "template-unreadable", "skill-not-installed") else ""
+            registered_at = held_content.registered_root(spec)  # TPC-B8: a missing file is named in the registered folder
+            where = f"{registered_at}: " if registered_at is not None and first.code in ("text-ref", "template-unreadable", "skill-not-installed") else ""
             return _refuse(first.code, f"{first.unit or spec.name}: {where}{first.message}", tid=tid)
         spec = with_outcome(settled.spec)
         human_cap = int(rv["human_cap"])
