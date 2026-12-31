@@ -107,7 +107,7 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 6.1 | docs | R8 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Append the entry `E0.11.0-18` (audience operator, kind behaviour, surface document, a note of at most 25 words in the line, proof ids ts-code-repair, CRT-AC21, SRC-AC21) before the `release` object | | |
+| 6.1 | docs | R8 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Append the entry `E0.11.0-18` (audience operator, kind behaviour, surface document, a note of at most 25 words in the line, proof ids ts-code-repair, CRT-AC21, SRC-AC21) before the `release` object | ✓ 2026-12-31 | |
 
 ## 3. Verification
 

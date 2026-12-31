@@ -357,6 +357,27 @@
       "line": "The phase step now checks each proof id of its test rows against the row's file and writes tests before code.",
       "group": "Code gate and outcome gate",
       "note": "The phase prompt tells the session to check, before it marks its rows, that each id of a test row's Proves cell is carried by a test of the row's own file, and to write its tests before any file of a code row. The phase check's finding for a missing id names the row's file, and its evidence lists every id a test row lacks. The criteria, the judge briefs and every pass and fail are unchanged."
+    },
+    {
+      "id": "E0.11.0-18",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a repair visit of the code step checks its repair the way the gate reads it, and the findings of the code check say which part failed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one check and specs of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-code-repair",
+        "CRT-AC21",
+        "SRC-AC21"
+      ],
+      "line": "A code repair visit now checks its repair as the gate reads it, and each finding names the file or test that failed.",
+      "group": "Code gate and outcome gate",
+      "note": "The code prompt gives a repair visit four rules for mending a finding. The code check's order finding names the first source file, a naming finding states the condition each named test misses, and a failing command's fix lists the test files to run."
     }
   ],
   "release": {
