@@ -738,7 +738,7 @@ def _check_run(env: Any, spec: Any, request: str, inputs: dict[str, str], flags:
     except SettingsRefused as exc:
         doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message} for f in exc.findings])
         raise _Stop(int(CHECK_EXIT["error"]), doc) from None
-    optin.register_chosen(env.registry, settled.options.settings)  # EXI-B33: a schedule's check sees what a start sees
+    optin.register_chosen(env.registry, spec, settled.resolved)  # EXI-B33: a schedule's check sees what a start sees
     rv = settled.run
     rep = preflight(settled.spec, env.registry, enforce_tools=bool(rv["enforce_tools"]),
                     strict_permissions=bool(rv["strict_permissions"]), workdir=repo)

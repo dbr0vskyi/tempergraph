@@ -870,7 +870,7 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
                                                      for f in exc.findings], warnings=[], command_limits=[])
                 _emit(env, doc)
                 return int(CHECK_EXIT["error"])
-            optin.register_chosen(env.registry, settled.options.settings)  # EXI-B33: a check sees what a start sees
+            optin.register_chosen(env.registry, spec, settled.resolved)  # EXI-B33: a check sees what a start sees
             rv = settled.run
             rep = preflight(settled.spec, env.registry, enforce_tools=bool(rv["enforce_tools"]),
                             strict_permissions=bool(rv["strict_permissions"]), workdir=env.cwd)

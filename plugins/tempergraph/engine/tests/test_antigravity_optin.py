@@ -154,6 +154,42 @@ def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path)
     assert rig.calls() == []
 
 
+def two_units(other_executor: str | None, **more: Any) -> Any:
+    """`look` declares no executor (the operator may choose one for it); `other` is a second unit of the workflow."""
+    base = spec_of(None)
+    return dataclasses.replace(base, order=["look", "other"],
+                               units={**base.units, "other": spec_of(other_executor).units["look"]}, **more)
+
+
+@pytest.mark.parametrize("workflow_data", ["the unit's own field", "the default executor"])
+def test_the_choice_for_one_unit_does_not_open_the_executor_to_workflow_data_EXI_AC20(
+        rig: Rig, repo: Path, workflow_data: str) -> None:
+    # EXI-AC20 (EXI-B34): an operator's setting picks the executor for the units it names; a unit whose executor comes
+    # from workflow data stays an unknown executor even when the operator chose it for another unit
+    spec = (two_units("antigravity") if workflow_data.startswith("the unit")
+            else two_units(None, default_executor="antigravity"))
+    code, doc, _ = cli(repo, spec, "run", "demo", "a.txt", "--check", "--set", "look.executor=antigravity")
+    assert code == int(ExitCode.USAGE), doc
+    assert {(r["code"], r["unit"]) for r in doc["refusals"]} == {("executor-unknown", "other")}
+    assert "unknown executor 'antigravity'" in doc["refusals"][0]["message"]
+    out = start(spec, "T-9", {"request": "a.txt"}, repo, claude(), RunSettings(sleep=lambda s: None, flags=CHOSEN))
+    assert out.exit_code is ExitCode.USAGE and "unknown executor" in out.message
+    # the unit the operator named alone is admitted
+    alone = cli(repo, two_units("claude"), "run", "demo", "a.txt", "--check", "--set", "look.executor=antigravity")
+    assert alone[0] == 0, alone
+    assert set(rig.calls()) <= {"--version", "models"}  # the checks start no session
+
+
+def test_the_choice_belongs_to_one_run_alone_EXI_AC20(rig: Rig, repo: Path) -> None:
+    # EXI-AC20: a registry that served a run with the operator's choice offers the executor to no later run without one
+    reg = claude()
+    first = start(spec_of(), "T-1", {"request": "a.txt"}, repo, reg, RunSettings(sleep=lambda s: None, flags=CHOSEN))
+    assert first.exit_code is ExitCode.FINISHED, first.message
+    later = start(spec_of("antigravity"), "T-2", {"request": "a.txt"}, repo, reg, NO_SLEEP)
+    assert later.exit_code is ExitCode.USAGE and "unknown executor" in later.message
+    assert reg.available() == ["claude"]
+
+
 def test_a_model_alias_naming_the_executor_is_refused_EXI_AC20(rig: Rig, repo: Path) -> None:
     # EXI-AC20: an alias in workflow data that names `antigravity` is refused as unknown, and nothing is started
     spec = spec_of("claude", model_profile={"look": "antigravity"})

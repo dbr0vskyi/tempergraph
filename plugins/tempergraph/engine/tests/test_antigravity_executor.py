@@ -275,6 +275,19 @@ def test_a_planted_sign_in_is_neither_read_nor_copied_and_no_credential_variable
             assert canary not in p.read_text(encoding="utf-8", errors="replace")
 
 
+@pytest.mark.parametrize("over", [{"tools": ("read", "edit")}, {"tools": ("subagent",)}, {"alias": "antigravity:none"}])
+def test_a_refused_session_record_holds_the_weaker_line_too_EAD_AC5(rig: Rig, over: dict[str, Any]):
+    # EAD-AC5 (EAD-B8): the session record of a unit on `antigravity` holds the line, a refused session's as well
+    ex = rig.executor()
+    refused = ex.run_step(rig.request(**over), EventSink())
+    assert (refused.ok, refused.error_kind) == (False, "refused")
+    ran = ex.run_step(rig.request(session_key="k2", session_dir=rig.sessions / "k2"), EventSink())
+    assert ran.ok
+    marks = ex.session_marks(refused)
+    assert marks["not_shipped"] is True and "antigravity" in marks["weaker"]
+    assert marks["weaker"] == ex.session_marks(ran)["weaker"] == ex.admit(tools=("read",)).weaker
+
+
 def test_a_judge_is_refused(rig: Rig):
     # EAG-B3 (the executor runs no judge)
     from tempergraph.contracts import ViewSet

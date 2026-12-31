@@ -91,9 +91,10 @@ def _aliases(value: object) -> list[str]:
 
 
 def _slot_overrides(rep: PreflightReport, caps: dict, probe: Callable[[str, str], bool], unit: str, u: UnitSpec,
-                    base: str) -> None:
+                    base: str, offered: Callable[[str, str, str], bool], admission: Callable[..., None]) -> None:
     """CTS-B10: a slot override whose executor cannot bind its model alias or map the step's tools is refused, each with a
-    code of its own; an executor that is not registered is refused as well."""
+    code of its own; an executor that is not registered is refused as well. A slot that names an executor of its own is
+    workflow data (EXI-B34) and is admitted as a step is (EAD-B1)."""
     assert u.contest is not None and u.step is not None and not isinstance(u.contest.slots, int)
     for slot in u.contest.slots:
         name = slot.executor or base
@@ -101,9 +102,13 @@ def _slot_overrides(rep: PreflightReport, caps: dict, probe: Callable[[str, str]
             rep.refusals.append(Finding("contest-slot-executor-unknown", unit,
                                         f"slot {slot.name!r} of {unit!r} names executor {name!r}, which is not registered"))
             continue
-        if slot.executor is not None and not probe(name, unit):
+        if slot.executor is not None and (not offered(name, f"{unit}.slot:{slot.name}", unit)
+                                          or not probe(name, unit)):
             continue
         c = caps[name]
+        if slot.executor is not None:
+            admission(unit, f"slot {slot.name!r} of unit {unit!r}", name, tuple(u.step.tools), tuple(u.step.commands),
+                      (slot.model,) if slot.model else (), None, None)
         if slot.model and slot.model != "inherit":
             alias = slot.model
             if alias not in c.binds_aliases:
@@ -152,6 +157,33 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
             rep.refusals.append(Finding("executor-probe-failed", unit, msg))
         return p.ok
 
+    def offered(name: str, key: str, unit: str) -> bool:
+        """EXI-B34: an executor offered only to the sessions an operator's setting named (`offered_to`) is an unknown
+        executor for any other session, whatever another session's setting chose."""
+        only = getattr(registry.get(name), "offered_to", None) if name in caps else None
+        if only is None or only(key):
+            return True
+        rep.refusals.append(Finding("executor-unknown", unit, f"{key}: unknown executor {name!r}; only an operator's "
+                                                              "setting can choose it"))
+        return False
+
+    def admission(unit: str, who: str, ex: str, tools: tuple[str, ...], commands: tuple[str, ...],
+                  aliases: tuple[str, ...], effort: str | None, fallback: str | None) -> None:
+        """EAD-B1 to EAD-B6 for one session of a unit on an executor that admits only some steps: the first refusal, or
+        the weaker line once for the unit."""
+        admit = getattr(registry.get(ex), "admit", None)  # optional: an executor that admits only some steps
+        if admit is None:
+            return
+        got = admit(tools=tools, commands=commands, requires_confinement=enforce_tools or strict_permissions,
+                    aliases=aliases, effort=effort, fallback=fallback)
+        if got.refusal is not None:
+            r = got.refusal
+            rep.refusals.append(Finding(r.word, unit, f"{who} on executor {ex!r}: {r.word}: {r.detail}; {r.line}"))
+        elif got.weaker:
+            line = Finding("executor-weaker", unit, got.weaker, "warning")
+            if line not in rep.warnings:
+                rep.warnings.append(line)
+
     def judge_of(unit: str, ex: str, j: JudgeSpec, tools: Sequence[str]) -> None:
         """The judge of a unit's gate on its own layer: its executor, its alias and the MCP views it cannot reach."""
         try:
@@ -159,7 +191,7 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
         except (NoJudgeExecutor, UnknownExecutor) as exc:
             rep.refusals.append(Finding("judge-executor-none", unit, str(exc)))
             return
-        if not probe(judge_ex, unit):
+        if not offered(judge_ex, f"judge:{unit}", unit) or not probe(judge_ex, unit):
             return
         jc = caps[judge_ex]
         if not (jc.restricts_judge_tools and jc.prompt_off_argv):
@@ -192,11 +224,12 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
         for who, key, named, alias, tools in sessions:
             ex = named or spec.default_executor
             rep.step_executors[key] = ex
-            if ex not in caps or not probe(ex, unit):
+            if ex not in caps or not offered(ex, key, unit) or not probe(ex, unit):
                 continue
             cap = caps[ex]
             if alias and alias.startswith(ex + ":") and alias not in cap.binds_aliases:
                 rep.refusals.append(Finding("alias-unbound", unit, f"{who}: the binding table has no {alias!r}"))
+            admission(unit, f"{who} of unit {unit!r}", ex, tuple(tools), (), (alias,) if alias else (), None, None)
             if tools and (enforce_tools or strict_permissions) and not cap.enforces_step_tools:
                 rep.refusals.append(Finding("enforcement-unsupported", unit,
                                             f"{who}: executor {ex!r} cannot enforce the member's declared tools"))
@@ -214,8 +247,8 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
         ex = st.executor or spec.default_executor
         rep.step_executors[unit] = ex
         if u.contest is not None and not isinstance(u.contest.slots, int):
-            _slot_overrides(rep, caps, probe, unit, u, ex)  # CTS-B10: each slot's own executor and model
-        if ex not in caps or not probe(ex, unit):
+            _slot_overrides(rep, caps, probe, unit, u, ex, offered, admission)  # CTS-B10: each slot's own executor
+        if ex not in caps or not offered(ex, unit, unit) or not probe(ex, unit):
             continue
         c = caps[ex]
         for alias in _aliases(st.model) + _aliases(spec.model_profile.get(unit)):
@@ -224,20 +257,10 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
         if (enforce_tools or strict_permissions) and not c.enforces_step_tools:
             rep.refusals.append(Finding("enforcement-unsupported", unit,
                                         f"executor {ex!r} cannot enforce the step's declared tools"))
-        admit = getattr(registry.get(ex), "admit", None)  # optional: an executor that admits only some steps
-        if admit is not None:
-            opts = st.session_options
-            got = admit(tools=tuple(st.tools), commands=tuple(st.commands),
-                        requires_confinement=enforce_tools or strict_permissions,
-                        aliases=tuple(_aliases(st.model) + _aliases(spec.model_profile.get(unit))),
-                        effort=opts.effort if opts is not None else None,
-                        fallback=opts.fallback_alias if opts is not None else None)
-            if got.refusal is not None:
-                r = got.refusal
-                rep.refusals.append(Finding(r.word, unit, f"unit {unit!r} on executor {ex!r}: {r.word}: {r.detail}; "
-                                                          f"{r.line}"))
-            elif got.weaker:
-                rep.warnings.append(Finding("executor-weaker", unit, got.weaker, "warning"))
+        opts = st.session_options
+        admission(unit, f"unit {unit!r}", ex, tuple(st.tools), tuple(st.commands),
+                  tuple(_aliases(st.model) + _aliases(spec.model_profile.get(unit))),
+                  opts.effort if opts is not None else None, opts.fallback_alias if opts is not None else None)
         about = getattr(registry.get(ex), "workspace_warning", None)  # optional: a warning about the repository itself
         said = about(workdir) if about is not None and workdir is not None else None
         if said:

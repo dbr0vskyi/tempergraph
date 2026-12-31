@@ -147,6 +147,52 @@ def test_a_model_the_tool_cannot_run_is_refused_EAD_AC3(rig: Rig, bindings: dict
     assert preflight(spec_of(["read"], model="inherit"), rig.registry(**bindings)).ok
 
 
+def council_of(*, member: str = "antigravity", chair: str = "claude", model: str | None = None) -> Any:
+    from tempergraph.api import Chair, Council, Member
+
+    unit = Council(question="Which design?",
+                   members=[Member(name="a", executor="claude"),
+                            Member(name="b", executor=member, model=model, tools=["read"])],
+                   chair=Chair(executor=chair), gate=Gate(judge=Judge(stance="Verify.", executor="claude"),
+                                                         criteria=[crit("c1")]))
+    return named(Workflow(order=["decide"], units={"decide": unit}, issue_repository="acme/notes",
+                          routing=_Routing(description="Decide a design")))
+
+
+def test_every_session_of_a_unit_on_antigravity_is_admitted_alike_a_council_member_and_the_chair_EAD_AC3(
+        rig: Rig) -> None:
+    # EAD-AC3: a council member or the chair on `antigravity` gets the same refusals, before any session starts
+    ok = preflight(council_of(), rig.registry())
+    assert ok.ok, ok.refusals
+    (weak,) = [f for f in ok.warnings if f.code == "executor-weaker"]  # one line for the unit, as for a step
+    assert weak.unit == "decide" and "antigravity" in weak.message
+    assert not [f for f in preflight(council_of(member="claude"), rig.registry()).warnings
+                if f.code == "executor-weaker"]  # a council on claude has none
+    member = preflight(council_of(), rig.registry(), enforce_tools=True)
+    assert "member 'b'" in refusal(member, "confinement_unavailable").message
+    chair = preflight(council_of(member="claude", chair="antigravity"), rig.registry(), enforce_tools=True)
+    assert "the chair" in refusal(chair, "confinement_unavailable").message  # also a session that declares no tool
+    unlisted = preflight(council_of(model="small"), rig.registry(small="gemini-9-none"))
+    assert "member 'b'" in refusal(unlisted, "model_unlisted").message
+    assert not rig.log.exists()  # no session was started
+
+
+def test_a_contest_slot_on_antigravity_is_admitted_like_a_step_EAD_AC3(rig: Rig) -> None:
+    # EAD-AC3: the slot that names the executor itself is refused for a writing capability as a step is
+    from tempergraph.api import Contest, Slot
+
+    def contested(tools: list[str]) -> Any:
+        step = Step(prompt="Look at {request}", tools=tools, executor="claude", model="small",
+                    gate=Gate(judge=Judge(stance="Verify.", executor="claude"), criteria=[crit("c1")]))
+        return named(Workflow(order=["look"], units={"look": Contest(step=step, slots=[
+            Slot("a"), Slot("b", executor="antigravity")])}, issue_repository="acme/notes",
+            routing=_Routing(description="Look at a file")))
+
+    assert preflight(contested(["read"]), rig.registry()).ok
+    rep = preflight(contested(["read", "edit"]), rig.registry())
+    assert "slot 'b'" in refusal(rep, "not_read_only").message
+
+
 @pytest.mark.parametrize("alias", ["small", "medium", "large"])
 def test_an_unlisted_slug_is_refused_naming_the_alias_EAG_AC10(rig: Rig, alias: str) -> None:
     # EAG-B15: a binding of an alias to a slug the tool does not list exits 2 with `model_unlisted` naming the alias

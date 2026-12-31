@@ -964,7 +964,7 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
         settled = settle_start(spec, settings, root)
     except SettingsRefused as exc:
         return _refuse_settings(exc, tid)
-    optin.register_chosen(registry, settled.options.settings)  # EXI-B33: the operator's choice, for this run only
+    optin.register_chosen(registry, spec, settled.resolved)  # EXI-B33: the operator's choice, for this run only
     rv = settled.run
     spec = settled.spec
     rep = preflight(spec, registry, enforce_tools=bool(rv["enforce_tools"]),
@@ -1296,7 +1296,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             settled = settle_resume(declared, settings, root, values)
         except SettingsRefused as exc:
             return _refuse_settings(exc, tid)
-        optin.register_chosen(registry, settled.options.settings)  # EXI-B34: resolved again from the snapshot
+        optin.register_chosen(registry, declared, settled.resolved)  # EXI-B34: resolved again from the snapshot
         rv = settled.run
         rep = preflight(settled.spec, registry, enforce_tools=bool(rv["enforce_tools"]),
                         strict_permissions=bool(rv["strict_permissions"]), workdir=target)

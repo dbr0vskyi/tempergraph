@@ -96,6 +96,7 @@ class AntigravityExecutor:
         self._probe: ProbeReport | None = None
         self.stop = stop
         self.grace_s = grace_s
+        self.offered: frozenset[str] | None = None  # session keys an operator's setting named; None: no limit
         self.last_outcome: agy.Outcome | None = None
         self._marks: dict[int, tuple[SessionResult, dict[str, Any]]] = {}
 
@@ -149,6 +150,21 @@ class AntigravityExecutor:
     def probe_refusal(self, report: ProbeReport) -> adm.Refusal | None:
         return adm.probe_refusal(report.reason)
 
+    def offered_to(self, key: str) -> bool:
+        """EXI-B33, EXI-B34: whether an operator's setting chose this executor for the session scope `key`; an executor
+        built with no choice recorded (a test's own registry) is offered to every scope."""
+        return self.offered is None or key in self.offered
+
+    def _reference_line(self, tools: tuple[str, ...], commands: tuple[str, ...] = ()) -> str:
+        """EAD-B6: the weaker line of a read-only session on this executor, formed from the command result's
+        `unenforced` list for `tools`."""
+        built = antigravity_command(capabilities=tools, shell_prefixes=commands, in_worktree=False, read_only=True,
+                                    requires_confinement=False, workspace=".", model=None, effort=None,
+                                    print_timeout=1)
+        if isinstance(built, CommandRefusal):  # not reached: a read-only session with no confinement is built
+            return weaker_line(())
+        return weaker_line(built.unenforced)
+
     def admit(self, *, tools: tuple[str, ...], commands: tuple[str, ...] = (), requires_confinement: bool = False,
               aliases: tuple[str, ...] = (), effort: str | None = None, fallback: str | None = None) -> adm.Admission:
         """What preflight reads for a unit on this executor: the first refusal of EAD-B5 or the weaker line (EAD-B6);
@@ -159,12 +175,7 @@ class AntigravityExecutor:
                             effort=effort, listing=tuple(report.facts.get("listing", ())), bindings=self._bindings)
         if refusal is not None:
             return adm.Admission(refusal=refusal)
-        built = antigravity_command(capabilities=tools, shell_prefixes=commands, in_worktree=False, read_only=True,
-                                    requires_confinement=False, workspace=".", model=None, effort=None,
-                                    print_timeout=1)
-        if isinstance(built, CommandRefusal):  # not reached: the confinement requirement is refused above
-            return adm.Admission(refusal=adm.Refusal(built.code, built.reason))
-        return adm.Admission(weaker=weaker_line(built.unenforced))
+        return adm.Admission(weaker=self._reference_line(tools, commands))
 
     def workspace_warning(self, workdir: Path) -> str | None:
         """WTR-B25: a repository with `extensions.worktreeConfig` set gets a warning until probe P-WTR-4 shows the tool
@@ -186,27 +197,27 @@ class AntigravityExecutor:
     def run_step(self, req: SessionRequest, sink: EventSink) -> SessionResult:
         report = self._report()
         if not report.ok:
-            return _refused(f"antigravity is not usable: {report.reason}")
+            return self._refuse(req, f"antigravity is not usable: {report.reason}")
         if set(req.tools) & WRITING or any(t.startswith(("mcp:", "skill:")) or t == "subagent" for t in req.tools):
-            return _refused("the antigravity executor runs read-only steps only")
+            return self._refuse(req, "the antigravity executor runs read-only steps only")
         listing = tuple(report.facts.get("listing", ()))
         asked = self._bindings.get(req.alias) or models.default_binding(req.alias)
         passed: str | None = None
         if asked is None and req.alias != "inherit":  # no row and no default: no model is guessed
-            return _refused(f"alias-unbound: the binding table has no {req.alias!r}")
+            return self._refuse(req, f"alias-unbound: the binding table has no {req.alias!r}")
         if asked is not None:
             effort = req.options.effort
             passed = models.with_effort(asked, effort)
             refusal = models.check_model(asked, listing) or (models.check_effort(asked, effort, listing)
                                                              if effort else None)
             if refusal is not None:
-                return _refused(f"{refusal.code}: {refusal.reason}")
+                return self._refuse(req, f"{refusal.code}: {refusal.reason}")
         command = antigravity_command(capabilities=req.tools, shell_prefixes=req.commands,
                                       in_worktree=req.in_engine_worktree, read_only=True,
                                       requires_confinement=False, workspace=str(req.workdir), model=passed,
                                       effort=None, print_timeout=req.timeout_s + PRINT_TIMEOUT_MARGIN_S)
         if isinstance(command, CommandRefusal):
-            return _refused(f"{command.code}: {command.reason}")
+            return self._refuse(req, f"{command.code}: {command.reason}")
         return self._launch(req, sink, report, [report.path, *command.arguments], command.unenforced, asked)
 
     def _launch(self, req: SessionRequest, sink: EventSink, report: ProbeReport, argv: list[str],
@@ -249,10 +260,20 @@ class AntigravityExecutor:
             marks.update(models.model_record(asked, summary.model))
         elif summary.model:
             marks["ran_model"] = summary.model
+        return self._keep(res, marks)
+
+    def _keep(self, res: SessionResult, marks: dict[str, Any]) -> SessionResult:
         self._marks[id(res)] = (res, marks)
         while len(self._marks) > MARKS_KEPT:
             self._marks.pop(next(iter(self._marks)))
         return res
+
+    def _refuse(self, req: SessionRequest, text: str) -> SessionResult:
+        """A session this executor refuses to start: its record holds the unit's weaker line as a started one does
+        (EAD-B8) and the `not_shipped` mark (EXI-B35); it is the line of the reading capabilities the request declares,
+        for a request that declares writing or unmapped ones is refused for those, not weakened by them."""
+        reading = tuple(t for t in req.tools if t in adm.READING) or ("read",)
+        return self._keep(_refused(text), {NOT_SHIPPED: True, "weaker": self._reference_line(reading, req.commands)})
 
     def session_marks(self, res: SessionResult) -> dict[str, Any]:
         """What a session record and the status hold beside the result: `not_shipped`, the weaker line, the model the
