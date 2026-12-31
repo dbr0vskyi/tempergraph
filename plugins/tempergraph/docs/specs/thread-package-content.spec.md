@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A thread of a workflow loaded from a package runs on one package content from its start to its end: the content registered for its workflow when it started, with a tried change over it where the thread takes one (`real-run-tryouts.spec.md`). Registering the workflow again changes what new threads start on and none of the content of a thread that has started; a thread takes the registered content only when a person asks to move it, or when it holds none. This spec owns which content a thread runs on, the two versions `status` and `why` show, the move, what a thread that holds no content takes and where a switch's rules, a check's fixtures and a judge's calibration are read from ([ADR `a-thread-keeps-the-package-content-it-started-on`](../adr/a-thread-keeps-the-package-content-it-started-on.adr.md)). People who register packages while threads live, people who resume threads and the monitor depend on it.
+A thread of a workflow loaded from a package runs on one package content from its start to its end: the content registered for its workflow when it started, with a tried change over it where the thread takes one (`real-run-tryouts.spec.md`). Registering the workflow again changes what new threads start on and none of the content of a thread that has started; a thread takes the registered content only when a person asks to move it, or when it holds none. This spec owns which content a thread runs on, the two versions `status` and `why` show, the move, what a thread that holds no content takes and where a switch's rules and a check's fixtures are read from ([ADR `a-thread-keeps-the-package-content-it-started-on`](../adr/a-thread-keeps-the-package-content-it-started-on.adr.md)). People who register packages while threads live, people who resume threads and the monitor depend on it.
 
 ## Depends on
 
@@ -11,7 +11,6 @@ A thread of a workflow loaded from a package runs on one package content from it
 - `durability-and-resume.spec.md`: the status row (DUR-B11)
 - `engine-cli.spec.md`: the resume verb (CLI-B10)
 - `eval-suites.spec.md`: a check's fixtures (EVS-B9)
-- `judge-calibration.spec.md`: a judge's calibration cases and scores (JCL-B9)
 - `local-observability-store.spec.md`: the store verbs (LOS-B15)
 - `real-run-tryouts.spec.md`: the tried change a thread takes, and keeps on a move (TRY-B19, TRY-B22)
 - `run-events.spec.md`: `run_started` and `workflow_changed` (EVT-B10, EVT-B11)
@@ -29,7 +28,6 @@ A thread of a workflow loaded from a package runs on one package content from it
 - The content digest and the form of a version id: `version-metadata.spec.md`
 - What a switch's rules file holds and how a switch reads it: `complexity-routing.spec.md`
 - Where a check's fixtures lie and what they hold: `eval-suites.spec.md`
-- What a judge's calibration cases and scores hold: `judge-calibration.spec.md`
 
 ## Behaviours
 
@@ -80,20 +78,22 @@ WHEN `store prune` removes a thread ([LOS-B15](local-observability-store.spec.md
 - GIVEN a finished thread past the retention rule and a paused thread WHEN `store prune` runs THEN the content kept for the finished thread is gone and the paused thread's content is as it was
 - GIVEN the same threads WHEN `store prune --dry-run` runs THEN no content is removed
 
-### TPC-B7 A switch's rules, a check's fixtures and a judge's calibration come from the registered folder
+### TPC-B7 A switch's rules and a check's fixtures come from the registered folder
 
-WHEN a process of a thread, or the validation or the tests of its move (TPC-B4), read a switch's rules file ([CXR-B7](complexity-routing.spec.md)), a check's fixtures ([EVS-B9](eval-suites.spec.md)) or a judge's calibration cases and scores ([JCL-B9](judge-calibration.spec.md)), files the package keeps outside its content (TPC-B1), THE engine SHALL read them from the folder the thread's content was registered from, whether the thread started on that content or a move gave it.
+WHEN a process of a thread, or the validation or the tests of its move (TPC-B4), read a switch's rules file ([CXR-B7](complexity-routing.spec.md)), a check's fixtures ([EVS-B9](eval-suites.spec.md)), files the package keeps outside its content (TPC-B1), THE engine SHALL read them from the folder the thread's content was registered from, unless a repository override of the rules file exists ([CXR-B7](complexity-routing.spec.md)), whether the thread started on that content or a move gave it.
 
 - GIVEN a thread that holds version 1 of a package whose switch reads a rules file, the file lying in the registered folder and not in the thread's content WHEN a process of the thread reaches the switch THEN the file in the registered folder decides the arm
 - GIVEN the same thread, the package registered as version 2 and the rules file in the registered folder WHEN `resume --use-registered` runs THEN the validation of the move finds the file, the resume is not refused for it and the thread resumes on version 2
 - GIVEN a thread on version 1 and the package registered as version 2 with an edited prompt and an edited rules file WHEN the thread resumes without the option THEN version 1's prompt is used and the edited rules file decides the arm
 
-### TPC-B8 A refused move names the file the registered package lacks
+### TPC-B8 A refused move names what the registered package lacks
 
-WHEN the validation or the tests of a move (TPC-B4) refuse the resume because the registered package lacks a file they read THE engine SHALL name the file in the reason by its path in the folder the package is registered from.
+WHEN the validation or the tests of a move (TPC-B4) refuse the resume because the registered package lacks a prompt, template or skill file a unit reads or the rules file of a switch, or because the registered package does not load, THE engine SHALL name the folder the package is registered from in the reason, with the file's path in the package or the reason it does not load, and never a scratch copy.
 
 - GIVEN a thread on version 1, version 2 registered and the rules file its switch reads deleted from the registered folder WHEN `resume --use-registered` runs THEN it exits 2 and the reason holds the registered folder's path followed by the rules file's path in the package
 - GIVEN that refused resume WHEN the thread's content, its records and its `status` row are read THEN each is as it was before the resume
+- GIVEN a thread on version 1 and version 2 registered with a file its package needs to load deleted from the registered folder WHEN `resume --use-registered` runs THEN it exits 2, the reason holds the registered folder's path and what is missing, no scratch folder's path, and the thread's held content stays that of version 1
+- GIVEN a thread that is resumed without the option and a file its units read missing WHEN the resume is refused THEN the reason names no registered folder
 - GIVEN the same package with the rules file restored in the registered folder WHEN `resume --use-registered` runs THEN the thread resumes on version 2
 
 ## Acceptance criteria
@@ -108,3 +108,4 @@ WHEN the validation or the tests of a move (TPC-B4) refuse the resume because th
 - TPC-AC8 (TPC-B7): With an engine fixture package whose switch reads a rules file kept outside its content, and whose prompt and rules file are edited after a thread started on it, the thread resumed without `--use-registered` runs the prompt of its own version and decides the switch by the edited rules file
 - TPC-AC9 (TPC-B7): With an engine fixture package that keeps the must-pass and must-fail fixtures of a check outside its content, the outcome record of a thread started on it and that of a thread moved to it give the check's criterion the trust `deterministic` ([OUT-B13](run-outcome.spec.md))
 - TPC-AC10 (TPC-B8, TPC-B4): A `resume --use-registered` of a fixture thread on an older version, after a newer version is registered and the rules file its switch reads is deleted from the registered folder, exits 2 with a reason that holds the registered folder's path followed by the file's path in the package, the state root keeps the hash it had and the thread's held content stays that of the older version
+- TPC-AC11 (TPC-B8, TPC-B4): A `resume --use-registered` of a fixture thread on an older version, after a newer version is registered whose package no longer loads, exits 2 with a reason that holds the registered folder's path and the reason it does not load and no scratch folder's path, the state root keeps the hash it had, the thread's held content stays that of the older version and no scratch folder is left

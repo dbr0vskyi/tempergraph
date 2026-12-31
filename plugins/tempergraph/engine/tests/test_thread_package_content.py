@@ -9,6 +9,7 @@ import dataclasses
 import json
 import os
 import shutil
+import tempfile
 import textwrap
 import time
 from pathlib import Path
@@ -935,3 +936,38 @@ def test_a_move_refused_for_a_missing_text_file_names_it_in_the_registered_folde
     assert str(root) in err and "prompts/deep.md" in err
     assert err.index(str(root)) < err.index("prompts/deep.md")
     assert "tempergraph-move-" not in err
+
+
+def test_a_move_to_a_package_that_does_not_load_is_refused_naming_the_registered_folder(
+        repo: Path, tmp_path: Path, monkeypatch: Any) -> None:  # TPC-AC11, AC 3
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    rewrite_switch(root, "v2")
+    v2 = load_package(root)
+    (root / "workflow" / "held_sw" / "__init__.py").unlink()  # the registered package no longer loads
+    before = hash_tree(state_root_path(repo))
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))  # only this test's scratch folders land here
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", SW, "T-1", "--decision", "proceed", "--use-registered",
+                           "--as-agent", "--reason", "request", agent=True, name=SW)
+    assert code == ExitCode.USAGE, err
+    assert "does not load" in err
+    assert str(root.resolve()) in err and "__init__.py is missing" in err
+    assert "tempergraph-move-" not in err  # not the scratch copy
+    assert hash_tree(state_root_path(repo)) == before
+    assert held.load_held(folder, SW).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+    assert list((tmp_path / "tmp").glob("tempergraph-move-*")) == []  # the scratch folder is removed
+
+
+def test_a_plain_resume_refused_for_a_missing_held_file_names_no_registered_folder(
+        repo: Path, tmp_path: Path) -> None:  # TPC-B8: the folder is named only for a move
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    (held.load_held(folder, SW).spec.package_root / "prompts" / "quick.md").unlink()  # type: ignore[union-attr,operator]
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v1.spec, ex, "resume", SW, "T-1", "--decision", "proceed", name=SW)
+    assert code == ExitCode.USAGE, err
+    assert "quick.md" in err and str(root.resolve()) not in err
