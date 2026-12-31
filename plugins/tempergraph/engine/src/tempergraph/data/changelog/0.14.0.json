@@ -386,7 +386,7 @@
         "CEV-AC3",
         "RDR-AC13"
       ],
-      "line": "A check's evidence over 8,000 characters is stored cut once at a marker; the check record and status --detail show evidence_omitted.",
+      "line": "A check's long evidence is cut once, with the cut marked and the count left out, so the judge sees the true size.",
       "group": "Runs",
       "note": "Check evidence over 8,000 characters is stored cut once at a marker; the judge counts what was left out; status --detail shows evidence_omitted."
     }
