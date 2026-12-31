@@ -1243,7 +1243,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         if settings.use_registered:  # TPC-B4: the registered content is tested as the thread's content; nothing is written yet
             declared, kept, unheld, moves = _stage_move(spec, declared, kept, unheld)
             if moves:
-                holds.callback(shutil.rmtree, next(iter(moves.values())).parent, True)
+                holds.callback(shutil.rmtree, next(iter(moves.values())).parent.parent, True)  # the scratch folder
         holds.enter_context(subworkflow.holding(kept))
         holds_content = (not settings.use_registered and held_content.content_dir(folder, spec.name).is_dir()
                          and spec.name not in {n for _, n in unheld})
