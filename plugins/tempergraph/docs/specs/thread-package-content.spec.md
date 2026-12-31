@@ -2,16 +2,20 @@
 
 ## Purpose
 
-A thread of a workflow loaded from a package runs on one package content from its start to its end: the content registered for its workflow when it started, with a tried change over it where the thread takes one (`real-run-tryouts.spec.md`). Registering the workflow again changes what new threads start on and nothing in a thread that has started; a thread takes the registered content only when a person asks to move it, or when it holds none. This spec owns which content a thread runs on, the two versions `status` and `why` show, the move and what a thread that holds no content takes ([ADR `a-thread-keeps-the-package-content-it-started-on`](../adr/a-thread-keeps-the-package-content-it-started-on.adr.md)). People who register packages while threads live, people who resume threads and the monitor depend on it.
+A thread of a workflow loaded from a package runs on one package content from its start to its end: the content registered for its workflow when it started, with a tried change over it where the thread takes one (`real-run-tryouts.spec.md`). Registering the workflow again changes what new threads start on and none of the content of a thread that has started; a thread takes the registered content only when a person asks to move it, or when it holds none. This spec owns which content a thread runs on, the two versions `status` and `why` show, the move, what a thread that holds no content takes and where a switch's rules, a check's fixtures and a judge's calibration are read from ([ADR `a-thread-keeps-the-package-content-it-started-on`](../adr/a-thread-keeps-the-package-content-it-started-on.adr.md)). People who register packages while threads live, people who resume threads and the monitor depend on it.
 
 ## Depends on
 
 - `caller-provenance.spec.md`: the caller block a resume records (PRV-B17)
+- `complexity-routing.spec.md`: the rules file a switch reads (CXR-B7)
 - `durability-and-resume.spec.md`: the status row (DUR-B11)
 - `engine-cli.spec.md`: the resume verb (CLI-B10)
+- `eval-suites.spec.md`: a check's fixtures (EVS-B9)
+- `judge-calibration.spec.md`: a judge's calibration cases and scores (JCL-B9)
 - `local-observability-store.spec.md`: the store verbs (LOS-B15)
 - `real-run-tryouts.spec.md`: the tried change a thread takes, and keeps on a move (TRY-B19, TRY-B22)
 - `run-events.spec.md`: `run_started` and `workflow_changed` (EVT-B10, EVT-B11)
+- `run-outcome.spec.md`: the trust a check's fixtures give a criterion (OUT-B13)
 - `state-and-run-migration.spec.md`: the tests of a move (MIG-B15)
 - `stop-document.spec.md`: the stop document (STD-B1, STD-B19)
 - `subworkflow-unit.spec.md`: a child workflow as a unit (SWF-B1)
@@ -23,6 +27,9 @@ A thread of a workflow loaded from a package runs on one package content from it
 - The tests applied to each child workflow at a move: `subworkflow-unit.spec.md`
 - Registering a package and the registry entry of a workflow: `engine-update.spec.md`
 - The content digest and the form of a version id: `version-metadata.spec.md`
+- What a switch's rules file holds and how a switch reads it: `complexity-routing.spec.md`
+- Where a check's fixtures lie and what they hold: `eval-suites.spec.md`
+- What a judge's calibration cases and scores hold: `judge-calibration.spec.md`
 
 ## Behaviours
 
@@ -36,7 +43,7 @@ WHEN a thread of a workflow loaded from a package starts THE engine SHALL take a
 
 ### TPC-B2 A thread keeps its content
 
-WHEN a thread runs in any process after the package registered for its workflow has changed THE engine SHALL read the thread's units, checks, judges, criteria, prompts and every other file of its content from the content it holds, a change of [TRY-B19](real-run-tryouts.spec.md) over it included, so that registering the workflow again changes nothing in the thread.
+WHEN a thread runs in any process after the package registered for its workflow has changed THE engine SHALL read the thread's units, checks, judges, criteria, prompts and every other file of its content from the content it holds, a change of [TRY-B19](real-run-tryouts.spec.md) over it included, so that registering the workflow again changes none of that content in the thread.
 
 - GIVEN a thread running on version 1 and the workflow registered again as version 2 with a check that fails WHEN the thread's next gate runs its check THEN version 1's check runs and no record of the thread holds a result of version 2's check
 - GIVEN a thread paused on version 1 and the workflow registered again as version 2 WHEN it is resumed without a request to move it THEN it runs on version 1 and no `workflow_changed` record is written
@@ -73,6 +80,22 @@ WHEN `store prune` removes a thread ([LOS-B15](local-observability-store.spec.md
 - GIVEN a finished thread past the retention rule and a paused thread WHEN `store prune` runs THEN the content kept for the finished thread is gone and the paused thread's content is as it was
 - GIVEN the same threads WHEN `store prune --dry-run` runs THEN no content is removed
 
+### TPC-B7 A switch's rules, a check's fixtures and a judge's calibration come from the registered folder
+
+WHEN a process of a thread, or the validation or the tests of its move (TPC-B4), read a switch's rules file ([CXR-B7](complexity-routing.spec.md)), a check's fixtures ([EVS-B9](eval-suites.spec.md)) or a judge's calibration cases and scores ([JCL-B9](judge-calibration.spec.md)), files the package keeps outside its content (TPC-B1), THE engine SHALL read them from the folder the thread's content was registered from, whether the thread started on that content or a move gave it.
+
+- GIVEN a thread that holds version 1 of a package whose switch reads a rules file, the file lying in the registered folder and not in the thread's content WHEN a process of the thread reaches the switch THEN the file in the registered folder decides the arm
+- GIVEN the same thread, the package registered as version 2 and the rules file in the registered folder WHEN `resume --use-registered` runs THEN the validation of the move finds the file, the resume is not refused for it and the thread resumes on version 2
+- GIVEN a thread on version 1 and the package registered as version 2 with an edited prompt and an edited rules file WHEN the thread resumes without the option THEN version 1's prompt is used and the edited rules file decides the arm
+
+### TPC-B8 A refused move names the file the registered package lacks
+
+WHEN the validation or the tests of a move (TPC-B4) refuse the resume because the registered package lacks a file they read THE engine SHALL name the file in the reason by its path in the folder the package is registered from.
+
+- GIVEN a thread on version 1, version 2 registered and the rules file its switch reads deleted from the registered folder WHEN `resume --use-registered` runs THEN it exits 2 and the reason holds the registered folder's path followed by the rules file's path in the package
+- GIVEN that refused resume WHEN the thread's content, its records and its `status` row are read THEN each is as it was before the resume
+- GIVEN the same package with the rules file restored in the registered folder WHEN `resume --use-registered` runs THEN the thread resumes on version 2
+
 ## Acceptance criteria
 
 - TPC-AC1 (TPC-B1, TPC-B2): With an engine fixture package registered at version 1 and again as version 2 whose check fails, a thread started on version 1 gates by version 1's check while it runs and after a resume that asks no move and no record of it holds a result of version 2's check, a thread started after the second registration gates by version 2's check, and two threads started on the two versions and running together each gate by their own version's check
@@ -81,3 +104,7 @@ WHEN `store prune` removes a thread ([LOS-B15](local-observability-store.spec.md
 - TPC-AC4 (TPC-B4): A resume of the fixture thread with `--use-registered` runs the next gate's check of version 2, writes one `workflow_changed` ([EVT-B11](run-events.spec.md)) and a `run_started` ([EVT-B10](run-events.spec.md)) whose `moved_from` holds version 1 and whose `caller` is that of the resume ([PRV-B17](caller-provenance.spec.md)), kind `agent` under `--as-agent`; a resume without the option runs version 1's check; and a resume with the option when the two versions are equal writes no `workflow_changed`
 - TPC-AC5 (TPC-B5): A fixture thread for which no content was kept resumes on the registered content with one `workflow_changed` when the version differs and every test of MIG-B15 passes, and exits 2 writing nothing when a test fails; a fixture thread of a workflow with no package does the same
 - TPC-AC6 (TPC-B6): After `store prune` on a state root with a finished fixture thread past the retention rule and a paused one, the content kept for the finished thread is gone from the state root and the paused thread's content keeps its hash, and after `store prune --dry-run` both are present
+- TPC-AC7 (TPC-B7): With an engine fixture package whose switch reads a rules file kept outside its content, a thread started on it decides the switch by the file in the registered folder, and a thread on an older version that `resume --use-registered` moves to a newer registered version is not refused for that file, shows the newer version as `workflow_version` in its `status` row and decides the switch by the same file
+- TPC-AC8 (TPC-B7): With an engine fixture package whose switch reads a rules file kept outside its content, and whose prompt and rules file are edited after a thread started on it, the thread resumed without `--use-registered` runs the prompt of its own version and decides the switch by the edited rules file
+- TPC-AC9 (TPC-B7): With an engine fixture package that keeps the must-pass and must-fail fixtures of a check outside its content, the outcome record of a thread started on it and that of a thread moved to it give the check's criterion the trust `deterministic` ([OUT-B13](run-outcome.spec.md))
+- TPC-AC10 (TPC-B8, TPC-B4): A `resume --use-registered` of a fixture thread on an older version, after a newer version is registered and the rules file its switch reads is deleted from the registered folder, exits 2 with a reason that holds the registered folder's path followed by the file's path in the package, the state root keeps the hash it had and the thread's held content stays that of the older version
