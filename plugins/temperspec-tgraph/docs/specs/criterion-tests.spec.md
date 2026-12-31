@@ -147,6 +147,13 @@ WHEN the code step or a phase session is briefed to write a test that carries a 
 - GIVEN the same two texts WHEN each is read THEN each tells the session to give a reason instead of such a test only when no public entry point reaches the result, and says that a test below the entry point passes while the entry point is broken
 - GIVEN the same two texts WHEN each is read THEN each says that other tests of the same behaviour may start lower, and neither tells the session that every test starts at a public entry point
 
+### CRT-B19 A collected test carries a criterion by its name, inside it or directly above it
+
+WHEN the collection can be read and the phase check or the code check looks in the file of a test row for the collected test that carries a criterion THE check SHALL count as carrying it a test whose name holds the criterion's id, or whose docstring, a comment inside it or the comment directly above its definition holds the id, and no test for an id that only the header of the file holds.
+
+- GIVEN a collected test whose docstring holds `AC 3` and a collected test with a comment that holds `AC 4` on the line directly above its definition WHEN the check looks for the tests that carry `AC 3` and `AC 4` THEN it counts the first for `AC 3` and the second for `AC 4`
+- GIVEN a file that starts with a comment holding `AC 3`, then a blank line, then collected tests none of which holds `AC 3` in its name, its docstring, a comment inside it or a comment directly above its definition WHEN the check looks for the test that carries `AC 3` THEN it counts no test
+
 ## Acceptance criteria
 
 - CRT-AC1 (CRT-B1): In a stand-in run, the code check fails naming `AC 1` for a test row that proves it when no test of the row's file carries `AC 1` and when the only test that carries it is skipped, and makes no finding about `AC 1` for a test that carries it and runs
@@ -168,3 +175,4 @@ WHEN the code step or a phase session is briefed to write a test that carries a 
 - CRT-AC17 (CRT-B16): The code judge's brief tells the judge to name each test that the check evidence marks as a lead, as a flag or as no flag, in its grade of `ts-code-realpath` or of `ts-code-flagged`, and asks for no answer about a test that the evidence does not mark as a lead
 - CRT-AC18 (CRT-B17): In a stand-in run, a test that the code report names for `AC 1` counts when its name holds `ac_1` or a comment on it holds `AC 1`, and does not count when it holds only `AC 12` or only the id of a spec criterion written as in the spec; a test that holds both `AC 1` and the id of a spec criterion that a row of the plan proves counts for each
 - CRT-AC19 (CRT-B18): The prompt of the code step and the prompt of a phase session each tell the session, where they tell it to write a test that carries a criterion's id, to start the test at a public entry point that reaches the criterion's result (a command, a start or a resume of a run, a request, an exported function of an interface, no language or tool of one repository named), to hand it no input the system derives itself, and to give a reason instead of such a test only when no public entry point reaches the result; each says that a test below the entry point passes while the entry point is broken and that other tests of the same behaviour may start lower, and neither tells the session that every test starts at a public entry point
+- CRT-AC20 (CRT-B19): Where the collection can be read, the phase check and the code check count, for a criterion that a test row proves, a collected test of the row's file whose name, docstring, a comment inside it or comment directly above its definition holds the criterion's id, and count no test for a criterion whose id only the header of the file holds

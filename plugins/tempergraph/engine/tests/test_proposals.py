@@ -352,7 +352,7 @@ def test_the_proposer_reads_the_kept_observations_of_the_clusters_unit(repo: Pat
 
 
 def test_a_cluster_with_no_review_evidence_gets_the_prompt_it_got_before(repo: Path, pkg: Path) -> None:
-    # SRV-AC16 (SRV-B10, PRP-B4)
+    # SRV-AC16 (SRV-B10, PRP-B4); PBR-AC8 (PBR-B11): with no record the prompt ends with the own-cause-only statement
     root = state_root_path(repo)
     member_finding(root, "W-5", "fp5")
     seen: list[str] = []
@@ -362,7 +362,7 @@ def test_a_cluster_with_no_review_evidence_gets_the_prompt_it_got_before(repo: P
     from tempergraph.improve.proposer_brief import no_cause_sentence
 
     assert seen == [prp.PROPOSER_BRIEF + "\n\n" + gate_design_rules.render_shipped() + "\n" + prp._brief({**CLUSTER, "threads": ["release-notes/W-5"],
-                                                             "findings": ["fp5"]}) + no_cause_sentence(None)]
+                                                             "findings": ["fp5"]}) + no_cause_sentence(None, CLUSTER["cause"])]  # AC 6: the own-cause-only statement
     assert "CANDIDATE:" not in seen[0] and "no cause is recorded" in seen[0]
 
 
