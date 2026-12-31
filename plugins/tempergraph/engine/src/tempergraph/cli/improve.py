@@ -816,9 +816,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
         return _outbox(env, a, root)
     try:
         if a.action == "analyse":  # CAN-B1 to CAN-B4, CAN-B21: no code host is asked for
-            kind = env.caller(a).get("kind")  # CAD-B8: read first, before any session or write
-            if a.relayed:  # PRV-B14: the verb decides nothing, so a relayed claim has nothing to back
-                raise _usage("relay_not_applicable: improve analyse decides nothing, so --relayed does not apply")
+            kind = env.caller(a).get("kind")  # CAD-B8: read first, before any session or write; `--relayed` changes no kind (CAD-B7)
             spec = _spec(env, a.workflow)
             name = a.executor or spec.default_executor
             if name not in env.registry.available():

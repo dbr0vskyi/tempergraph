@@ -30,7 +30,7 @@ A cluster of findings says that something repeats, not why. A cause analysis ask
 
 ## Behaviours
 
-### CAN-B1 A person starts an analysis
+### CAN-B1 A call starts an analysis
 
 WHEN `improve analyse <workflow> <cluster> [--executor <name>] [--json]` runs on a cluster of the workflow's backlog THE engine SHALL run a model session on the cluster, on the executor `--executor` names or else the workflow's default and on the loop's alias and effort ([SIL-B17](self-improvement.spec.md)), and write one record of the result.
 

@@ -222,18 +222,24 @@ def test_author_is_read_from_the_caller_cad_ac4(world: tuple[Path, Catalog, str]
         assert not ran.calls and state_files(root) == before
 
 
-def test_analyse_refuses_a_relayed_call_prv_b14(world: tuple[Path, Catalog, str]) -> None:
-    """PRV-B14, AC 7: `improve analyse` decides nothing, so `--relayed` exits 2 `relay_not_applicable`, with no
-    session and nothing written, with a host marker and from a terminal."""
+def test_a_relayed_call_is_recorded_under_the_callers_author_cad_ac4(world: tuple[Path, Catalog, str]) -> None:
+    """CAD-AC4 (CAD-B7), AC 7: `--relayed` does not refuse `improve analyse` and changes no author: a host marker
+    writes `agent`, a terminal writes `person`, the same as the call without it, and a relay claims no more."""
     repo, catalog, cid = world
-    root = state_root_path(repo)
-    for sig in (HOST, TERMINAL):
-        before = state_files(root)
+    base = ("improve", "analyse", WF, cid, "--executor", "claude", "--json")
+    docs = {}
+    for name, sig, extra in (("agent", HOST, ()), ("relayed_agent", HOST, ("--relayed",)),
+                             ("person", TERMINAL, ()), ("relayed_person", TERMINAL, ("--relayed",))):
         ran = ex(reply())
-        code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "claude", "--relayed",
-                           catalog=catalog, signals=sig)
-        assert code == 2 and "relay_not_applicable" in err, err
-        assert not ran.calls and state_files(root) == before
+        code, docs[name], err = cli(repo, ran, *base, *extra, catalog=catalog, signals=sig)
+        assert code == 0 and ran.calls and docs[name]["state"] == "recorded", err
+    assert [docs[k]["author"] for k in ("agent", "relayed_agent", "person", "relayed_person")] == [
+        "agent", "agent", "person", "person"]
+    volatile = {"analysis_id", "at"}
+    assert ({k: v for k, v in docs["relayed_agent"].items() if k not in volatile}
+            == {k: v for k, v in docs["agent"].items() if k not in volatile})
+    assert ({k: v for k, v in docs["relayed_person"].items() if k not in volatile}
+            == {k: v for k, v in docs["person"].items() if k not in volatile})
 
 
 def _plant(root: Path, aid: str, cluster: str, state: str, refusal: str | None = None, **extra: Any) -> None:

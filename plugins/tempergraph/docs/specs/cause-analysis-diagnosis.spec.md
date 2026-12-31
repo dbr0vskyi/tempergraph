@@ -7,7 +7,7 @@ A cause analysis ([CAN](cause-analysis.spec.md)) that ends refused says why with
 ## Depends on
 
 - `cause-analysis.spec.md`: the verb (CAN-B1); a listed cluster (CAN-B3); the re-ask (CAN-B16); the place and remedy class of a reply (CAN-B18); a readable reply (CAN-B29); showing a record (CAN-B23)
-- `caller-provenance.spec.md`: a declaration that cannot raise trust (PRV-B5); the read of the caller (PRV-B12); the caller's kind (PRV-B13); the options (PRV-B18)
+- `caller-provenance.spec.md`: a declaration that cannot raise trust (PRV-B5); the read of the caller (PRV-B12); the caller's kind (PRV-B13); a relayed call that decides nothing (PRV-B14); the options (PRV-B18)
 - `contracts.spec.md`: exit codes (CON-B13)
 
 ## Does not own
@@ -29,7 +29,7 @@ WHEN a session that ended without failure gives a reply that holds no text, hold
 
 ### CAD-B2 A block of the wrong shape has a reason
 
-WHEN the last complete fenced block of a reply is a JSON object that cannot be read as an analysis or as no cause found THE engine SHALL give the reply the first that holds of `keys` (a key of the reply shape is missing or another key is present), `field_type` (a value of the wrong type, an empty sentence or a number outside its range) and `pair` (a place and remedy class that [CAN-B18](cause-analysis.spec.md) does not pair).
+WHEN the last complete fenced block of a reply is a JSON object that cannot be read as an analysis or as no cause found THE engine SHALL give the reply the first that holds of `keys` (a key of the reply shape is missing or another key is present in the block itself), `field_type` (a value of the wrong type, an empty sentence, a number outside its range, or an entry of `candidates` or `sub_causes` that lacks a key or holds another) and `pair` (a place and remedy class that [CAN-B18](cause-analysis.spec.md) does not pair).
 
 - GIVEN a block that lacks the key `evidence` WHEN the engine reads the reply THEN its reason is `keys`
 - GIVEN a block with every key whose `confidence` is 7 and whose place is `environment` with the remedy class `tools` WHEN the engine reads the reply THEN its reason is `field_type`, the first of the two that hold
@@ -41,7 +41,7 @@ WHEN the engine gives the reason `keys`, `field_type` or `pair` THE engine SHALL
 
 - GIVEN a block that lacks `evidence` WHEN the engine reads the reply THEN the reason is `keys` and the field is `evidence`
 - GIVEN a block with every key of the shape and one more key named by a marker string WHEN the engine reads the reply THEN the reason is `keys`, the field is null and the marker is in no part of the record
-- GIVEN a block with a sub-cause whose share is 0 WHEN the engine reads the reply THEN the reason is `field_type` and the field is `sub_causes`
+- GIVEN a block with a sub-cause whose share is 0, or with a candidate that holds one key more than its shape WHEN the engine reads the reply THEN the reason is `field_type` and the field is `sub_causes` for the first and `candidates` for the second
 
 ### CAD-B4 The record holds the reason and no text of a reply
 
@@ -68,11 +68,11 @@ WHEN the engine re-asks after a reply that cannot be read ([CAN-B16](cause-analy
 
 ### CAD-B7 The author is read from the caller
 
-WHEN `improve analyse` ([CAN-B1](cause-analysis.spec.md)) writes a record THE engine SHALL write `author` `agent` when the caller's kind ([PRV-B13](caller-provenance.spec.md)) is `agent` and `person` for every other kind.
+WHEN `improve analyse` ([CAN-B1](cause-analysis.spec.md)) writes a record, with `--relayed` or without it, THE engine SHALL write `author` `agent` when the caller's kind ([PRV-B13](caller-provenance.spec.md)) is `agent` and `person` for every other kind.
 
 - GIVEN a call that carries the host marker of [PRV-B12](caller-provenance.spec.md) WHEN the verb ends THEN the record's `author` is `agent`
-- GIVEN a call from a terminal that gives no host marker and no declaration WHEN the verb ends THEN `author` is `person`
-- GIVEN a call from a CI job with no terminal WHEN the verb ends THEN `author` is `person`
+- GIVEN a call from a terminal that gives no host marker and no declaration, or from a CI job with no terminal WHEN the verb ends THEN `author` is `person`
+- GIVEN a call that passes `--relayed`, with a host marker or from a terminal WHEN the verb runs THEN it is not refused `relay_not_applicable` ([PRV-B14](caller-provenance.spec.md)) and `author` is `agent` for the host marker and `person` for the terminal, as without `--relayed`
 
 ### CAD-B8 A call is read for its caller before a session starts
 
@@ -108,5 +108,5 @@ WHEN `improve --help` is given THE engine SHALL list the action `analyses` with 
 - CAD-AC1 (CAD-B1, CAD-B2, CAD-B3): A scripted executor whose replies are blank text, a fenced block with no closing fence, a block that parses as a list, a block that lacks `evidence`, a block whose `confidence` is 7 and a block whose place is `environment` with the remedy class `tools` leaves, in turn, records refused `unparsed` with the reason `no_reply_text`, `no_block`, `not_json`, `keys`, `field_type` and `pair`, the same in fixture packages of two workflows; the field is `evidence`, `confidence` and `remedy_class` for the last three; a block with both the confidence of 7 and that place and class gives `field_type`; a block with every key and one more, named by a marker string, gives `keys` with a null field and the marker is in no part of its record
 - CAD-AC2 (CAD-B4): An analysis whose first reply has no block and whose second lacks `confidence` leaves a record refused `unparsed` with `reason` `keys`, `reason_field` `confidence`, `second_session` `started` and two sessions in `spend`; `improve show` prints those three fields as the record holds them; a record refused `session_failed` holds none of them
 - CAD-AC3 (CAD-B5, CAD-B6): A first reply with the reason `pair` leaves one session in `spend` and `second_session` `skipped_repeats`; a first reply with the reason `no_block` is followed by a second session whose prompt names `no_block`, and a first reply that lacks `evidence` by one whose prompt names `keys` and `evidence` and holds none of the first reply's text; a first reply with the reason `field_type` and a second with `pair` leave `reason` `pair`, `second_session` `started` and two sessions, never a third
-- CAD-AC4 (CAD-B7, CAD-B8): Calls of `improve analyse` that carry a host marker, that come from a terminal and that come from a CI job with no terminal leave records whose `author` is `agent`, `person` and `person`; a call with a host marker that passes `--caller person` and one that passes `--caller scheduler` exit 2 with `caller_conflict` and `caller_reserved`, start no session and leave the state root unchanged
+- CAD-AC4 (CAD-B7, CAD-B8): Calls of `improve analyse` that carry a host marker, that come from a terminal and that come from a CI job with no terminal leave records whose `author` is `agent`, `person` and `person`, and a call that passes `--relayed` with a host marker and one that passes it from a terminal exit 0 and leave records whose `author` is `agent` and `person`; a call with a host marker that passes `--caller person` and one that passes `--caller scheduler` exit 2 with `caller_conflict` and `caller_reserved`, start no session and leave the state root unchanged
 - CAD-AC5 (CAD-B9, CAD-B10, CAD-B11): Against a fixture state root that holds records of clusters whose causes are `a:1`, `a:2` and `b`, of a cluster no listed cluster has and of an `unparsed` record with no reason, `improve analyses <workflow> --json` gives a row for each of the kinds `a`, `b` and `unlisted` whose `analyses`, `recorded` and per-reason `unparsed` counts equal the records, counts the record with no reason under `none`, starts no session and leaves the state root unchanged; a workflow with no record gives no row; `improve --help` names `analyses`

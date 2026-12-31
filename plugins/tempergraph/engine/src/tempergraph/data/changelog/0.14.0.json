@@ -322,7 +322,7 @@
       ],
       "line": "A refused analysis records why its reply could not be read; `improve analyses` counts them; the proposer changes only for the cluster's cause.",
       "group": "Improvement loop",
-      "note": "An analysis refused as unparsed now holds a reason, the field it concerns and whether a second session was started, and `improve show` prints them. `improve analyses <workflow>` counts the records of each cause kind by reason, and `improve backlog` shows each cluster's newest analysis with its state, refusal and reason. `improve analyse` reads the caller and refuses `--relayed` with relay_not_applicable. Where no cause is recorded, the proposer's prompt now says that a change is for the cluster's own cause and for no other, or none."
+      "note": "An analysis refused as unparsed now holds a reason, the field it concerns and whether a second session was started, and `improve show` prints them. `improve analyses <workflow>` counts the records of each cause kind by reason, and `improve backlog` shows each cluster's newest analysis with its state, refusal and reason. `improve analyse` reads the caller and records the author it gives (`agent` or `person`), with or without `--relayed`. Where no cause is recorded, the proposer's prompt now says that a change is for the cluster's own cause and for no other, or none."
     }
   ],
   "release": {
