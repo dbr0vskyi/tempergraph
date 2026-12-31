@@ -204,7 +204,8 @@ def diagnose_reply(text: str) -> Reply | NoCause | Unreadable:
             sub = _read_sub(raw)
             if sub is None:
                 if isinstance(raw, dict) and set(raw) == {"cause", "place", "remedy_class", "share", "evidence"} \
-                        and _sentence(raw["cause"]) and _sentence(raw["place"]) and _whole_share(raw["share"]) is not None \
+                        and _sentence(raw["cause"]) and _sentence(raw["place"]) and isinstance(raw["remedy_class"], str) \
+                        and _whole_share(raw["share"]) is not None \
                         and isinstance(raw["evidence"], list) and all(isinstance(e, str) for e in raw["evidence"]):
                     pair_fault = pair_fault or "sub_causes"
                 else:
