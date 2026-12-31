@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.api import CheckResult, Gate, Judge, Routing, Script, Step, Workflow
+from tempergraph.api import CheckResult, Gate, Judge, Routing, Step, Workflow
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import CheckFinding
 from tempergraph.executors.standins import standin

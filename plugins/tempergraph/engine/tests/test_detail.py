@@ -635,9 +635,10 @@ def test_an_attempts_check_lists_its_commands_and_shows_a_reused_one_RDD_AC15(
 
 def test_an_attempts_check_shows_how_much_evidence_was_left_out_CEV_AC3(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # CEV-AC3, AC 3
+    from tempergraph.catalog import Catalog
+
     from .test_check_evidence_record import of_length, step_record, step_wf
     from .test_gate_back import A_DONE
-    from tempergraph.catalog import Catalog
 
     spec = step_wf()
     of_length(monkeypatch, 12_345)
