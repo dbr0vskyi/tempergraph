@@ -26,7 +26,7 @@ from tempergraph.run.runner import RunSettings, resume, start
 from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import crit, named
-from .test_run import judge, records
+from .test_run import DRAFT, judge, records
 
 FIXTURES = Path(__file__).parent / "fixtures" / "agy"
 STANDIN = FIXTURES / "standin_agy.py"
@@ -116,6 +116,16 @@ def test_a_unit_on_agy_with_its_judge_on_claude_runs_to_the_end_EAG_AC10(rig: Ri
     on_agy = [r for r in runs if r["executor"] == "antigravity"]
     assert len(on_agy) == 1 and on_agy[0]["not_shipped"] is True
     assert all("not_shipped" not in r for r in runs if r["executor"] == "claude")
+
+
+def test_with_no_setting_a_run_starts_no_process_of_agy_EXI_AC19(rig: Rig, repo: Path) -> None:
+    # EXI-AC19: with no operator setting the unit runs on `claude` and `agy` is neither started nor probed
+    reg = Registry()
+    reg.register(standin("claude", steps=[DRAFT], judges=[judge(MET)]))
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, reg, RunSettings(sleep=lambda s: None))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert rig.calls() == []
+    assert all(r["executor"] != "antigravity" for r in agent_runs(repo, "T-1"))
 
 
 def test_a_soft_denial_and_an_error_result_and_a_broken_stream_each_end_the_run_in_a_known_way(
