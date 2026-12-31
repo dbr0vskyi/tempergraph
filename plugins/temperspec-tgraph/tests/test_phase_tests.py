@@ -36,11 +36,10 @@ def test_the_phase_prompt_has_the_session_check_each_proves_id_against_the_rows_
 def test_the_phase_prompt_says_where_the_phase_check_counts_an_id_and_where_it_counts_none() -> None:
     # PHT-AC2 (PHT-B2), CRT-B19, CRT-AC20, AC 1
     step = _step(_brief(), 8)
-    for phrase in ("the name of a collected test of the row's file that is not skipped",
+    for phrase in ("where the collection can be read, the phase check counts an id in the name of a collected test of the row's file that is not skipped",
                    "a comment or docstring inside it",
                    "a comment directly above its definition",
-                   "counts none in a file header, a helper, another file",
-                   "a test that would pass if the criterion's result were absent",
+                   "counts none in a file header, a helper or another file",
                    "put the id in the test that proves it, never in a helper"):
         assert phrase in step, phrase
 
@@ -51,15 +50,16 @@ def test_the_phase_prompt_tells_the_session_to_write_the_proving_test_or_leave_t
     for phrase in ("for an id that no test of the row's file carries",
                    "write the test that proves it",
                    "leave the row unmarked",
-                   "the line for the expand step",
-                   "never add the id to a test that does not prove it"):
+                   "by the rule of step 3",
+                   "name the id and the row in your note as a deviation"):
         assert phrase in step, phrase
 
 
 def test_the_phase_prompt_states_the_order_rule_in_step_3_as_the_phase_check_reads_it_with_its_reason() -> None:
     # PHT-AC4 (PHT-B4), SRC-B6, AC 2
     step = _step(_brief(), 3)
-    for phrase in ("edit or write no file of a code row, not even by one line, before your first edit or write of a "
+    for phrase in ("when your phase has a test row, edit or write no file of a code row whose file no earlier phase names, "
+                   "not even by one line, before your first edit or write of a "
                    "test file of the phase",
                    "reads and searches may come first",
                    "the phase check reads the order of your calls",
