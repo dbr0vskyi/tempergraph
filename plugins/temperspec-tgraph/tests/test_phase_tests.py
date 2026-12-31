@@ -140,11 +140,20 @@ def test_the_evidence_has_a_line_per_row_with_a_lacking_id_and_none_for_the_othe
 
 def test_no_case_passes_or_fails_differently_and_a_carried_row_gets_no_line(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PHT-AC6 (PHT-B6), AC 3, AC 5: a skipped test fails and a carried one passes, with no line for either
+    # PHT-AC6 (PHT-B6), AC 3, AC 5: a skipped test fails and its id is named by the line, a carried row gets none,
+    # and when one id runs and one is only skipped the line names the skipped id alone
     skipped = {"tests/test_a.py": "import pytest\n\n@pytest.mark.skip\ndef test_a():  # ABC-AC1\n    ...\n"}
     res = _run(tmp_path, _rows(("tests/test_a.py", "ABC-AC1")), skipped, monkeypatch)
     assert "skipped" in " ".join(f.message for f in _fails(res, "ts-phs-proof"))
-    assert "row 1.1" not in res.evidence
+    assert [ln for ln in res.evidence.splitlines() if ln.startswith("row ")] == [
+        "row 1.1 (tests/test_a.py) lacks: ABC-AC1"]
     (tmp_path / "two").mkdir()
     res2 = _run(tmp_path / "two", _rows(("tests/test_a.py", "ABC-AC1")), LACKING, monkeypatch)
     assert _fails(res2, "ts-phs-proof") == [] and "row 1.1" not in res2.evidence
+    (tmp_path / "three").mkdir()
+    mixed = {"tests/test_a.py": "import pytest\n\ndef test_run():  # ABC-AC1\n    ...\n\n"
+                                "@pytest.mark.skip\ndef test_off():  # ABC-AC2\n    ...\n"}
+    res3 = _run(tmp_path / "three", _rows(("tests/test_a.py", "ABC-AC1, ABC-AC2")), mixed, monkeypatch)
+    assert len(_fails(res3, "ts-phs-proof")) == 1 and "ABC-AC2" in _fails(res3, "ts-phs-proof")[0].message
+    assert [ln for ln in res3.evidence.splitlines() if ln.startswith("row ")] == [
+        "row 1.1 (tests/test_a.py) lacks: ABC-AC2"]

@@ -3076,6 +3076,7 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
                 elif mine_rows:
                     found.append(_find("fail", criterion, row.file, f"the collected test that carries {cid} is skipped",
                                        "remove the skip; a criterion is proved by a test that runs"))
+                    lacking.setdefault(row.id, (row.file, []))[1].append(cid)
                 else:
                     found.append(_find("fail", criterion, row.file, f"no collected test in the file carries {cid}",
                                        f"write the test that proves {cid} in `{row.file}`, or leave the row unmarked; "
@@ -3092,6 +3093,7 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
             elif any(named for named, _ in got.values()):
                 found.append(_find("fail", criterion, next(iter(texts)), f"the test that carries {cid} is skipped",
                                    "remove the skip; a criterion is proved by a test that runs"))
+                lacking.setdefault(row.id, (row.file, []))[1].append(cid)
             else:
                 found.append(_find("fail", criterion, next(iter(texts)), f"no test in the file carries {cid}",
                                    f"write the test that proves {cid} in `{row.file}`, or leave the row unmarked; "
