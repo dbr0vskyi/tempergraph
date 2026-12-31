@@ -78,6 +78,7 @@ Weight: light
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_thread_package_content.py tests/test_complexity.py tests/test_subworkflow_pause.py tests/test_package.py tests/test_judge_launch_sites.py tests/test_spec_form.py tests/test_spec_budget.py tests/test_specs_name_no_workflow.py tests/test_contract_tables.py tests/test_release_content.py tests/test_version_places.py tests/test_ci_suite_source_documents.py tests/test_ci_suite_source_landing.py tests/test_command_turn_text.py tests/test_outside_neutral.py tests/test_ruling_words.py tests/test_telemetry_extra.py`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_cause_bindings_documents.py tests/test_check_back_target_documents.py tests/test_engine_names_no_workflow_setting.py tests/test_improvement_aims.py tests/test_loop_own_proposals.py tests/test_prompt_audit_name_sets.py`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
