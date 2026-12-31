@@ -285,6 +285,30 @@ def test_an_earlier_refusal_is_kept_pbr_ac4(repo: Path, pkg: Path) -> None:  # n
     assert rec["state"] == "refused" and rec["refusal"] == "empty_patch" and nj.calls == 0
 
 
+def test_with_no_recorded_cause_a_change_is_for_the_clusters_own_cause_or_none_pbr_ac8(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC8 (PBR-B11); AC 6: the three states, a note at the cluster's unit and one at another unit
+    from .test_proposals import kept_evidence, spying_ex
+
+    root = state_root_path(repo)
+    kept_evidence(root, "W-1", [("draft.1.step", "tool_thrash", "kept", "NOTE-OWN-UNIT repeats make"),
+                                ("plan.1.step", "prompt_misread", "kept", "NOTE-OTHER-UNIT")])
+    member_finding(root, "W-1", "fp1")
+    cause = "review_repeat:tool_thrash"
+    cluster = {**CLUSTER, "cause": cause, "threads": [f"{WF}/W-1"], "findings": ["fp1"]}
+    before = prp.brief_version()
+    for state in ("none", "refused", "no_cause_found"):
+        if state != "none":
+            put(root, f"a-{state}", "2026-12-0%dT00:00:00Z" % (2 if state == "refused" else 3), state=state)
+        seen: list[str] = []
+        assert prp.propose(root, load(pkg), cluster, spying_ex(seen))["state"] == "drafted", state
+        (prompt,) = seen
+        assert "no cause is recorded" in prompt and f"newest analysis: {state}" in prompt, state
+        assert cause in prompt.split("## Recorded cause")[1], state
+        assert "for no other" in prompt and "or none" in prompt, state
+        assert "NOTE-OWN-UNIT" in prompt and "NOTE-OTHER-UNIT" not in prompt, state
+    assert prp.brief_version() == before
+
+
 # -- every criterion of the task is carried by a test (AC 4) ---------------------------------------------------
 
 def test_every_criterion_is_carried_by_a_test_and_no_new_test_is_skipped_ac_4() -> None:

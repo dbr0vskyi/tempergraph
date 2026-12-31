@@ -298,6 +298,31 @@
       "line": "The loop has no built-in limit on reviews, analyses, drafts or trials; its nine caps are settings; spend shows by kind of work.",
       "group": "Improvement loop",
       "note": "The nine limits of the loop (the daily limit, the room a proposal needs, the analysis cap, the two trial caps, the review run cap and share, the count of signal sessions and the list of related items) have no built-in value in any mode, so with none given the loop reviews every session it plans, analyses, drafts and tries with no money or count bound. Each stays a run setting that a flag, a profile or a settings file gives, that a package may declare under `improvement` (the daily limit stays a workflow field), and that `config show` lists with its layer or as `none`. A value that is given is kept exactly, and a settings file that holds an old default keeps it as a given value. A workflow in stable mode that relied on the earlier 50 USD daily default now has no daily bound, and its judges and reviews are no longer skipped for want of room; set `daily_cap_usd` to keep a bound. The size bounds of one session's input and of an issue's text (lists cut for length) are not these caps and stay. A given 0 is now accepted for every money cap, which was refused before for `daily_cap_usd`: for the daily, analysis and trial caps it leaves no room, so the work they bound does not run, and the other keys read 0 as the guide says. The evidence thresholds do not change. `report --loop`, the loop's summary and an exit whose loop ran inline show what the loop spent by kind of work: judges, reviews, analyses, proposals and trials."
+    },
+    {
+      "id": "E0.14.0-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "An analysis that cannot be read now records why, `improve analyses` counts the reasons, and the proposer is told to change only for the cluster's own cause.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: records written before the reasons show none"
+      },
+      "proof": [
+        "CAD-AC1",
+        "CAD-AC2",
+        "CAD-AC3",
+        "CAD-AC4",
+        "CAD-AC5",
+        "PBR-AC8",
+        "CAN-AC12"
+      ],
+      "line": "A refused analysis records why its reply could not be read; `improve analyses` counts them; the proposer changes only for the cluster's cause.",
+      "group": "Improvement loop",
+      "note": "An analysis refused as unparsed now holds a reason, the field it concerns and whether a second session was started, and `improve show` prints them. `improve analyses <workflow>` counts the records of each cause kind by reason, and `improve backlog` shows each cluster's newest analysis with its state, refusal and reason. `improve analyse` reads the caller and refuses `--relayed` with relay_not_applicable. Where no cause is recorded, the proposer's prompt now says that a change is for the cluster's own cause and for no other, or none."
     }
   ],
   "release": {
