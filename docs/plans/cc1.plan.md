@@ -55,30 +55,59 @@ Verification covers every test that carries an id of a spec the run edits, every
 Goal: `prompts/code.md` holds a paragraph for a visit that repairs the gate's numbered findings, with the four rules of ts-code-repair, read together with steps 6 and 9, and `tests/test_package_facts.py` pins each rule and the spec row.
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R2, R8 | `plugins/temperspec-tgraph/tests/test_package_facts.py` | ts-code-repair, AC 1, AC 2, AC 6 | Add a `ts-code-repair` entry to `SAYS` for `code.md` whose phrases are one for each of the four rules (take every finding in turn; run alone, plainly, the test files a fix lists and then call the preview once more, a lint or type command only through the preview; change a phase's test file before its source files because the order check reads only the checked session's calls; repair a naming finding in both the Note and the literal `AC <n>`). Add a test carrying `ts-code-repair, AC 1, AC 2` that runs `_prove("ts-code-repair", tmp_path)`, so each phrase is shown needed. Add a test carrying `AC 6` that reads `code.spec.md`, `criterion-tests.spec.md` and `session-record-checks.spec.md` of `plugins/temperspec-tgraph/docs/specs/` and asserts each is at most 400 lines and 30,720 bytes, and that `- [ ] ts-code-repair ` is a row of section 7 of `code.spec.md` and is not named in section 6 | | |
+| 1.2 | code | R1 | `plugins/temperspec-tgraph/prompts/code.md` | | Add, after the paragraph `**A failed regeneration.**`, a paragraph for a visit whose reason lists the numbered findings of a failed gate, stating the four rules of ts-code-repair each with the condition where it holds: every finding in turn; a failing verification command checked by running alone, plainly, the test files its fix lists, then one more call of the preview, a lint or type command of the plan only through the preview; the phase's test file changed before its source files because the order check reads only the checked session's calls; a naming finding repaired in both the Note of the criterion's row and the literal `AC <n>` of the named test. Reword the first sentence of step 6 and step 9's last-but-one sentence so that they read together with it (a plain run of the files a fix lists is allowed), keeping every phrase `SAYS` pins for ts-code-once, ts-code-preview, ts-code-left and ts-code-wait, and keep the paragraph `A failed regeneration` word for word | | |
+
 ### Phase 2: The order finding names the first source file
 
 Goal: the order finding of the code check and the phase check names the first source file changed before its test file, and a session-record test shows that a retry attempt which edits the test file before the source passes.
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R3, R7 | `plugins/temperspec-tgraph/tests/test_session_record_checks.py` | SRC-AC21, SRC-AC8, AC 2, AC 5 | Give the `_code` helper an optional `visit_session` beside `session`. Add a test carrying `SRC-AC21, AC 2` in which an earlier attempt of the visit wrote a phase's test file and the checked session edits the test file before the source (pass) and a second case where it edits the source first (fail). Change the assertion at line 495 so the finding of `ts-code-order` names the first source file changed before its test file (`src/b.py`) in its message or fix, and carry `AC 5` | | |
+| 2.2 | code | R7 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | In `_test_first`, name the first source file of the phase changed before the phase's first test write in the message and the fix of the failing finding, keeping the phase label, so the code check and the phase check (`ts-phs-order`) both name it; update the docstring | | |
 
 ### Phase 3: The naming finding says which condition failed
 
 Goal: the finding of an unnamed criterion says its own one of the five conditions of CRT-B20, tested on a stand-in run for each condition and for a row with a reason.
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R5 | `plugins/temperspec-tgraph/tests/test_criterion_tests.py` | CRT-AC21, AC 4 | Add a test, carrying `CRT-AC21, AC 4`, that runs the code gate on the quick-lane stand-in (`_quick`) once for each of five Notes for `AC 2`: an empty row, a row with no code span, a `path::name` of a file that is not there or a name no file holds, a test without the criterion's literal `AC 2`, and a skipped test. Each finding names `AC 2`, says its own condition and none of the other four conditions' words, and a row with a reason of three words or more gives no finding. Existing tests that read `AC 1` in the message keep passing | | |
+| 3.2 | code | R5 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Replace the boolean `_named_test` with a function that gives each `path::name` span its own condition (file not found, test not found, test without the criterion's id, test skipped) and the pass; make `_named` give the finding of each unnamed criterion the message of its condition (no row, no code span, file or test not found, no literal id, skipped) with `AC <n>` kept in the message, keep a reason of three words or more outside the code spans as a pass, and update the `ts-code-named` docstrings | | |
+
 ### Phase 4: The preview decides the naming criterion from the report found by task id
 
 Goal: a preview of the code gate's check decides ts-code-named from the code report that the triage note's folder holds for the task id, and returns no failure for it while that folder holds none.
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 4.1 | test | R4 | `plugins/temperspec-tgraph/tests/test_criterion_tests.py` | ts-code-previewnamed, AC 3 | Add a test carrying `ts-code-previewnamed, AC 3` that runs the code gate as a preview on a scratch workspace whose state holds no code report path and whose `docs/tasks/` folder holds `<task id>.report.md` with a row naming no test: the preview fails `ts-code-named`; with a named test it passes; with no report file in the folder it returns no failure for `ts-code-named` and none for the report's absence | | |
+| 4.2 | code | R4 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | In `code_check`, read the code report in a preview from the file `<task id>.report.md` that the triage note's folder holds (the way `_preview_note` finds the triage note) whether or not the state holds a path, decide `ts-code-named` from it in a preview, and return no failure for it while the folder holds none; keep the report's headings and the quick lane's `done` rows undecided in a preview; update the docstring of `code_check` | | |
 
 ### Phase 5: The fix of a failing verification command lists the test files
 
 Goal: the fix of a verification command that fails with failing tests named in its evidence lists the files of those tests and the plain command that runs each alone, and says to call the preview once more.
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 5.1 | test | R6 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | ts-code-fixfiles, AC 5 | Add a test carrying `ts-code-fixfiles, AC 5` that uses `_Stand` and `judge` for a command that fails two named tests of `tests/test_a.py` and `tests/test_b.py`: the failing finding's fix lists both files, the plain command that runs each alone where the declared `run_named` allows, and says to call the preview once more; at most 5 tests are listed; a name with no path lists no file; the fixes `FIX_NO_TIME`, `FIX_HANG`, `FIX_EMPTY` and `FIX_STANDS` stay as they are | | |
+| 5.2 | code | R6 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Where the verification command fails with tests named in its evidence, build the fix from `FIX_COMMAND` plus the file of each named test (at most 5, FTC-B3; a name with no path lists no file; names read relative to a declared `cd <folder> &&`) and the plain command that runs it alone where the repository declares one, and say to call the preview once more; leave the other fixes unchanged | | |
+
 ### Phase 6: The change note and the spec budgets
 
 Goal: the changes file of the package's unreleased version holds the one note for this change, and the three edited specs stay within 400 lines and 30,720 bytes.
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 6.1 | docs | R8 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Append the entry `E0.11.0-18` (audience operator, kind behaviour, surface document, a note of at most 25 words in the line, proof ids ts-code-repair, CRT-AC21, SRC-AC21) before the `release` object | | |
 
 ## 3. Verification
 
@@ -86,7 +115,14 @@ Weight: light
 - `cd plugins/tempergraph/engine && python -m pytest -n 0 tests/test_spec_form.py tests/test_spec_budget.py tests/test_release_content.py tests/test_docs.py`
 - `cd plugins/temperspec-tgraph && ruff check workflow tests`
 
-The expand step writes the proof table: one row for each of AC 1 to AC 6, with the test file of a test row of the plan and the command above that runs it.
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/temperspec-tgraph/tests/test_package_facts.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 2 | `plugins/temperspec-tgraph/tests/test_session_record_checks.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 3 | `plugins/temperspec-tgraph/tests/test_criterion_tests.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 4 | `plugins/temperspec-tgraph/tests/test_criterion_tests.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 5 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 6 | `plugins/temperspec-tgraph/tests/test_package_facts.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
 
 ## 4. Docs to update
 
