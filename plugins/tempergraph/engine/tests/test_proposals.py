@@ -352,7 +352,7 @@ def test_the_proposer_reads_the_kept_observations_of_the_clusters_unit(repo: Pat
 
 
 def test_a_cluster_with_no_review_evidence_gets_the_prompt_it_got_before(repo: Path, pkg: Path) -> None:
-    # SRV-AC16 (SRV-B10, PRP-B4)
+    # SRV-AC16 (SRV-B10, PRP-B4); PBR-AC8 (PBR-B11): with no record the prompt ends with the own-cause-only statement
     root = state_root_path(repo)
     member_finding(root, "W-5", "fp5")
     seen: list[str] = []
