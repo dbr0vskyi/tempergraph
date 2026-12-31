@@ -11,6 +11,7 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 - `executor-antigravity-gatekeeper.spec.md`: the line the gatekeeper writes to its decision log (AGK-B7)
 - `executor-interface.spec.md`: cross-executor judge (EXI-B10)
 - `gate-and-human.spec.md`: the class of a refused name (HUM-B24)
+- `lifecycle-and-evals.spec.md`: the tested range (LIF-B10)
 - `run-settings-and-overrides.spec.md`: the fix offered for a refused name (RST-B29)
 - `session-contract.spec.md`: the normalized events (SSN-B7) and the mark on cumulative usage (SSN-B13)
 - `self-improvement.spec.md`: a tool name the view catalog does not map (SIL-B4)
@@ -224,7 +225,7 @@ WHEN a step on `antigravity` names no judge executor and `claude` is registered 
 
 ### EAG-B7 Version drift
 
-WHEN the probe reports a version outside the range that the executor's row of the compatibility table holds THE executor SHALL warn `executor-version-untested` naming that version and the range, and report every capability that rests on a probe as projected for the run.
+WHEN the probe reports a version outside the tested range of the executor ([LIF-B10](lifecycle-and-evals.spec.md)) THE executor SHALL warn `executor-version-untested` naming that version and the range, and report every capability that rests on a probe as projected for the run.
 
 - GIVEN a range that holds 1.4 only and a probe reporting 1.6 WHEN the run starts THEN a warning names 1.6 and the range, and probe-based capabilities show as projected
 
