@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from tempergraph.contracts import CheckResult, Criterion, GateSpec
+from tempergraph.run.checks import normalise
 from tempergraph.run.judging import JudgeInputs, ReaderOutcome, render_judge
 
 GATE = GateSpec(criteria=(Criterion(text="file written", id="c-file"),))
@@ -66,6 +67,44 @@ def test_check_evidence_cut_is_the_base_cut() -> None:
     assert "1040 chars omitted" in prompt("e" * 5000)
     assert "e" * 4000 in prompt("e" * 4000)
     assert "omitted" not in prompt("e" * 4000)
+
+
+def stored(n: int, facts: dict[int, str] | None = None) -> str:
+    """Evidence of n characters, with each fact written at its offset, as the check stored it."""
+    chars = list("." * n)
+    for at, fact in (facts or {}).items():
+        chars[at : at + len(fact)] = fact
+    return normalise(CheckResult(result="PASS", evidence="".join(chars)))[0].evidence
+
+
+def test_judge_counts_what_was_left_out_of_the_whole_evidence() -> None:
+    """RDR-AC13, AC 2, AC 5: facts at the head and tail are shown, the middle is counted, one marker."""
+    ev = stored(20000, {500: "FACT-HEAD", 10000: "FACT-MIDDLE", 19000: "FACT-TAIL"})
+    text = prompt(ev)
+    assert "FACT-HEAD" in text
+    assert "FACT-TAIL" in text
+    assert "FACT-MIDDLE" not in text
+    assert "16040 chars omitted" in text
+    assert text.count("chars omitted") == 1
+    assert "4041 chars omitted" in prompt(stored(8001))
+    assert prompt(stored(8001)).count("chars omitted") == 1
+    assert "4040 chars omitted" in prompt(stored(8000))
+
+
+def test_evidence_stored_whole_gets_only_the_judges_marker() -> None:
+    """RDR-AC13, AC 2, AC 5: evidence of 4,001 to 8,000 characters is not cut by the check."""
+    for n in (4001, 6000, 8000):
+        text = prompt(stored(n))
+        assert text.count("chars omitted") == 1
+        assert f"{n - 3960} chars omitted" in text
+
+
+def test_evidence_the_check_did_not_cut_keeps_the_base_cut() -> None:
+    """RDR-AC12, AC 6: a hand-made 5,000-character evidence of no stored shape is cut at 4,000."""
+    text = prompt("x" * 2000 + "y" * 3000)
+    assert "1040 chars omitted" in text
+    assert text.count("chars omitted") == 1
+    assert "y" * 1980 in text
 
 
 def test_no_readers_no_heading_and_same_prompt() -> None:
