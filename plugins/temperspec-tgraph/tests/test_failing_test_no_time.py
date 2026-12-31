@@ -279,6 +279,50 @@ def test_ts_code_notime_a_second_run_not_made_for_lack_of_time_keeps_the_fix_tha
     assert "the cause is not known because no time was left" in evidence, evidence
 
 
+def _fresh(stand: _Stand, names: list[str]) -> tuple[list[Any], str]:
+    """A command whose failing tests all pass at the base: the change caused them (fix FIX_COMMAND)."""
+    script = {(CMD, False): stand.run(names), (f"{CMD} {' '.join(names)}", False): stand.run(names)}
+    for n in names:
+        script[(f"{CMD} {n}", True)] = stand.run([], 0, at_base=True)
+    found, evidence, _ = judge(stand, script)
+    return found, evidence
+
+
+def test_ts_code_fixfiles_the_fix_of_a_failing_command_lists_the_files_of_the_failing_tests(tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5
+    (tmp_path / "tests").mkdir()
+    for f in ("test_a.py", "test_b.py"):
+        (tmp_path / "tests" / f).write_text("", encoding="utf-8")
+    stand = _Stand(tmp_path, DECLARED)
+    found, _ = _fresh(stand, ["tests/test_a.py::test_x", "tests/test_b.py::test_y", "tests/test_a.py::test_z"])
+    fix = fails(found)[0].fix
+    assert fix.startswith(checks.FIX_COMMAND), fix
+    assert "`tests/test_a.py`" in fix and "`tests/test_b.py`" in fix and fix.count("`tests/test_a.py`") == 1, fix
+    assert f"{CMD} tests/test_a.py" in fix and f"{CMD} tests/test_b.py" in fix, fix
+    assert "preview once more" in fix, fix
+    # at most 5 tests are read: the sixth test's file is not listed
+    names = [f"tests/test_a.py::t{i}" for i in range(5)] + ["tests/test_b.py::t9"]
+    found, _ = _fresh(_Stand(tmp_path, DECLARED), names)
+    assert "test_b.py" not in fails(found)[0].fix, fails(found)[0].fix
+
+
+def test_ts_code_fixfiles_a_name_with_no_path_lists_no_file_and_other_fixes_stay(tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_a.py").write_text("", encoding="utf-8")
+    found, _ = _fresh(_Stand(tmp_path, DECLARED), ["alpha", "tests/missing.py::t"])
+    assert fails(found)[0].fix == checks.FIX_COMMAND, fails(found)[0].fix
+    stand = _Stand(tmp_path / "x", DECLARED) if (tmp_path / "x").mkdir() is None else None
+    assert stand is not None
+    (tmp_path / "x" / "tests").mkdir()
+    (tmp_path / "x" / "tests" / "test_a.py").write_text("", encoding="utf-8")
+    found, _, _ = judge(stand, {(CMD, False): stand.run(["tests/test_a.py::t"], -9, timed_out=True)})
+    assert fails(found)[0].fix == checks.FIX_HANG
+    found, _, _ = judge(stand, {(CMD, False): stand.run(["tests/test_a.py::t"]),
+                                (f"{CMD} tests/test_a.py::t", False): _no_time_left(stand)})
+    assert fails(found)[0].fix == checks.FIX_NO_TIME
+
+
 def test_ts_code_hang_the_two_cases_get_different_words_and_fixes(tmp_path: Path) -> None:
     # ts-code-hang, ts-code-notime, AC 5: a gate run killed at its limit and a second run not made are told apart
     stand = _Stand(tmp_path, DECLARED)

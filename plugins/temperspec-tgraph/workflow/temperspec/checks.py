@@ -3486,6 +3486,28 @@ def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
     return None if getattr(ctx.resolve(text), "reason", None) else text
 
 
+def _fix_files(ctx: Any, cmd: str, names: list[str]) -> str:
+    """ts-code-fixfiles: `FIX_COMMAND` with the file of each of the at most 5 failing tests `names` (FTC-B3) that begins
+    with the path of a file of the workspace, read from the folder of a leading `cd <folder> &&` or from the repository
+    root, and the plain command that runs that file alone where the repository declares one (RCM-B12); then the call
+    of the check preview once more. A name that begins with no such path lists no file."""
+    work = Path(ctx.workdir)
+    folder = re.match(r"^\s*cd\s+(\S+)\s*&&", cmd)
+    listed: list[str] = []
+    for name in names[:NAMES_SHOWN]:
+        path = name.split("::", 1)[0]
+        inside = bool(path) and not os.path.isabs(path) and (work / (folder.group(1) if folder else "") / path).is_file()
+        at_root = bool(path) and not os.path.isabs(path) and (work / path).is_file()
+        if not (inside or at_root) or any(item.startswith(f"`{path}`") for item in listed):
+            continue
+        alone = traceability.run_named(work, cmd, [path]) if inside else None
+        listed.append(f"`{path}`" + (f" (run alone: `{alone}`)" if alone else ""))
+    if not listed:
+        return FIX_COMMAND
+    return (f"{FIX_COMMAND}; the failing tests are in {', '.join(listed)}: run them alone, then call the check preview "
+            f"once more")
+
+
 def _kept_reading(ctx: Any, cmd: str, run: Any) -> verification.SecondRun | None:
     """VCG-B2: at a later gate, what the second run of the reused gate run `run` read; the code gate runs its own."""
     if ctx.unit == "code" or not run.reused:
@@ -3512,7 +3534,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
             how = "did not start" if second.not_started else "did not finish"
             cause = f"{NO_TIME}; " if _no_time(second) else ""
             return _Named(status="fail", criterion=criterion, place=place, detail=_names_line(cmd, gate),
-                          counts=f"{len(gate)}/0/none", fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
+                          counts=f"{len(gate)}/0/none",
+                          fix=FIX_NO_TIME if _no_time(second) else _fix_files(ctx, cmd, gate),
                           message=f"{head}: {cause}not compared: the second run {how}")
         found = set(traceability.failing_names(second, pattern))
         counted_some = (not _ran_nothing(second.tail) and not _skipped_unproven(second.tail, len(gate))
@@ -3534,8 +3557,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         return _Passed(status="pass", criterion=criterion, place=place, again=again, passed=once,
                        counts=f"{counted}/none", message=_passed_messages(once)[0])
     if not ctx.git.base:
-        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, passed=once,
-                      counts=f"{counted}/none", detail=_names_line(cmd, stays),
+        return _Named(status="fail", criterion=criterion, place=place, fix=_fix_files(ctx, cmd, stays), again=again,
+                      passed=once, counts=f"{counted}/none", detail=_names_line(cmd, stays),
                       message=f"{head}: not compared: the run has no base commit")
     at_base, fresh, unmade, left = [], [], [], False
     for name in stays:
@@ -3558,8 +3581,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         verification.record_second(Path(ctx.workdir), identity, kept._replace(at_base=verdicts))
     counts = f"{counted}/{len(at_base) if at_base or fresh else 'none'}"
     if fresh:
-        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, passed=once,
-                      counts=counts, detail=_names_line(cmd, stays, set(at_base)),
+        return _Named(status="fail", criterion=criterion, place=place, fix=_fix_files(ctx, cmd, fresh), again=again,
+                      passed=once, counts=counts, detail=_names_line(cmd, stays, set(at_base)),
                       message=f"{head}: caused by the change: a failing test does not fail at the base commit")
     if left:
         return _left_to_gate(criterion, place)
@@ -3567,7 +3590,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         how = "did not start" if unmade[0].not_started else "did not finish"
         cause = f"{NO_TIME}; " if any(map(_no_time, unmade)) else ""
         return _Named(status="fail", criterion=criterion, place=place, again=again, passed=once, counts=counts,
-                      fix=FIX_NO_TIME if cause else FIX_COMMAND, detail=_names_line(cmd, stays, set(at_base)),
+                      fix=FIX_NO_TIME if cause else _fix_files(ctx, cmd, stays),
+                      detail=_names_line(cmd, stays, set(at_base)),
                       message=f"{head}: {cause}not compared: a run alone at the base commit {how}")
     return _environmental(
         ctx, cmd, run, criterion, stays,
@@ -3677,7 +3701,7 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     counts = f"{len(gate)}/0/{old}" if gate else ""
     if verdict == "environmental":
         return _environmental(ctx, cmd, run, criterion, gate if by_names else None, message, detail, counts=counts)
-    fix = FIX_NO_TIME if no_time else FIX_EMPTY if empty else FIX_COMMAND
+    fix = FIX_NO_TIME if no_time else FIX_EMPTY if empty else _fix_files(ctx, cmd, gate) if gate else FIX_COMMAND
     return _Named(status="fail", criterion=criterion, place=place, message=message, fix=fix, detail=detail,
                   counts=counts)
 
