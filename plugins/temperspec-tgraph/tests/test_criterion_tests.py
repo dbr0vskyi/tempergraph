@@ -154,6 +154,34 @@ def test_crt_ac4_a_named_test_counts_only_when_a_test_file_bears_it_out(tmp_path
     assert {f.status for f in res.findings if f.criterion == "ts-phs-proof"} == {"pass"}
 
 
+def test_crt_ac21_the_naming_finding_says_which_condition_failed(tmp_path: Path) -> None:  # CRT-AC21, AC 4
+    tests = ('import pytest\n\n\ndef test_one():  # AC 1\n    assert True\n\n\ndef test_other():  # AC 3\n    assert True\n\n\n'
+             '@pytest.mark.skip\ndef test_off():  # AC 2\n    assert True\n')
+    words = {"no row": "no row", "no span": "code span", "not found": "not found", "no id": "literal",
+             "skipped": "skipped"}
+    cases = {"no row": "",
+             "no span": "Written.",
+             "not found": f"`{TEST}::test_nowhere`",
+             "no id": f"`{TEST}::test_other`",
+             "skipped": f"`{TEST}::test_off`"}
+    for label, note in cases.items():
+        res = _quick(tmp_path / label.replace(" ", "-"), tests=tests, report=_report([
+            ("AC 1", "done", f"`{TEST}::test_one`"), ("AC 2", "done", note)]))
+        named = _by(res, "ts-code-named")
+        assert len(named) == 1 and "AC 2" in named[0].message, (label, [f.message for f in res.findings])
+        text = named[0].message.lower()
+        assert words[label] in text, (label, text)
+        assert not [w for k, w in words.items() if k != label and w in text], (label, text)
+    # a file that is not there is also "not found"
+    res = _quick(tmp_path / "nofile", tests=tests, report=_report([
+        ("AC 1", "done", f"`{TEST}::test_one`"), ("AC 2", "done", "`tests/test_gone.py::test_two`")]))
+    assert "not found" in _by(res, "ts-code-named")[0].message.lower()
+    # a reason of three words or more gives no finding
+    res = _quick(tmp_path / "reason", tests=tests, report=_report([
+        ("AC 1", "done", f"`{TEST}::test_one`"), ("AC 2", "done", "No test can enter here because it is hardware.")]))
+    assert not _by(res, "ts-code-named")
+
+
 def test_crt_ac18_a_test_counts_for_a_task_criterion_only_by_its_own_id(tmp_path: Path) -> None:  # CRT-AC18, AC 2
     def tests_with(name: str, comment: str) -> str:
         gap = "  " if comment else ""

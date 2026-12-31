@@ -2840,22 +2840,36 @@ def _test_spans(text: str, criterion: str) -> list[tuple[str, bool, bool]]:
     return out
 
 
-def _named_test(ctx: Any, note: str, criterion: str) -> bool:
-    """A `path::name` code span of the Note names a test of a workspace file that carries the criterion and is not
-    skipped. What the Note says of how the test enters is no part of this."""
+def _named_test(ctx: Any, note: str, criterion: str) -> str:
+    """The condition of each `path::name` code span of the Note, as a test of a workspace file: "" when a span names a
+    test that carries the criterion and is not skipped (the pass); else the condition of the last span that fails:
+    `file` (file not found), `test` (test not found), `id` (test without the criterion's literal id), `skipped`;
+    `span` when the Note has no `path::name` span. What the Note says of how the test enters is no part of this."""
+    state = "span"
     for span in NAMED_TEST.findall(note):
         path, _, rest = span.partition("::")
         text = _read_path(ctx, path.strip())
         name = rest.split("::")[-1].split("[")[0].strip()
-        if text is not None and any(n == name and carried and not skipped
-                                    for n, carried, skipped in _test_spans(text, criterion)):
-            return True
-    return False
+        if text is None:
+            state = "file"
+            continue
+        held = [(carried, skipped) for n, carried, skipped in _test_spans(text, criterion) if n == name]
+        if not held:
+            state = "test"
+        elif any(carried and not skipped for carried, skipped in held):
+            return ""
+        elif any(carried for carried, _ in held):
+            state = "skipped"
+        else:
+            state = "id"
+    return state
 
 
 def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckFinding]:
     """ts-code-named: each acceptance criterion has a row of the report whose Note names a test that bears it out, or
-    gives a reason (a sentence outside the code spans)."""
+    gives a reason (a sentence of three words or more outside the code spans). A criterion that has neither fails with
+    the message of its own condition: no row, no code span, file or test not found, test without the literal
+    criterion id, test skipped."""
     note = _quick(ctx)
     numbers = list(note.criteria) if note is not None else sorted(
         {n for cell, _, _ in plan.proof for n in fmt.task_criteria(cell)})
@@ -2865,9 +2879,20 @@ def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckF
         cid = f"AC {n}"
         text = notes.get(cid, "")
         reason = CODE_SPAN.sub("", text).strip(" .;-")
-        if _named_test(ctx, text, cid) or len(reason.split()) >= 3:
+        state = _named_test(ctx, text, cid)
+        if state == "" or len(reason.split()) >= 3:
             continue
-        found.append(_find("fail", criterion, cid, f"{cid} names no test that carries it and runs, and gives no reason",
+        if not text.strip():
+            why = f"{cid} has no row in the report, or its Note is empty, and gives no reason"
+        elif state == "span":
+            why = f"the Note of {cid} has no code span `path::name` of a test and gives no reason"
+        elif state in ("file", "test"):
+            why = f"the test named for {cid} is not found (its file or its name) and no reason is given"
+        elif state == "id":
+            why = f"the test named for {cid} does not carry the literal {cid} in its name or a comment on it"
+        else:
+            why = f"the test named for {cid} is skipped, and no reason is given"
+        found.append(_find("fail", criterion, cid, why,
                            f"name a test as `path::name` in the row of {cid}, or give one sentence of why no test "
                            "enters through a public entry point"))
     return found
@@ -4102,7 +4127,9 @@ def code_check(ctx: Any) -> Any:
 
     ts-code-named: the report's Rows table (every lane) has a row for each acceptance criterion whose Note names a
     test (`path::name`) that a test file of the workspace holds, carrying the criterion and not skipped, or gives a
-    reason; what the Note says of how the test enters decides nothing.
+    reason of three words or more outside the code spans; what the Note says of how the test enters decides
+    nothing. A criterion that has neither fails with the message of its own condition: no row, no code span, file or
+    test not found, test without the literal criterion id, test skipped.
 
     After the phases (a commit of the run names the step `phase`) the evidence holds the changed paths as two
     lists counted from the code step's entry (PHC-B19); any other run keeps the one line counted from the base.
