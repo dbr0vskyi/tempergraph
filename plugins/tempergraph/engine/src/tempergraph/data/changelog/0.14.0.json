@@ -330,6 +330,28 @@
       "kind": "behaviour",
       "breaking": false,
       "surface": "capability",
+      "subject": "A move to the registered workflow with `resume --use-registered` loads the registered package whole, so a switch's rules file or a check's fixtures kept outside the content no longer refuse it.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing in a workflow changes; a move that was refused for a file kept outside the content now passes, and a move refused for a missing file names it by its path in the registered folder"
+      },
+      "proof": [
+        "TPC-AC7",
+        "TPC-AC8",
+        "TPC-AC9",
+        "TPC-AC10"
+      ],
+      "line": "A move with resume --use-registered loads the whole registered workflow, rules files and fixtures kept outside the content included.",
+      "group": "Runs",
+      "note": "A thread moved with `resume --use-registered` is validated and runs with the files its package keeps outside the held content, such as a switch's rules file and a check's fixtures, read from the registered folder, as for a thread that started on that version; before, such a move was refused with the rules file missing. A thread that is not moved keeps its content as before. A move whose registered package lacks a file is refused with exit 2 before any change, and the reason names the registered folder followed by the file's path in the package."
+    },
+    {
+      "id": "E0.14.0-16",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
       "subject": "An operator can run one read-only unit on the Antigravity `agy` tool by a setting of their own; it admits reading steps only, runs on Gemini models alone, and a session that changes a file fails as `workspace_changed`.",
       "detect": [],
       "migrate": {
