@@ -260,7 +260,7 @@ def test_the_rules_that_stand_are_in_the_prompt_once_each() -> None:  # AC 4
         assert text.count(phrase) == 1, phrase
 
 
-def test_pln_ids_are_each_defined_once_in_a_spec_within_its_limits() -> None:  # AC 7, PLN-AC1, PLN-AC14
+def test_pln_ids_are_each_defined_once_in_a_spec_within_its_limits() -> None:  # AC 7
     texts = {f: f.read_text(encoding="utf-8") for f in sorted(SPECS.glob("*.spec.md"))}
     spec = SPECS / "plan.spec.md"
     for n in range(1, 12):
