@@ -311,7 +311,11 @@ def test_newest_can_ac12(tmp_path: Path) -> None:
     (tmp_path / "improve" / "analyses" / "broken.json").write_text("{not json", encoding="utf-8")
     got = analysis.newest(tmp_path, "wf", "c1")
     assert got is not None and got["analysis_id"] == "ccc"
-    assert analysis.summary(got) == {"analysis_id": "ccc", "state": "recorded"}
+    assert analysis.summary(got) == {"analysis_id": "ccc", "state": "recorded", "refusal": None, "reason": None}
+    refused = dict(_rec("refused", "2026-01-05T00:00:00Z", "ddd", refusal="unparsed"), reason="keys")
+    assert analysis.summary(refused) == {"analysis_id": "ddd", "state": "refused", "refusal": "unparsed",
+                                         "reason": "keys"}
+    assert analysis.summary(None) is None
     assert analysis.newest(tmp_path, "wf", "nope") is None
     assert analysis.newest(tmp_path, "other-wf", "c1") is None
 
@@ -413,6 +417,23 @@ def test_ask_again_and_failures_can_ac8(tmp_path: Path) -> None:
     ex = _ex(_text({"no_cause_found": True}))
     rec = analysis.analyse(state, spec, cid, ex)
     assert rec["state"] == "no_cause_found" and rec["refusal"] is None and len(ex.calls) == 1
+
+
+def test_refusal_order_and_one_reask_hold_can_ac8(tmp_path: Path) -> None:  # AC 5
+    """CAN-AC8 (CAN-B14 to CAN-B16, CAN-B25, CAN-B27): one re-ask at most, spend holds it, no cause found is no
+    refusal, a session with no reply is `session_failed`, and `read_reply` reads every unreadable case as None."""
+    state, spec, cid = _world(tmp_path)
+    ex = _ex("no block", "still none", _reply())
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["refusal"] == "unparsed" and rec["spend"]["sessions"] == 2 and len(ex.calls) == 2
+    ex = _ex(_text({"no_cause_found": True}))
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "no_cause_found" and rec["refusal"] is None and rec["spend"]["sessions"] == 1
+    rec = analysis.analyse(state, spec, cid, _ex(SessionResult(ok=False, timed_out=True)))
+    assert rec["refusal"] == "session_failed"
+    for text in ("", "  ", "no block", f"{TICK}json\n[1]\n{TICK}\n", _text(_block(confidence=7)),
+                 _text(_block(place="environment", remedy_class="tools")), _text({"x": 1})):
+        assert analysis.read_reply(text) is None
 
 
 def _cap(monkeypatch: pytest.MonkeyPatch, value: float) -> float:
