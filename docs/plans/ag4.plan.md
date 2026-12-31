@@ -1,7 +1,7 @@
 ---
 task: ag4
 complexity: complex
-status: completed
+status: planned
 specs: [plugins/tempergraph/docs/specs/executor-antigravity-admission.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-models.spec.md, plugins/tempergraph/docs/specs/executor-interface.spec.md, plugins/tempergraph/docs/specs/executor-antigravity.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-tools.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md, plugins/tempergraph/docs/specs/budgets-and-failures.spec.md]
 ---
 
@@ -23,6 +23,7 @@ specs: [plugins/tempergraph/docs/specs/executor-antigravity-admission.spec.md, p
 - Two units at once in one workspace used in place: EAD-B14 says "in place alike", so a writing unit beside a read-only unit on `agy` can fail the latter; the plan keeps the spec and does not limit the compare to worktrees. R7.
 - Open questions keep their defaults: a changed workspace is class `workspace_changed`, `error_kind` `unknown`, rerun as the retry budget allows (a); the host side of an expired sign-in stays as `improve/causes.py` has it and a test asserts it (a); the raw record stays verbatim and R9's scrub test covers events, records and error texts (a); the launch adds and sets no credential variable and inherits the engine's own environment (a).
 - Review notes: (1) the ADR `first-release-ships-the-claude-executor-only` says `claude` is the only registered executor in releases 1 and 2; the plan reads it as the only shipped one (EXI-B33 registers `antigravity` for one run only) and `SHIPPED_EXECUTORS` stays `("claude",)`; the owner may confirm that reading, and a contrary reading is a conflict the run would stop on. (2) EAM-B3 and AGC-B3 do not conflict: the builder is given no effort for this executor, so it adds no `--effort`; `ANTIGRAVITY.efforts` stays. (3) "first word" in EAM-B2 is the part of the name before its first hyphen.
+- Trip back (row 6.2): the pause payload carries `kind` and `reason` and no executor field, so the row drops the clause that read the executor from it; the executor is read from the stand-in (`ex.name`), and no row adds a payload field. Row 6.2's Completed cell is emptied; every other row keeps its mark.
 - No row names a `.claude/` file, a stamp or a diagram. Left alone, with the reason: the owned-path prefix match in `run/guard.py` (`startswith`, no test, not changed by this task); the `executors` verb and self-check keep listing `default_registry()` only (EXI-B32).
 
 ## 1. Requirements
@@ -120,7 +121,7 @@ Weight: medium
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
 | 6.1 | test | R7, R8, R9 | `plugins/tempergraph/engine/tests/test_antigravity_run.py` | EAG-AC10 | New file, whole runs through `run` with the opt-in flag and the stand-in on `PATH`: a unit on `antigravity` whose judge is on `claude` (a scripted stand-in) runs to the end (EAG-AC10); a spent allowance and an expired sign-in each pause the run with no retry spent, and `improve/causes.py` gives the host as the cause of both (AGO-AC14, BUD-AC15); a changed file fails the session with `workspace_changed` and the retry budget reruns it; the scrub test of events, records and error texts and the credential test of the launch path (EAG-AC14, EAG-AC23, AGO-AC7); with no setting no process of `agy` starts (EXI-AC19) | ✓ 2026-12-30 | |
-| 6.2 | test | R7 | `plugins/tempergraph/engine/tests/test_antigravity_gate.py` | AGO-AC14 | The sign-in and allowance tests (lines 198-219) also assert that the stand-in executor the paused step ran on is named `antigravity` (`ex.name`, read from the executor, not from the pause payload, which carries no executor field) and that the pause's own reason maps to the host's cause through `improve/causes.py`; they stay as they are otherwise | ✓ 2026-12-30 | the sign-in and allowance pauses spend no counter and escalate with `auth` and `usage_limit` as before |
+| 6.2 | test | R7 | `plugins/tempergraph/engine/tests/test_antigravity_gate.py` | AGO-AC14 | The sign-in and allowance tests (lines 198-219) also assert that the stand-in executor the paused step ran on is named `antigravity` (`ex.name`, read from the stand-in object) and that the pause's own reason maps to the host's cause through `improve/causes.py`. The pause payload is read for `kind` and `reason` only; no assertion reads an executor from it, and no spec or code row adds an executor field to it. The tests stay as they are otherwise | | the sign-in and allowance pauses spend no counter and escalate with `auth` and `usage_limit` as before |
 
 ### Phase 7: Notes and guide
 
