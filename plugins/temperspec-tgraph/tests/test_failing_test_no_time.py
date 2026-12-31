@@ -288,22 +288,42 @@ def _fresh(stand: _Stand, names: list[str]) -> tuple[list[Any], str]:
     return found, evidence
 
 
-def test_ts_code_fixfiles_the_fix_of_a_failing_command_lists_the_files_of_the_failing_tests(tmp_path: Path) -> None:
-    # ts-code-fixfiles, AC 5
-    (tmp_path / "tests").mkdir()
+def _gate_fix(root: Path, names: list[str]) -> str:
+    """The fix the code gate (`run_check` of the code unit's gate) gives for a plan command `pytest` that fails
+    with the tests `names` at the gate and passes alone at the base: the engine's own verification criterion."""
+    repo, base = tcb._repo(root / "repo", "pytest")
+    (repo / "tests").mkdir(exist_ok=True)
     for f in ("test_a.py", "test_b.py"):
-        (tmp_path / "tests" / f).write_text("", encoding="utf-8")
-    stand = _Stand(tmp_path, DECLARED)
-    found, _ = _fresh(stand, ["tests/test_a.py::test_x", "tests/test_b.py::test_y", "tests/test_a.py::test_z"])
-    fix = fails(found)[0].fix
+        (repo / "tests" / f).write_text("", encoding="utf-8")
+    declared = {"schema_version": 1, "commands": ["pytest"], "test_file_commands": ["pytest"],
+                "test_file_failures": {"pytest": DECLARED}}
+    (repo / "tempergraph.commands.json").write_text(json.dumps(declared), encoding="utf-8")
+    tcb._git(repo, "add", "-A")
+    tcb._git(repo, "commit", "-q", "-m", "tests and declaration")
+    out = root / "out.txt"
+    tail = "".join(f"FAILED {n}\n" for n in names) + f"{len(names)} failed"
+    out.write_text(tail, encoding="utf-8")
+    gate_run = CommandRun(argv=("pytest",), exit_code=1, finished=True, at_base=False, tail=tail,
+                          output_path=str(out), duration_s=1.0)
+    script = {("pytest", False): gate_run, (f"pytest {' '.join(names)}", False): gate_run}
+    for n in names:
+        script[(f"pytest {n}", True)] = tcb._run(f"pytest {n}", 0, at_base=True)
+    res, _ = run_check(tcb.GATE, tcb._ctx(repo, base, script=script))
+    found = tcb._verify_finding(res)
+    assert found.status == "fail", found
+    return str(found.fix)
+
+
+def test_ts_code_fixfiles_the_fix_of_a_failing_command_lists_the_files_of_the_failing_tests(tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5: through the code gate's own check (`run_check`), which reads the names and builds the fix
+    fix = _gate_fix(tmp_path / "one", ["tests/test_a.py::test_x", "tests/test_b.py::test_y", "tests/test_a.py::test_z"])
     assert fix.startswith(checks.FIX_COMMAND), fix
     assert "`tests/test_a.py`" in fix and "`tests/test_b.py`" in fix and fix.count("`tests/test_a.py`") == 1, fix
-    assert f"{CMD} tests/test_a.py" in fix and f"{CMD} tests/test_b.py" in fix, fix
+    assert "pytest tests/test_a.py" in fix and "pytest tests/test_b.py" in fix, fix
     assert "preview once more" in fix, fix
     # at most 5 tests are read: the sixth test's file is not listed
-    names = [f"tests/test_a.py::t{i}" for i in range(5)] + ["tests/test_b.py::t9"]
-    found, _ = _fresh(_Stand(tmp_path, DECLARED), names)
-    assert "test_b.py" not in fails(found)[0].fix, fails(found)[0].fix
+    fix = _gate_fix(tmp_path / "two", [f"tests/test_a.py::t{i}" for i in range(5)] + ["tests/test_b.py::t9"])
+    assert "test_b.py" not in fix and "`tests/test_a.py`" in fix, fix
 
 
 def test_ts_code_fixfiles_a_name_with_no_path_lists_no_file_and_other_fixes_stay(tmp_path: Path) -> None:

@@ -3489,7 +3489,7 @@ def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
 def _fix_files(ctx: Any, cmd: str, names: list[str]) -> str:
     """ts-code-fixfiles: `FIX_COMMAND` with the file of each of the at most 5 failing tests `names` (FTC-B3) that begins
     with the path of a file of the workspace, read from the folder of a leading `cd <folder> &&` or from the repository
-    root, and the plain command that runs that file alone where the repository declares one (RCM-B12); then the call
+    root, and the plain command that runs that file alone where the repository declares one (RCM-B12), after the call
     of the check preview once more. A name that begins with no such path lists no file."""
     work = Path(ctx.workdir)
     folder = re.match(r"^\s*cd\s+(\S+)\s*&&", cmd)
@@ -3501,11 +3501,12 @@ def _fix_files(ctx: Any, cmd: str, names: list[str]) -> str:
         if not (inside or at_root) or any(item.startswith(f"`{path}`") for item in listed):
             continue
         alone = traceability.run_named(work, cmd, [path]) if inside else None
-        listed.append(f"`{path}`" + (f" (run alone: `{alone}`)" if alone else ""))
+        listed.append(f"`{path}`" + (f" (`{alone}`)" if alone else ""))
     if not listed:
         return FIX_COMMAND
-    return (f"{FIX_COMMAND}; the failing tests are in {', '.join(listed)}: run them alone, then call the check preview "
-            f"once more")
+    # the engine bounds a finding's fix to 200 characters (CHK-B14): the call of the preview comes before the files, so
+    # a clip drops only the last files
+    return f"{FIX_COMMAND}; run these alone, then call the check preview once more: {', '.join(listed)}"
 
 
 def _kept_reading(ctx: Any, cmd: str, run: Any) -> verification.SecondRun | None:
