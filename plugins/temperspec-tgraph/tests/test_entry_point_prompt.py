@@ -121,7 +121,7 @@ def test_the_rules_of_step_3_and_the_report_step_stay_and_say_nothing_twice() ->
     assert not set(_sentences(step3)) & set(_sentences(step8))
 
 
-def test_the_criterion_the_judge_and_the_spec_stay_as_they_are() -> None:  # AC 5, AC 6
+def test_the_criterion_the_judge_and_the_spec_stay_as_they_are() -> None:  # AC 5, AC 6, AC 7
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
     entry = _find(outcome, "id", "ts-code-entry")
     assert len(entry) == 1
@@ -146,7 +146,10 @@ def test_the_criterion_the_judge_and_the_spec_stay_as_they_are() -> None:  # AC 
     assert headings == [owner.name]
     defined = [f.name for f, t in texts.items() if re.search(r"^- CRT-AC19 \(CRT-B18\)", t, re.MULTILINE)]
     assert defined == [owner.name]
-    for text in texts.values():
-        assert not re.search(r"^### CRT-B19 |^- CRT-AC20 ", text, re.MULTILINE)
-    assert len(texts[owner].splitlines()) <= 400
-    assert len(texts[owner].encode("utf-8")) <= 30_720
+    for pattern in (r"^### CRT-B19 ", r"^- CRT-AC20 "):
+        defined = [f.name for f, t in texts.items() if re.search(pattern, t, re.MULTILINE)]
+        assert defined == [owner.name], pattern
+    for name in (owner.name, "phase-tests.spec.md", "session-record-checks.spec.md", "phase-coding.spec.md"):
+        text = (SPECS / name).read_text(encoding="utf-8")
+        assert len(text.splitlines()) <= 400, name
+        assert len(text.encode("utf-8")) <= 30_720, name

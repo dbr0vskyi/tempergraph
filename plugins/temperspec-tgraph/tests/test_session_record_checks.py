@@ -518,6 +518,18 @@ def test_what_counts_for_a_phase_and_what_does_not(tmp_path: Path) -> None:  # A
     assert [(f.status, f.place) for f in found] == [("fail", "phase 1")]
 
 
+def test_a_read_first_is_no_failure_and_an_edit_restored_later_still_fails(tmp_path: Path) -> None:
+    # AC 4, SRC-AC8, SRC-AC9 (SRC-B6): reads and searches of the source may come first; a restored edit still counts
+    seen = [*RULES_READ, call("read", "src/b.py"), call("search", "src/b.py"), call("write", "tests/test_b.py"),
+            call("edit", "src/b.py")]
+    _, found = _code(tmp_path / "a", seen, OWN_FILES)
+    assert [f.status for f in found] == ["pass"]
+    undone = [*RULES_READ, call("write", TEST_1), call("edit", CODE_1), call("edit", "src/b.py"),
+              call("edit", "src/b.py"), call("write", "tests/test_b.py")]
+    _, found = _code(tmp_path / "b", undone, OWN_FILES)
+    assert [(f.status, f.place) for f in found] == [("fail", "phase 2")]
+
+
 def test_the_quick_lane_has_no_phases(tmp_path: Path) -> None:  # AC 4, SRC-AC10 (SRC-B7)
     _copy(ROOT / "evals" / "checks" / "code" / "must-pass" / "3-quick", tmp_path)
     artifacts = {"triage": {"triage_note": "triage_note.md"}, "code": {"code_report": "code_report.md"}}

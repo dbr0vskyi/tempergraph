@@ -106,6 +106,8 @@ WHEN the code check runs on a plan whose phase has `test` rows and `code` rows a
 - GIVEN a record that edits `src/b.py` and never writes `tests/test_b.py`, as a retry that only repairs the source does WHEN the code check runs THEN it does not fail for the order of phase 2
 - GIVEN a `docs` row or a `chore` row whose file the record changes before the phase's test file is written WHEN the code check runs THEN it does not fail for that file
 - GIVEN a call that edited `src/b.py` and ended with an error, followed by the write of `tests/test_b.py` and a good edit of `src/b.py` WHEN the code check runs THEN it does not fail for phase 2
+- GIVEN a record that reads and searches `src/b.py`, then writes `tests/test_b.py` and then edits `src/b.py` WHEN the code check runs THEN it does not fail for phase 2
+- GIVEN a record that edits `src/b.py`, edits it again to restore its first text, and then writes `tests/test_b.py` WHEN the code check runs THEN it fails naming phase 2
 
 ### SRC-B7 The quick lane has no phases
 
@@ -139,8 +141,8 @@ WHEN a check of this spec fails a criterion THE check SHALL name in its finding 
 - SRC-AC19 (SRC-B14): The expand prompt tells the session that a read of part of a file with the read tool counts as opening it in any session of the visit, and that a search of a file does not
 - SRC-AC20 (SRC-B15): The expand prompt tells the session to find the lines a task row needs with a search and to read those lines with the read tool, and says that a file read whole for one row can leave no room in the session for the files of the rows after it
 - SRC-AC7 (SRC-B5): The expand check fails for an existing file that the record of the visit shows only searched, and does not fail for a file that does not exist or a file that a session of the visit opened
-- SRC-AC8 (SRC-B6): The code check fails naming phase 2 for a record that edits the phase's source file and then writes its test file, and does not fail for the reverse order
-- SRC-AC9 (SRC-B6): The code check does not fail a phase for a source file that an earlier phase names, for a phase whose test file the record never writes, for a `docs` or `chore` row's file, or for a call that ended with an error
+- SRC-AC8 (SRC-B6): The code check fails naming phase 2 for a record that edits the phase's source file and then writes its test file, also when a later edit of the source file restores it, and does not fail for the reverse order
+- SRC-AC9 (SRC-B6): The code check does not fail a phase for a source file that an earlier phase names, for a phase whose test file the record never writes, for a `docs` or `chore` row's file, for a call that ended with an error, or for a read or a search of the source file
 - SRC-AC10 (SRC-B7): The code check of a quick-lane run marks the test-first criterion not applicable and says the quick lane has no phases
 - SRC-AC11 (SRC-B8): The rule-file, expand and test-first criteria are not applicable, with a message that says there is no session record, for a stand-in executor that reports tool names only, in the check preview and under `observe.tool_inputs = off`
 - SRC-AC12 (SRC-B9): The findings and the evidence of a failing check of this spec hold no word of a shell call's command in the record
