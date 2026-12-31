@@ -66,7 +66,7 @@ SAYS: dict[str, tuple[tuple[str, str], ...]] = {
                        "files the rows name and the counts of the rows to the expand step"),),
     "PLN-AC4": ((CODE, "the expand step reads the code for its rows itself"),),
     "PLN-AC5": ((CODE, "a simple plan reads the code each task row changes, by path, before it writes the row"),
-                (ROWS, "search the tests for code that pins it")),
+                (ROWS, "before a row that changes a type or a signature, search the tests for code that pins it")),
     "PLN-AC6": tuple((CALLS, p) for p in (
         "spend a call only where it adds a fact",
         "read by the one range or search that finds what you need, never a file in adjacent slices and never a "
