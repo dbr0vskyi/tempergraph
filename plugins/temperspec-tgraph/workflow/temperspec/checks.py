@@ -3500,8 +3500,10 @@ def _fix_files(ctx: Any, cmd: str, names: list[str]) -> str:
         at_root = bool(path) and not os.path.isabs(path) and (work / path).is_file()
         if not (inside or at_root) or any(item.startswith(f"`{path}`") for item in listed):
             continue
-        alone = traceability.run_named(work, cmd, [path]) if inside else None
-        listed.append(f"`{path}`" + (f" (`{alone}`)" if alone else ""))
+        # RCM-B12: the declared command that runs one test file, the file written from the repository root
+        rooted = f"{folder.group(1).strip('/')}/{path}" if inside and folder else path
+        alone = traceability.test_file_command(work, rooted) if inside or at_root else None
+        listed.append(f"`{path}`" + (f" (`{alone.command}`)" if alone else ""))
     if not listed:
         return FIX_COMMAND
     # the engine bounds a finding's fix to 200 characters (CHK-B14): the call of the preview comes before the files, so

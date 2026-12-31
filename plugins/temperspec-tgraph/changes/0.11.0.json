@@ -372,6 +372,8 @@
       },
       "proof": [
         "ts-code-repair",
+        "ts-code-previewnamed",
+        "ts-code-fixfiles",
         "CRT-AC21",
         "SRC-AC21"
       ],

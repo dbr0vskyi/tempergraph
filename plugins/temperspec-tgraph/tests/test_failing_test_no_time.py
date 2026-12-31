@@ -288,15 +288,16 @@ def _fresh(stand: _Stand, names: list[str]) -> tuple[list[Any], str]:
     return found, evidence
 
 
-def _gate_fix(root: Path, names: list[str]) -> str:
+def _gate_fix(root: Path, names: list[str], entry: dict[str, Any] | None = None, file_command: str = "pytest") -> str:
     """The fix the code gate (`run_check` of the code unit's gate) gives for a plan command `pytest` that fails
-    with the tests `names` at the gate and passes alone at the base: the engine's own verification criterion."""
+    with the tests `names` at the gate and passes alone at the base: the engine's own verification criterion.
+    `entry` is the `test_file_failures` entry of `file_command`, the declared command that runs one test file."""
     repo, base = tcb._repo(root / "repo", "pytest")
     (repo / "tests").mkdir(exist_ok=True)
     for f in ("test_a.py", "test_b.py"):
         (repo / "tests" / f).write_text("", encoding="utf-8")
-    declared = {"schema_version": 1, "commands": ["pytest"], "test_file_commands": ["pytest"],
-                "test_file_failures": {"pytest": DECLARED}}
+    declared = {"schema_version": 1, "commands": ["pytest"], "test_file_commands": [file_command],
+                "test_file_failures": {file_command: entry or DECLARED}}
     (repo / "tempergraph.commands.json").write_text(json.dumps(declared), encoding="utf-8")
     tcb._git(repo, "add", "-A")
     tcb._git(repo, "commit", "-q", "-m", "tests and declaration")
@@ -308,6 +309,7 @@ def _gate_fix(root: Path, names: list[str]) -> str:
     script = {("pytest", False): gate_run, (f"pytest {' '.join(names)}", False): gate_run}
     for n in names:
         script[(f"pytest {n}", True)] = tcb._run(f"pytest {n}", 0, at_base=True)
+    script[("pytest", True)] = tcb._run("pytest", 0, at_base=True)  # no run by name: the whole command is compared
     res, _ = run_check(tcb.GATE, tcb._ctx(repo, base, script=script))
     found = tcb._verify_finding(res)
     assert found.status == "fail", found
@@ -324,6 +326,18 @@ def test_ts_code_fixfiles_the_fix_of_a_failing_command_lists_the_files_of_the_fa
     # at most 5 tests are read: the sixth test's file is not listed
     fix = _gate_fix(tmp_path / "two", [f"tests/test_a.py::t{i}" for i in range(5)] + ["tests/test_b.py::t9"])
     assert "test_b.py" not in fix and "`tests/test_a.py`" in fix, fix
+
+
+def test_ts_code_fixfiles_the_command_that_runs_the_file_alone_is_the_declared_test_file_command(
+        tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5: RCM-B12's command, not the run by name: no `run_named` is declared, and where one is
+    # declared as a name filter the fix still gives the command of the file
+    names = ["tests/test_a.py::test_x", "tests/test_b.py::test_y"]
+    plain = {k: v for k, v in DECLARED.items() if k != "run_named"}
+    fix = _gate_fix(tmp_path / "plain", names, plain)
+    assert "(`pytest tests/test_a.py`)" in fix and "(`pytest tests/test_b.py`)" in fix, fix
+    fix = _gate_fix(tmp_path / "filter", names, {**DECLARED, "run_named": "{command} -k {names}"})
+    assert "(`pytest tests/test_a.py`)" in fix and "-k" not in fix, fix
 
 
 def test_ts_code_fixfiles_a_name_with_no_path_lists_no_file_and_other_fixes_stay(tmp_path: Path) -> None:
