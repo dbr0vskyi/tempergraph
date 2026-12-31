@@ -354,7 +354,8 @@ def test_the_check_output_holds_the_weaker_line_for_a_unit_on_antigravity_and_no
 # -- the change note (EAD-AC1, AC 8) ----------------------------------------------------------------------------------
 
 
-def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_AC1_AC_8() -> None:
+def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_AC1_AC_8_AC_9() -> None:
+    # AC 8: the operator-facing note an entry gives.  AC 9: each changed behaviour names the criterion ids a test decides.
     from tempergraph.package.changelog import entries_between, entry_problems
 
     mine = [e for e in entries_between(None) if {"EXI-AC19", "EAD-AC1", "EAD-AC10", "EAM-AC1"} <= set(e.get("proof") or [])]
@@ -364,3 +365,4 @@ def test_the_engines_own_change_notes_carry_one_valid_entry_for_antigravity_EAD_
     assert (entry["kind"], entry["audience"]) == ("behaviour", "operator")
     assert 0 < len(entry["line"].split()) <= 25
     assert entry["migrate"]["action"] in {"transform", "assisted", "owner", "none"}  # the entry states its action
+    assert all(isinstance(c, str) and "-AC" in c for c in entry["proof"])  # AC 9: criterion ids in the proof list
