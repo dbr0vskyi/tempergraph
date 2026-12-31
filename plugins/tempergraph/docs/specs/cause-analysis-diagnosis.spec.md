@@ -45,7 +45,7 @@ WHEN the engine gives the reason `keys`, `field_type` or `pair` THE engine SHALL
 
 ### CAD-B4 The record holds the reason and no text of a reply
 
-WHEN an analysis ends `refused` with `unparsed` THE engine SHALL write in its record `reason` and `reason_field`, those of the last reply it read (CAD-B1 to CAD-B3), and `second_session`, `started` or `skipped_repeats`, and no text of any reply.
+WHEN an analysis ends `refused` with `unparsed` THE engine SHALL write in its record `reason` and `reason_field`, those of the last reply it read (CAD-B1 to CAD-B3), and `second_session`, `started` or `skipped_repeats`, and no text of any reply. WHEN the second session itself fails or reaches the cap, the record is refused `session_failed` (its `error_class` says `cap_reached` for the cap) and holds none of the three fields, not the first reply's reason, so the analysis counts under `session_failed`.
 
 - GIVEN a first reply with no block and a second reply that lacks `confidence` WHEN the verb ends THEN the record is `refused` with `unparsed`, `reason` `keys`, `reason_field` `confidence`, `second_session` `started` and `spend` counts two sessions
 - GIVEN that record WHEN `improve show` is given its `analysis_id` THEN it prints the same `reason`, `reason_field` and `second_session` ([CAN-B23](cause-analysis.spec.md))

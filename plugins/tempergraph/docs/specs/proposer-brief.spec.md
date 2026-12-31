@@ -96,11 +96,12 @@ WHEN a proposal is recorded THE engine SHALL put in its record `rules_version`, 
 
 ### PBR-B11 With no recorded cause the change is for the cluster's own cause
 
-WHEN the engine says in the proposer's prompt that no cause is recorded (PBR-B4) THE engine SHALL state in it that the proposer changes the package for the cause that PBR-B1 states and for no other cause, or makes no change.
+WHEN the engine says in the proposer's prompt that no cause is recorded (PBR-B4) and the cluster has a cause THE engine SHALL state in it that the proposer changes the package for the cause that PBR-B1 states and for no other cause, or makes no change.
 
 - GIVEN a cluster of the cause `a:1` whose newest analysis is `refused` WHEN the proposer starts THEN its prompt says that no cause is recorded and that a change is for `a:1` and for no other cause, or none
 - GIVEN a cluster of the cause `a:1` with no analysis record and a member run that kept a review observation of the category `b` at the cluster's unit WHEN the proposer starts THEN its prompt holds the observation as data and says that a change is for `a:1` and for no other cause, or none
 - GIVEN a cluster whose newest analysis is `no_cause_found` WHEN the proposer starts THEN its prompt says that no cause is recorded and that a change is for the cluster's cause and for no other, or none
+- GIVEN a cluster with no cause WHEN the proposer starts and no cause is recorded THEN its prompt says that no cause is recorded and holds no statement of an own cause
 
 ## Acceptance criteria
 

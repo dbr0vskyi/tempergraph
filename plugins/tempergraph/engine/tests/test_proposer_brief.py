@@ -291,6 +291,7 @@ def test_with_no_recorded_cause_a_change_is_for_the_clusters_own_cause_or_none_p
 
     root = state_root_path(repo)
     kept_evidence(root, "W-1", [("draft.1.step", "tool_thrash", "kept", "NOTE-OWN-UNIT repeats make"),
+                                ("draft.1.step", "prompt_misread", "kept", "NOTE-OWN-UNIT-OTHER-CATEGORY"),
                                 ("plan.1.step", "prompt_misread", "kept", "NOTE-OTHER-UNIT")])
     member_finding(root, "W-1", "fp1")
     cause = "review_repeat:tool_thrash"
@@ -306,6 +307,7 @@ def test_with_no_recorded_cause_a_change_is_for_the_clusters_own_cause_or_none_p
         assert cause in prompt.split("## Recorded cause")[1], state
         assert "for no other" in prompt and "or none" in prompt, state
         assert "NOTE-OWN-UNIT" in prompt and "NOTE-OTHER-UNIT" not in prompt, state
+        assert "NOTE-OWN-UNIT-OTHER-CATEGORY" in prompt, state  # PBR-B11: a note of another category at the unit is data
     assert prp.brief_version() == before
 
 
