@@ -333,6 +333,30 @@
       "line": "The discovery check now reports every size against its limit, and the session spends a call only where it adds a fact.",
       "group": "Discovery",
       "note": "The criteria, the judge briefs and every limit are unchanged."
+    },
+    {
+      "id": "E0.11.0-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the phase step checks each Proves id of its test rows against the row's own file before it marks the rows, writes its test of a phase before any file of a code row, and the phase check's missing-id finding names the row's file and its evidence lists every id a test row lacks",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one check report, specs and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "PHT-AC1",
+        "PHT-AC2",
+        "PHT-AC3",
+        "PHT-AC4",
+        "PHT-AC5",
+        "PHT-AC6"
+      ],
+      "line": "The phase step now checks each proof id of its test rows against the row's file and writes tests before code.",
+      "group": "Code gate and outcome gate",
+      "note": "The phase prompt tells the session to check, before it marks its rows, that each id of a test row's Proves cell is carried by a test of the row's own file, and to write its tests before any file of a code row. The phase check's finding for a missing id names the row's file, and its evidence lists every id a test row lacks. The criteria, the judge briefs and every pass and fail are unchanged."
     }
   ],
   "release": {
