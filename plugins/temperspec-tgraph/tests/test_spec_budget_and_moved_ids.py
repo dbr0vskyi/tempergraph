@@ -83,6 +83,8 @@ def test_a_spec_at_the_budget_passes_discovery(tmp_path: Path) -> None:  # AC 1,
     assert (tmp_path / SPEC_PATH).stat().st_size == BYTES
     assert res.result == "PASS", res.evidence
     assert [f.status for f in _named(res, "ts-dis-budget")] == ["pass"]  # must-pass: at the budget
+    said = _named(res, "ts-dis-budget")[0].message
+    assert "400 lines within 400" in said and "30,720 bytes within 30,720" in said  # DIS-AC5
     assert _named(res, "ts-dis-over") == []
 
 
@@ -101,7 +103,7 @@ def test_a_spec_one_line_over_fails_with_the_line_figure(tmp_path: Path) -> None
     res = _with_spec(tmp_path, _sized(LINES + 1))
     over = _named(res, "ts-dis-budget", "fail")
     assert res.result == "FAIL" and len(over) == 1 and over[0].place == SPEC_PATH
-    assert "401 lines" in over[0].message and "400" in over[0].message and "bytes" not in over[0].message
+    assert "401 lines over 400" in over[0].message and "bytes within 30,720" in over[0].message  # DIS-AC5
     assert "split the spec by capability" in over[0].fix
 
 

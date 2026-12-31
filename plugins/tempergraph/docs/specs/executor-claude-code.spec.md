@@ -4,6 +4,12 @@
 
 The `claude` executor runs each step attempt and each judge run as one headless Claude Code session: `claude -p` with the prompt on stdin and a `stream-json` event stream on stdout. It implements the executor interface ([EXI](executor-interface.spec.md)) and maps the engine's neutral contracts ([CON](contracts.spec.md)) to Claude Code's flags; facts about the CLI come from [research `claude-code-cli-headless`](../research/claude-code-cli-headless.rsrch.md). It is the default judge executor, because it can hold a session to an exact read-only tool set by absence ([ADR `judge-isolation-per-executor`](../adr/judge-isolation-per-executor.adr.md)). Design notes and the probe history are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
+## Depends on
+
+- `independence-guard.spec.md`: the deny rules of a judge launch (GRD-B16)
+- `session-contract.spec.md`: the effort of a judge session (SSN-B14, SSN-B16)
+- `workspace-and-concurrency.spec.md`: the engine's scratch folder (WSP-B5)
+
 ## Behaviours
 
 ### ECC-B1 Declared shell
@@ -14,7 +20,7 @@ WHEN a step that declares `shell` with command prefixes launches in the engine's
 
 ### ECC-B2 Tool names and rules stay apart
 
-WHEN argv is built for any launch THE executor SHALL put tool names only in `--tools` or `--disallowedTools` and permission rules only in `--allowedTools`.
+WHEN argv is built for any launch THE executor SHALL put tool names only in `--tools` or `--disallowedTools`, deny rules only in `--disallowedTools` and allow rules only in `--allowedTools`.
 
 - GIVEN any step or judge launch WHEN its argv is read THEN no rule appears in `--tools` and no bare tool list in `--allowedTools`
 
@@ -71,7 +77,7 @@ WHEN a step session starts THE executor SHALL overlay `CLAUDE_BASH_MAINTAIN_PROJ
 
 ### ECC-B10 Judge launch
 
-WHEN a judge launches THE executor SHALL send `claude -p --output-format stream-json --verbose`; `--bare` when P-CC-1 passed, else `--setting-sources ""`; `--model <bound judge model>`; `--effort <the request's effort>` when it declares one the CLI lists, and none on a tool-less session (SSN-B14, SSN-B16); `--tools` with `Read,Grep,Glob` plus the built-in views; `--disallowedTools "mcp__*"` when there is no MCP view, else the private MCP config of ECC-B3; the MCP flags of ECC-B18; `--permission-mode dontAsk`; and `--allowedTools` with only `Read(./**)`, a read rule per plugin folder and read root (ECC-B7), the other built-in views, the MCP view names and read-only command rules when opted in; lay judge-only credentials from the operator's credentials profile over the environment; and never send a judge `--fallback-model`, `--resume`, `--continue` or a write tool.
+WHEN a judge launches THE executor SHALL send `claude -p --output-format stream-json --verbose`; `--bare` when P-CC-1 passed, else `--setting-sources ""`; `--model <bound judge model>`; `--effort <the request's effort>` when it declares one the CLI lists, and none on a tool-less session (SSN-B14, SSN-B16); `--tools` with `Read,Grep,Glob` plus the built-in views; `--disallowedTools "mcp__*"` when there is no MCP view, else the private MCP config of ECC-B3; the deny rules of GRD-B16 in `--disallowedTools`; the MCP flags of ECC-B18; `--permission-mode dontAsk`; and `--allowedTools` with only `Read(./**)`, a read rule per plugin folder and read root (ECC-B7), the other built-in views, the MCP view names and read-only command rules when opted in; lay judge-only credentials from the operator's credentials profile over the environment; and never send a judge `--fallback-model`, `--resume`, `--continue` or a write tool.
 
 - GIVEN a judge with no MCP view WHEN it launches THEN argv holds `--disallowedTools "mcp__*"`
 - GIVEN a judge with an MCP view WHEN it launches THEN argv holds no `--disallowedTools "mcp__*"`
@@ -195,7 +201,7 @@ WHEN a step launches THE executor SHALL deny each skill that `system/init` lists
 - ECC-AC1 (ECC-B1, ECC-B2, ECC-B7, ECC-B8, ECC-B9): Argv for every launch shape is built from constants and the binding table only (source-scan and planted-canary tests)
 - ECC-AC2 (ECC-B4, ECC-B11): Each stream mapping is covered by a recorded-stream fixture that yields the normalized event
 - ECC-AC3 (ECC-B5, ECC-B12): Each failure classification is covered by a fixture and classified without reading prose beyond the one exact match
-- ECC-AC4 (ECC-B3, ECC-B10): A judge launch with tools holds `Read(./**)` and never contains a write tool, a `Read`, `Grep` or `Glob` rule without a path, `--fallback-model` or `--resume`
+- ECC-AC4 (ECC-B3, ECC-B10): A judge launch with tools holds `Read(./**)` and the deny rules of GRD-B16 when they apply, and never contains a write tool, a `Read`, `Grep` or `Glob` rule without a path, `--fallback-model` or `--resume`
 - ECC-AC5 (ECC-B6, ECC-B13, ECC-B14): The probe results are recorded for the pinned CLI version before the executor is marked live-proven
 - ECC-AC6 (ECC-B7, ECC-B8, ECC-B14): Argv and environment scans of a step, a retry and a judge launch from a planted host environment find `--tools` on the step and the retry, `--add-dir` on none of the three, no planted `CLAUDECODE` or `CLAUDE_*` name in any of the three environments except the ones ECC-B14 keeps, and the planted `ANTHROPIC_*`, proxy and certificate names present in each; the step's read rule is `Read(./**)` with no bare `Read`, `Grep` or `Glob` rule
 - ECC-AC7 (ECC-B3, ECC-B10): Against stand-in MCP servers, a judge launch whose view set holds `mcp:<server>/<tool>` views has `--tools` of the mapped built-in views only, `--strict-mcp-config` with a private `--mcp-config` that lists exactly one filtering proxy per viewed server, mode `dontAsk` and no `--disallowedTools "mcp__*"`, and each proxy offers only the viewed tools of its server when asked to list its tools
@@ -218,5 +224,5 @@ WHEN a step launches THE executor SHALL deny each skill that `system/init` lists
 
 - Use `--input-format stream-json` for the prompt instead of plain stdin, to share framing with the Antigravity executor? Until answered: plain UTF-8 on stdin, then stdin closes; decided after P-CC-5. Owner: executor implementer.
 - Not built yet: probes P-CC-1 to P-CC-12 have not been confirmed on the owner's machine. Owner: engine owner.
-- Does a rejected `rate_limit_event` carry `resetsAt` in epoch seconds, as the `allowed` events of the recorded 2.1.330 streams do? Until answered: read as seconds, from the Agent SDK reference and those recordings, since no recorded stream holds a rejection ([the research note](../research/what-a-claude-session-reports-when-its-usage-allowance-is-spent.rsrch.md)); a value that is really milliseconds then reads as a reset far ahead, which the loop does not wait for. Owner: engine owner.
-- Not built yet: the ECC-B3 proxy ran live on 2.1.330 only against a stand-in (L-33: a call ran under `dontAsk`); no real tracker or wiki server, no workflow run grading a deferred criterion. Owner: engine owner.
+- Does a rejected `rate_limit_event` carry `resetsAt` in epoch seconds, as `allowed` events do? Until answered: read as seconds ([the research note](../research/what-a-claude-session-reports-when-its-usage-allowance-is-spent.rsrch.md)). Owner: engine owner.
+- Not built yet: the ECC-B3 proxy ran live only against a stand-in (L-33: a call ran under `dontAsk`), not a real tracker or wiki. Owner: engine owner.

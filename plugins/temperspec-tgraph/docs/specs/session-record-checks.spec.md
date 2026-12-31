@@ -43,11 +43,27 @@ WHEN the check of a step runs in a repository whose `.claude/rules/temperspec/` 
 
 - GIVEN a repository with no `.claude/rules/temperspec/` folder WHEN the check of any of the seven steps runs THEN the rule-file criterion is not applicable and its message says the rule files are not in the repository
 
-### SRC-B4 The expand prompt tells the session to open each file a row names
+### SRC-B4 The expand prompt tells the session which rows' files to open
 
-WHEN the expand step is prompted THE workflow SHALL have the prompt tell the session to open each file a task row names, with the read tool, before it writes that row.
+WHEN the expand step is prompted THE workflow SHALL have the prompt tell the session to open, with the read tool, the file of each task row it writes before it writes the row, and the file of each task row it leaves as it is whose Completed cell is empty.
 
-- GIVEN the expand prompt WHEN it is read THEN it tells the session to open each file a task row names with the read tool before it writes that row
+- GIVEN the expand prompt WHEN it is read THEN it tells the session to open, with the read tool, the file of each task row it writes before it writes the row
+- GIVEN the expand prompt WHEN it is read THEN it tells the session to open the file of each task row it leaves as it is whose Completed cell is empty
+- GIVEN the expand prompt WHEN it is read THEN it does not tell the session to open the file of a task row it leaves as it is with a completed mark
+
+### SRC-B14 The expand prompt says what counts as opening a file
+
+WHEN the expand step is prompted THE workflow SHALL have the prompt tell the session that a read of part of a file with the read tool counts as opening it in any session of the visit ([VSR-B1](../../../tempergraph/docs/specs/visit-session-record.spec.md)), and that a search of a file never does.
+
+- GIVEN the expand prompt WHEN it is read THEN it tells the session that a read of part of a file with the read tool counts as opening it, in any session of the visit
+- GIVEN the expand prompt WHEN it is read THEN it tells the session that a search of a file is not opening it
+
+### SRC-B15 The expand prompt tells the session to read the lines a row needs
+
+WHEN the expand step is prompted THE workflow SHALL have the prompt tell the session to find the lines a task row needs with a search and to read those lines with the read tool, giving as the reason that a file read whole for one row can leave no room in the session for the files of the rows after it.
+
+- GIVEN the expand prompt WHEN it is read THEN it tells the session to find the lines a task row needs with a search and to read those lines with the read tool
+- GIVEN the expand prompt WHEN it is read THEN it says that a file read whole for one row can leave no room in the session for the files of the rows after it
 
 ### SRC-B5 A row's existing file that no session of the visit opened fails the expand check
 
@@ -119,7 +135,9 @@ WHEN a check of this spec fails a criterion THE check SHALL name in its finding 
 - SRC-AC4 (SRC-B2): The prompt of each of the seven steps tells the session to open each rule file it names that the repository holds with the read tool and says that a search of a rule file is not opening it, and the short discovery prompt says that the rule files do not count in its limit of 10 files
 - SRC-AC13 (SRC-B10): The prompt of each of the seven steps places the rule files it names in `.claude/rules/temperspec/` of the repository or where the project note names them, and says nothing of a rule file installed for the whole machine
 - SRC-AC5 (SRC-B3): With none of the rule files of its prompt in the repository's `.claude/rules/temperspec/` folder, the check of each of the seven steps marks the rule-file criterion not applicable and its message says the rule files are not in the repository
-- SRC-AC6 (SRC-B4): The expand prompt tells the session to open each file a task row names, with the read tool, before it writes the row
+- SRC-AC6 (SRC-B4): The expand prompt tells the session to open, with the read tool, the file of each task row it writes before it writes the row and the file of each task row it leaves as it is whose Completed cell is empty, and does not tell it to open the file of a task row it leaves as it is with a completed mark
+- SRC-AC19 (SRC-B14): The expand prompt tells the session that a read of part of a file with the read tool counts as opening it in any session of the visit, and that a search of a file does not
+- SRC-AC20 (SRC-B15): The expand prompt tells the session to find the lines a task row needs with a search and to read those lines with the read tool, and says that a file read whole for one row can leave no room in the session for the files of the rows after it
 - SRC-AC7 (SRC-B5): The expand check fails for an existing file that the record of the visit shows only searched, and does not fail for a file that does not exist or a file that a session of the visit opened
 - SRC-AC8 (SRC-B6): The code check fails naming phase 2 for a record that edits the phase's source file and then writes its test file, and does not fail for the reverse order
 - SRC-AC9 (SRC-B6): The code check does not fail a phase for a source file that an earlier phase names, for a phase whose test file the record never writes, for a `docs` or `chore` row's file, or for a call that ended with an error

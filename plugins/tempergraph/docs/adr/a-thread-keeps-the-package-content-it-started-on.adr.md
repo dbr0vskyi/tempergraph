@@ -4,6 +4,8 @@ Stands beside [`threads-move-to-the-new-engine-at-resume-unless-a-release-pins-t
 
 Stands beside [`the-loop-tries-a-prompt-or-lessons-change-on-real-runs`](the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md), which lets a thread in a tryout take the registered content with a change of prompt text or lessons over it, and keep it the same way.
 
+Stands beside [`the-state-root-is-denied-whole-and-the-kept-content-is-copied-out`](the-state-root-is-denied-whole-and-the-kept-content-is-copied-out.adr.md), which draws a boundary this record did not address: a session in place reads the content a thread keeps from a copy outside the state root, and the kept folder stays as this record decides.
+
 ## Context
 
 A package is registered as a path and every command loads it afresh, so a change to the registered folder reaches every thread of the workflow at the next command. [The accepted record](threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them.adr.md) lets a changed workflow reach a thread at its next resume, for a person who changes a workflow while a run waits (its decision 4 and assumption A3). It did not address a package registered again by an unrelated change, which issue #480 shows failing threads on a check added after they started. This record narrows decision 4 and assumption A3 and leaves the record's other decisions standing; it draws a boundary beside them: registering a package again changes what new threads start on and nothing in a thread that lives, and a thread takes the registered content when a person asks, under the path tests of decision 4. The rules are in [`thread-package-content.spec.md`](../specs/thread-package-content.spec.md).

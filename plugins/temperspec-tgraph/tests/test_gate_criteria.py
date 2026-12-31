@@ -123,7 +123,10 @@ def test_gcr_ac1_ac_1_no_gate_criterion_and_no_brief_holds_a_package_fact() -> N
     # and 1 for a gate run killed at its limit: ts-code-hang
     # and 1 for the criterion-id rule of the prompts: ts-code-carries
     # and 1 for the clause rule of the prompts: ts-code-clauses
-    assert len(held) == 41
+    # and 1 for the task-criterion id rule of the prompts: ts-code-taskid
+    # and 1 for the discovery prompt's rule on its few preview calls: ts-dis-calls
+    # and 1 for the wait rule of the code prompt: ts-code-wait (AC 4)
+    assert len(held) == 44
     facts = {*held, "ts-rev-step"}
     assert facts_in_outcome(outcome(), facts) == []
     for brief in sorted((ROOT / "judges").glob("*.md")):

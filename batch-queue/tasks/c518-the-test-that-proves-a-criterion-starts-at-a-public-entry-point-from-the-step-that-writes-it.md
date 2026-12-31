@@ -1,0 +1,32 @@
+The code and phase steps are told where the test that proves a criterion starts at the step where they write it, not only in the report's format: at the public entry point that reaches the criterion's result, with no input the system derives itself, so that the code judge does not send the code step back for a criterion whose only test starts below its entry point (issues: #518; loop analysis 1aa649bd9ea0, loop proposal 8b17b7ec8a6f)
+
+Ready (2026-12-30), small, one run, target 15 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
+
+Start note (operator, 2026-12-30; written by an agent, no decision of the owner is quoted except: this stream fixes the issues the improvement loop filed, with the loop drafting each fix, so that the loop's value can be measured). The cause comes from the loop's analysis `1aa649bd9ea0` of cluster `fe79c67b4adcf5dd` (cause `judge_blocked:ts-code-entry`, base version 0.11.0): place `prompts/code.md`, class `prompt`, confidence 0.6. The rule that a named test starts at a public entry point reaches the step only as the report-format sentence of the code prompt; the phase prompt and the test-writing step never say where a test starts, and no earlier check or judge asks for it, so the tests that prove criteria are written below the entry point and the code judge is the first to notice. The change was drafted by the loop: proposal `8b17b7ec8a6f`, branch `improve/8b17b7ec8a6f`, step 3 of `prompts/code.md` and of `prompts/phase.md`, and step 8 of `prompts/code.md`. Its rule, as the loop wrote it: "Write each test at the public entry point that reaches the result it proves, with no input the system derives itself, and give a reason in its place only when no entry point reaches the result, because a test below the entry point passes while the entry point is broken." The draft was made from a trunk older than this run's base: since then the changes for #432, #384 and #497 edited step 3 of both prompts (the reason restored and the long rule sentence split; a clause no test reaches is part of its row; what a phase does with a clause it cannot build). Keep their rules and join the drafted rule into today's step 3 without repeating any of them. Take the drafted change as the change to make; change its wording only where a spec, a decision record or a gate shows it wrong, and say why in the plan. Spec first (`criterion-tests.spec.md`, which holds CRT-B13 and CRT-B14, or the spec that owns the code and phase prompts). If a criterion conflicts with an accepted decision record, the run stops and asks, naming the record. No other stop is expected.
+
+Operator's additions to the loop's draft (recorded as gaps of the loop): criterion 2 (the draft puts "start it at the public entry point" on every test the step writes; the gate asks it of the test that proves a criterion, and other tests may start lower) and criterion 4 (a spec behaviour and a test that pins the rule; the draft has none).
+
+Known to bear on it, read before the plan: issue #518 with its comments; the loop analysis `1aa649bd9ea0` (its cause is quoted in the start note above; a run does not read the engine's store); the proposal's patch (`git diff 60ef414c9 improve/8b17b7ec8a6f -- plugins/temperspec-tgraph`); `prompts/code.md` and `prompts/phase.md` whole (step 3 and step 8 of each, and the steps they name); `judges/code.md` (how the judge reads a named test to the call it starts at); `outcome.json` (`ts-code-entry`, its scale and check method); `docs/specs/criterion-tests.spec.md` (CRT-B13, CRT-B14); the specs that state the code and phase prompts' rules; the tests that read the two prompts (`tests/test_criterion_tests.py` and others).
+
+## Acceptance criteria
+
+1. Step 3 of the code prompt and of the phase prompt tells the session, where it writes the test that proves a criterion, to start that test at the public entry point that reaches the criterion's result (a command, a start or resume of a run, a request, an exported function of an interface) and to hand it no input the system derives itself, and to give a reason in its place only when no entry point reaches the result, with the reason (a test below the entry point passes while the entry point is broken). The examples of an entry point name no language or tool of one repository.
+2. The rule applies to the test that carries a criterion's id; the prompts do not tell the session that every test must start at an entry point, and say that other tests of the same behaviour may start lower.
+3. The rules landed for #432, #384 and #497 in step 3 of both prompts stay true, the report-format sentence of step 8 does not contradict step 3, and no sentence is repeated within a prompt.
+4. The rule is stated as a spec behaviour with an acceptance criterion, and a test fails when either prompt drops one of its phrases.
+5. No criterion of `outcome.json`, no judge brief and no check changes.
+6. Every changed behaviour has a spec behaviour with an acceptance criterion a test can decide; ids are numbered on with each spec's own prefix and each spec keeps its layout; each spec stays within 30,720 bytes and 400 lines.
+
+The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
+
+Version and notes: the integration branch holds the unreleased package version 0.11.0; one note in `plugins/temperspec-tgraph/changes/0.11.0.json`, next free id read at the run's base, written for a user: a criterion's test now starts at the entry point that reaches its result from the step that writes it; its `line` within 25 words and 200 characters. The package's stamp and generated files are renewed by the repository's declared regeneration if they change.
+
+Verify: the repository's declared commands for this package (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
+
+## Out of scope
+
+The code judge's brief and the criterion's scale (the gate's own); a check that tests start at an entry point (the analysis's other candidate); a trial of the proposal; recording the fix (`improve fix`, the operator's, after the landing).
+
+Likely files: `prompts/code.md`, `prompts/phase.md`, `docs/specs/criterion-tests.spec.md` or the owning spec, a test that reads the prompts, one change note, the stamp files.
+
+Must not run beside: a run that edits `prompts/code.md` or `prompts/phase.md` of this package.

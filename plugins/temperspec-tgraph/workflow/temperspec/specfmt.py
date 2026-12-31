@@ -1180,6 +1180,11 @@ def _filled(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
     return [(n, ln) for n, ln in lines if ln.strip() and not ln.strip().startswith("<!--")]
 
 
+def size_line(figure: int, unit: str, limit: int) -> str:
+    """One size against its limit in the one form every check uses: `380 lines within 400`, `10,241 bytes over 10,240`."""
+    return f"{figure:,} {unit} {'within' if figure <= limit else 'over'} {limit:,}"
+
+
 def decision_problems(text: str) -> tuple[list[tuple[int, str, str]], list[tuple[int, str, str]]]:
     """The decision rule's form, read from a decision record: (failures, leads), each (line, message, fix).
     Failures: a section missing or empty; a `Current state` sentence that cites nothing; a constraint with no
@@ -1243,7 +1248,7 @@ def decision_problems(text: str) -> tuple[list[tuple[int, str, str]], list[tuple
                               "add `If wrong:` with what it would cost"))
     size = len(text.encode("utf-8"))
     if size > DECISION_CAP_BYTES:
-        leads.append((1, f"the record has {size:,} bytes, over about 10 KB", "a longer record holds two decisions: "
+        leads.append((1, size_line(size, "bytes", DECISION_CAP_BYTES), "a longer record holds two decisions: "
                       "split it"))
     for n, line in _filled(secs.get("revisit when", [])):
         vague = VAGUE_REVISIT.search(line)

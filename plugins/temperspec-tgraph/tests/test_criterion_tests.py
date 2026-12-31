@@ -154,6 +154,39 @@ def test_crt_ac4_a_named_test_counts_only_when_a_test_file_bears_it_out(tmp_path
     assert {f.status for f in res.findings if f.criterion == "ts-phs-proof"} == {"pass"}
 
 
+def test_crt_ac18_a_test_counts_for_a_task_criterion_only_by_its_own_id(tmp_path: Path) -> None:  # CRT-AC18, AC 2
+    def tests_with(name: str, comment: str) -> str:
+        gap = "  " if comment else ""
+        return (f'"""Tests."""\n\n\ndef {name}():{gap}{comment}\n    assert True\n\n\n'
+                'def test_exits_with_two():  # AC 2\n    assert True\n')
+
+    def named(work: str, name: str, comment: str) -> list[Any]:
+        res = _quick(tmp_path / work, tests=tests_with(name, comment),
+                     report=_report([("AC 1", "done", f"`{TEST}::{name}`"),
+                                     ("AC 2", "done", f"`{TEST}::test_exits_with_two`")]))
+        return _by(res, "ts-code-named")
+
+    # case 1: the id of a spec criterion alone does not carry AC 1
+    spec_only = tests_with("test_prints_one_line", "# CRT-AC1")
+    found = named("spec-only", "test_prints_one_line", "# CRT-AC1")
+    assert len(found) == 1 and "AC 1" in found[0].message
+    # case 2: `ac_1` in the name, or `AC 1` in a comment, carries it
+    assert not named("by-name", "test_ac_1_prints_one_line", "")
+    assert not named("by-comment", "test_prints_one_line", "# AC 1")
+    # case 3: `AC 12` does not carry AC 1, in the name or in a comment
+    for label, name, comment in (("name-12", "test_ac_12_prints_one_line", ""),
+                                 ("comment-12", "test_prints_one_line", "# AC 12")):
+        found = named(label, name, comment)
+        assert len(found) == 1 and "AC 1" in found[0].message, label
+    # a spec id spelled with an underscore in a name holds `ac1`, which the check counts for AC 1
+    assert not named("underscore", "test_crt_ac1_prints_one_line", "")
+    # case 4: a test that holds both ids counts for each
+    both = tests_with("test_prints_one_line", "# CRT-AC1, AC 1")
+    assert not named("both", "test_prints_one_line", "# CRT-AC1, AC 1")
+    assert fmt.carried(both, "CRT-AC1")[0] and fmt.carried(both, "AC 1")[0]
+    assert fmt.carried(spec_only, "CRT-AC1")[0] and not fmt.carried(spec_only, "AC 1")[0]
+
+
 def test_crt_ac3_the_prompt_the_rule_and_the_example_ask_for_a_test_or_a_reason() -> None:  # CRT-AC3, AC 1
     prompt = (ROOT / "prompts" / "code.md").read_text(encoding="utf-8")
     rule = (ROOT / "rules" / "task-notes.rule.md").read_text(encoding="utf-8")

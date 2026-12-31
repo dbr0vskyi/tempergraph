@@ -562,7 +562,9 @@ def test_ecc_ac7_run_judge_with_mcp_views_through_the_stand_in(tmp_path: Path, m
     state = tmp_path / "state"
     (state / "scratch").mkdir(parents=True)
     ex = ClaudeExecutor(bindings=BindingTable())
-    res = ex.run_judge(req(tmp_path, kind="judge", alias="large", session_dir=state / "runs" / "w" / "t" / "sessions" / "k"),
+    (tmp_path / "ws").mkdir()  # a working folder that does not hold the state root: no deny rule (GRD-B16)
+    res = ex.run_judge(req(tmp_path / "ws", kind="judge", alias="large",
+                           session_dir=state / "runs" / "w" / "t" / "sessions" / "k"),
                        ViewSet(tools=("Read", "Grep", "Glob", "mcp__tracker__get_issue")), EventSink())
     argv = json.loads(rec.read_text())["argv"]
     assert res.ok
@@ -845,3 +847,104 @@ def test_ecc_ac10_a_dependency_found_nowhere_is_left_out(tmp_path: Path) -> None
     bare = tmp_path / "bare"  # no manifest at all: the plugin alone
     argv, _ = step_argv(req(tmp_path, plugin_dir=bare), "sonnet", None, FLAGS)
     assert plugin_flags(argv) == [str(bare)]
+
+
+def test_ecc_ac4_judge_argv_sends_deny_rules_in_the_one_disallowed_value(tmp_path: Path) -> None:
+    # ECC-AC4 (ECC-B10, GRD-B16), task AC 3: the deny rules follow `mcp__*` in `--disallowedTools`, alone when an MCP config is
+    # sent, never in `--allowedTools`; none given leaves the value as it was; a tool-less judge sends none
+    deny = [_read_rule(tmp_path / "state" / "runs"), _read_rule(tmp_path / "state" / "config")]
+    plain = ViewSet(tools=("Read", "Grep", "Glob"))
+    argv = judge_argv(plain, "opus", isolated=False, deny=deny)
+    assert flag(argv, "--disallowedTools") == ",".join(["mcp__*", *deny])
+    assert not set(deny) & set(_rules(argv))
+    assert flag(judge_argv(plain, "opus", isolated=False), "--disallowedTools") == "mcp__*"
+    with_mcp = ViewSet(tools=("Read", "mcp__tracker__get_issue"))
+    argv = judge_argv(with_mcp, "opus", isolated=False, mcp_config=tmp_path / "mcp.json", deny=deny)
+    assert flag(argv, "--disallowedTools") == ",".join(deny)
+    assert not set(deny) & set(_rules(argv))
+    assert "--disallowedTools" not in judge_argv(with_mcp, "opus", isolated=False, mcp_config=tmp_path / "mcp.json")
+    argv = judge_argv(ViewSet(tool_less=True), "opus", isolated=False, deny=deny)
+    assert flag(argv, "--disallowedTools") == "mcp__*" and not [a for a in argv if "runs" in a]
+
+
+def _step_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, work: Path, state: Path, items: list[object],
+                 tools: tuple[str, ...] = ("read", "shell"), plugin: Path | None = None
+                 ) -> tuple[list[str], SessionResult]:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    rec = tmp_path / "rec.json"
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), *items, S.text("ok"), S.result()]})
+    work.mkdir(parents=True, exist_ok=True)
+    res = ClaudeExecutor(bindings=BindingTable()).run_step(
+        req(work, tools=tools, commands=("git status",) if "shell" in tools else (), plugin_dir=plugin,
+            session_dir=state / "runs" / "w" / "t" / "sessions" / "k"), EventSink())
+    return list(json.loads(rec.read_text())["argv"]), res
+
+
+def _call(tool: str, path: str, n: int, save: Path | None = None) -> dict[str, object]:
+    return {"call": {"tool": tool, "path": path, "id": f"c-{n}", **({"save": str(save)} if save else {})}}
+
+
+def test_wsp_ac36_a_step_in_place_that_reads_is_denied_the_state_root_and_reads_its_plugin_from_a_copy(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # WSP-AC36 (WSP-B25, GRD-B16, GRD-B19), task AC 6: a step in place that declares `read` gets one deny rule for the whole
+    # state root (none on the shell tool), its plugin folder as a copy outside the state root, and no read, search or
+    # listing of the state root, a run folder made after the launch included; the shell is outside the rule
+    import tempfile
+
+    repo = tmp_path / "repo"
+    state = repo / ".tempergraph"
+    held = state / "runs" / "w" / "t" / "content" / "pkg"
+    (held / ".claude-plugin").mkdir(parents=True)
+    (held / ".claude-plugin" / "plugin.json").write_text('{"name": "pkg"}')
+    (held / "marker.md").write_text("what the thread keeps")
+    (held / ".registered-from").write_text(str(tmp_path / "registered" / "pkg"))
+    (state / "runs" / "w" / "other").mkdir(parents=True)
+    (state / "runs" / "w" / "other" / "events.jsonl").write_text("secret")
+    place = tmp_path / "copyplace"
+
+    def fixed_place(prefix: str = "") -> str:
+        place.mkdir(mode=0o700)
+        return str(place)
+
+    monkeypatch.setattr(tempfile, "mkdtemp", fixed_place)
+    got, listed = tmp_path / "got.txt", tmp_path / "listed.json"
+    late = state / "runs" / "w" / "late" / "events.jsonl"
+    items: list[object] = [
+        _call("Read", ".tempergraph/runs/w/other/events.jsonl", 1),
+        _call("Read", ".tempergraph/runs/w/t/content/pkg/marker.md", 2),
+        {"make": {"path": str(late), "text": "secret"}},
+        _call("Read", ".tempergraph/runs/w/late/events.jsonl", 3),
+        _call("Grep", ".", 4, listed), _call("Glob", ".", 5, listed),
+        _call("Read", str(place / "content" / "pkg" / "marker.md"), 6, got)]
+    argv, res = _step_launch(tmp_path / "in", monkeypatch, repo, state, items, plugin=held)
+    deny = flag(argv, "--disallowedTools") or ""
+    assert deny == f"EnterWorktree,ExitWorktree,{_read_rule(state)}" and "Bash" not in deny
+    assert str(held) not in " ".join(argv) and str(place / "content" / "pkg") in argv
+    assert _read_rule(place / "content" / "pkg") in (flag(argv, "--allowedTools") or "").split(",")
+    assert [c.ok for c in res.tool_calls] == [False, False, False, True, True, True]
+    assert got.read_text() == "what the thread keeps"
+    assert not [f for f in json.loads(listed.read_text()) if state.resolve() in Path(f).parents]
+    assert not place.exists()  # the copy is gone after the session
+    # a step that declares no `read` gets no rule and no copy
+    argv, _ = _step_launch(tmp_path / "noread", monkeypatch, repo, state, [], tools=("shell",), plugin=held)
+    assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree" and str(held) in argv
+    # a step that declares `search` or `list` without `read` is denied the state root as well (WSP-B25 names Grep and Glob)
+    for n, tools in enumerate((("search",), ("list",), ("search", "list", "shell"))):
+        argv, _ = _step_launch(tmp_path / f"find{n}", monkeypatch, repo, state, [], tools=tools, plugin=held)
+        assert flag(argv, "--disallowedTools") == f"EnterWorktree,ExitWorktree,{_read_rule(state)}", tools
+        assert str(held) not in " ".join(argv) and not place.exists()
+    # a step in a worktree is held to its workspace and gets no rule or copy
+    (tmp_path / "outside.txt").write_text("x")
+    argv, wt = _step_launch(tmp_path / "wt-rec", monkeypatch, tmp_path / "wt", state,
+                            [_call("Read", "../outside.txt", 1)])
+    assert flag(argv, "--allowedTools") == "Read(./**),Bash(git status *)"
+    assert flag(argv, "--disallowedTools") == "EnterWorktree,ExitWorktree"
+    assert [c.ok for c in wt.tool_calls] == [False]
+
+
+def test_grd_ac15_a_judge_with_a_command_tool_gets_only_read_deny_rules(tmp_path: Path) -> None:  # GRD-AC15 (GRD-B16)
+    # the deny rule governs the file tools: none names the command tool, which is offered as the views gave it
+    deny = [_read_rule(tmp_path / "state")]
+    argv = judge_argv(ViewSet(tools=("Read", "Grep", "Glob", "Bash")), "opus", isolated=False, deny=deny)
+    blocked = flag(argv, "--disallowedTools").split(",")
+    assert blocked == ["mcp__*", *deny] and not [r for r in blocked if r.startswith("Bash")]

@@ -162,6 +162,26 @@ def test_an_untracked_spec_is_read_with_every_line_added(fixture: str, extra: st
     assert any(f.status != "pass" and f.status != "n_a" for f in preview)
 
 
+@pytest.mark.parametrize("tracked", [False, True], ids=["untracked", "tracked"])
+def test_a_preview_lists_the_passing_size_line_of_the_gate(tracked: bool, tmp_path: Path) -> None:
+    # DIS-AC5, AC 1: a preview shows every size the gate holds the session to
+    base, changed = _repo(tmp_path, "must-pass/2-new-spec")
+    if tracked:
+        _git(tmp_path, "add", "-A")
+        _git(tmp_path, "commit", "-q", "-m", "session")
+    preview = [f for f in _run(_ctx(tmp_path, preview=True, git=GitFacts(base=base, changed_paths=changed)))
+               if f.criterion == "ts-dis-budget"]
+    if not tracked:
+        _git(tmp_path, "add", "-A")
+        _git(tmp_path, "commit", "-q", "-m", "session")
+    gate = [f for f in _run(_ctx(tmp_path, preview=False, git=GitFacts(base=base, changed_paths=changed)))
+            if f.criterion == "ts-dis-budget"]
+    key = lambda f: (f.status, f.place, f.message)  # noqa: E731
+    assert [f.status for f in preview] == ["pass"] and "lines within 400" in preview[0].message
+    assert "bytes within 30,720" in preview[0].message
+    assert sorted(map(key, preview)) == sorted(map(key, gate))
+
+
 def test_an_untracked_spec_whose_path_holds_a_space_is_read_like_any_other(tmp_path: Path) -> None:
     # ts-dis-previewed
     base, changed = _repo(tmp_path, "must-fail/names-a-workflow")

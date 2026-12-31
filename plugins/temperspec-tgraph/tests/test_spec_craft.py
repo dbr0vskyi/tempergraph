@@ -119,7 +119,7 @@ def test_a_spec_named_with_the_task_id_or_an_issue_in_its_title_fails(tmp_path: 
 
 def test_a_spec_named_for_its_capability_passes(tmp_path: Path) -> None:  # ts-dis-specname
     res = _discovery(_copy(CHECKS / "discovery" / "must-pass" / "2-new-spec", tmp_path / "w"), task_id="STANDIN-1")
-    assert _named(res, "ts-dis-specname") == ["pass"] and _named(res, "ts-dis-wording") == ["pass"], res.evidence
+    assert _named(res, "ts-dis-specname") == ["pass"] and _named(res, "ts-dis-wording") == ["pass"] * 2, res.evidence  # DIS-AC6: one size line per sentence
 
 
 def test_an_edited_spec_that_existed_at_the_base_is_not_renamed(tmp_path: Path) -> None:  # ts-dis-specname
@@ -151,7 +151,7 @@ def test_long_vague_or_unfinished_behaviours_are_leads(tmp_path: Path) -> None: 
     spec.write_text(text)
     res = _discovery(work)
     leads = [f for f in res.findings if f.criterion == "ts-dis-wording"]
-    assert res.result == "MAYBE" and [f.status for f in leads] == ["maybe"] * 3, res.evidence
+    assert res.result == "MAYBE" and sorted(f.status for f in leads) == ["maybe"] * 3 + ["pass"], res.evidence  # DIS-AC6
     said = " ".join(f.message for f in leads)
     assert "over 500" in said and "`quickly`" in said and "`???`" in said
 

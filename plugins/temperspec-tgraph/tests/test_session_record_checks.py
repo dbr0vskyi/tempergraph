@@ -284,12 +284,42 @@ def test_a_finding_and_the_evidence_quote_no_call_of_the_session(unit: str, tmp_
     assert "zanzibar" not in blob
 
 
-# -- the expand step opens each file a row names (SRC-B4, SRC-B5; SRC-AC6, SRC-AC7) --------------------------------
+# -- the expand step opens each file a row names (SRC-B4, SRC-B5, SRC-B14, SRC-B15; SRC-AC6, SRC-AC7, SRC-AC19,
+# -- SRC-AC20) ----------------------------------------------------------------------------------------------------
 
 
-def test_the_expand_prompt_tells_the_session_to_open_each_file_a_row_names() -> None:  # AC 2, SRC-AC6 (SRC-B4)
-    text = " ".join((PROMPTS / "expand.md").read_text(encoding="utf-8").split()).lower()
-    assert "open each file a task row names with the read tool before you write that row" in text
+def _expand_prompt() -> str:
+    return " ".join((PROMPTS / "expand.md").read_text(encoding="utf-8").split()).lower()
+
+
+def test_the_expand_prompt_tells_the_session_to_open_each_file_a_row_names() -> None:  # AC 1, AC 2, SRC-AC6 (SRC-B4)
+    text = _expand_prompt()
+    assert "open, with the read tool, each existing file that a task row you write names, before you write that row" in text
+    assert "each existing file named by a task row you leave as it is, when that row's completed cell is empty" in text
+    assert "whether or not the reason of your visit names a row" in text
+    step_2 = text[text.index("2. for each phase"):text.index("3. write the phase's task table")]
+    assert "completed mark" not in step_2  # no file of a row left with a completed mark is asked for
+
+
+def test_the_expand_prompt_says_what_counts_as_opening_a_file() -> None:  # AC 2, SRC-AC19 (SRC-B14)
+    text = _expand_prompt()
+    assert "a read of part of a file counts as opening it, in any session of this visit" in text
+    assert "a search of a file never does" in text
+    assert text.count("a search of a file never does") == 1
+
+
+def test_the_expand_prompt_tells_the_session_to_read_the_lines_a_row_needs() -> None:  # AC 2, SRC-AC20 (SRC-B15)
+    text = _expand_prompt()
+    assert "find the lines a task row needs with a search and read those lines with the read tool" in text
+    assert "a file read whole for one row can leave no room in the session for the files of the rows after it" in text
+    # the sentences the prompt keeps stay in it once (KMK-B10 and the rule-file sentence)
+    for kept in ("a search of a rule file is not opening it",
+                 "keep the completed mark of each row you leave exactly as it was",
+                 "empty the completed cell of each row you change or add",
+                 "when the reason of your visit names a row, change only that row",
+                 "leave every other row with its mark as it was",
+                 "empty the completed cell of the row you change"):
+        assert text.count(kept) == 1, kept
 
 
 def _expand(work: Path, session: list[dict[str, Any]] | None, files: tuple[str, ...] = (),
@@ -332,6 +362,32 @@ def test_a_row_that_names_an_existing_file_the_session_never_opened_fails_naming
     _, found = _expand(tmp_path / "c", errored, ("src/tool/config.py", "tests/test_config.py", "README.md"))
     assert _unread(found) == [("1.1", "tests/test_config.py"), ("2.1", "tests/test_config.py"),
                               ("3.1", "tests/test_config.py"), ("4.1", "README.md")]  # an error is no opening
+
+
+def test_the_expand_check_counts_a_read_of_any_part_in_any_session_and_never_a_search(tmp_path: Path) -> None:
+    # AC 3, SRC-AC7, SRC-AC14 (SRC-B5)
+    files = ("src/tool/config.py", "README.md")
+    first = [*reads("plan.rule.md"), call("read", "src/tool/config.py")]  # the record keeps the path alone
+    searched = [call("search", "README.md")]
+    res, found = _expand(tmp_path / "a", searched, files, visit_session=[*first, *searched])
+    assert res.result == "FAIL" and [f.status for f in found] == ["fail"]
+    assert _unread(found) == [("4.1", "README.md")]
+    assert "src/tool/config.py" not in found[0].message
+    retry = [call("read", "README.md")]
+    _, found = _expand(tmp_path / "b", retry, files, visit_session=[*first, *retry])
+    assert [f.status for f in found] == ["pass"]
+    assert "ts-exp-opened" in {f.criterion for f in res.findings}  # the criterion is still in the expand gate
+
+
+def test_the_session_record_checks_spec_defines_the_expand_prompt_rule_within_its_budget() -> None:
+    # AC 4, SRC-AC6, SRC-AC19, SRC-AC20
+    path = ROOT / "docs" / "specs" / "session-record-checks.spec.md"
+    text = path.read_text(encoding="utf-8")
+    for behaviour in ("SRC-B4", "SRC-B14", "SRC-B15"):
+        assert len(re.findall(rf"^### {behaviour} ", text, re.M)) == 1, behaviour
+    for criterion, behaviour in (("SRC-AC6", "SRC-B4"), ("SRC-AC19", "SRC-B14"), ("SRC-AC20", "SRC-B15")):
+        assert re.search(rf"^- {criterion} \({behaviour}\):", text, re.M), criterion
+    assert len(text.splitlines()) <= 400 and len(text.encode("utf-8")) <= 30_720
 
 
 def test_with_no_record_the_opened_criterion_is_not_applicable_and_quotes_no_call(tmp_path: Path) -> None:

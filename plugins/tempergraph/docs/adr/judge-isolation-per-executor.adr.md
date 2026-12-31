@@ -1,5 +1,7 @@
 # Judge isolation is a declared, probe-gated capability per executor
 
+Stands beside [`the-state-root-is-denied-whole-and-the-kept-content-is-copied-out`](the-state-root-is-denied-whole-and-the-kept-content-is-copied-out.adr.md), which draws a boundary this record did not address: how a judge launch on `claude` is held out of the state root, the capability `denies_judge_paths` being declared as this record decides.
+
 | | |
 |---|---|
 | Status | proposed |
