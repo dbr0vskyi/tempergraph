@@ -2,6 +2,7 @@
 
 Only `evals score`, `improve propose` (without `--patch`), `improve analyse` (one read-only session, CAN-B1),
 `improve trial` and `improve aa` start sessions;
+`improve analyses` counts a workflow's cause analyses by cause kind and reason (CAD-B9), read-only;
 every other verb here is model-free.
 """
 
@@ -216,6 +217,11 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     an.add_argument("cluster", help="the cluster id, as `improve backlog` lists it")
     an.add_argument("--executor", help="the executor of the analysis session")
     an.add_argument("--json", action="store_true", help="print the cause record as JSON")
+    _caller(an)
+    ns = isub.add_parser("analyses", help="a workflow's cause analyses counted by cause kind: recorded, and refused "
+                                          "unparsed per reason; read-only")
+    ns.add_argument("workflow", help="the workflow")
+    ns.add_argument("--json", action="store_true", help="print the counts as JSON")
     from tempergraph.cli.improve_review import add_review_parser
 
     add_review_parser(isub)  # SRV-B23
@@ -810,6 +816,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
         return _outbox(env, a, root)
     try:
         if a.action == "analyse":  # CAN-B1 to CAN-B4, CAN-B21: no code host is asked for
+            kind = env.caller(a).get("kind")  # CAD-B8: read first, before any session or write; `--relayed` changes no kind (CAD-B7)
             spec = _spec(env, a.workflow)
             name = a.executor or spec.default_executor
             if name not in env.registry.available():
@@ -818,9 +825,20 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
 
             # LLIM-B2: the package's declared cap is the lowest rank; a settings file's value wins over it
             cap = {**rst.package_limits(spec), **_file_limits(root)}.get("analysis_cap_usd")
-            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name), cap_usd=cap)
+            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name), cap_usd=cap,
+                              author="agent" if kind == "agent" else "person")  # CAD-B7
             _out(env, a, rec, f"analysis {rec['analysis_id']}: {rec['state']}"
                  + (f" ({rec['refusal']})" if rec.get("refusal") else ""))
+            return 0
+        if a.action == "analyses":  # CAD-B9, CAD-B10: read-only, no model, no code host
+            from tempergraph.improve import analysis_counts
+
+            spec = _spec(env, a.workflow)
+            counted = analysis_counts.count(root, spec.name, prp.clusters(root, spec.name))
+            if a.json:
+                _emit(env, {"schema_version": 1, "workflow": spec.name, "kinds": counted})
+            else:
+                env.out.write(analysis_counts.text(counted))
             return 0
         if a.action == "rates":  # CRV-B11 to CRV-B14, CRV-B17: read-only, no model
             from tempergraph.improve import rates
@@ -868,6 +886,10 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
                                   f"score {c['score']:.2f}, {c['runs']} runs"
                                   + (f", person {by['person']}, agent {by['agent']}" if by else "")
                                   + (" (twin folded)" if c["twin_of"] else "")
+                                  + (f", analysis {c['analysis']['state']}"
+                                     + (f" {c['analysis']['refusal']}" if c["analysis"].get("refusal") else "")
+                                     + (f" {c['analysis']['reason']}" if c["analysis"].get("reason") else "")
+                                     if c.get("analysis") else "")
                                   + ", " + (f"current {rates.row_text(now_row)}" if now_row else "no current rate")
                                   + "\n")
                 if doc["clusters"]:
@@ -949,7 +971,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             return 0
     except (prp.ProposalError, trl.TrialRefused, ana.AnalysisRefused) as exc:
         raise _usage(str(exc)) from exc
-    raise _usage("improve needs backlog, rates, propose, analyse, trial, aa, open, show, outbox or reports")
+    raise _usage("improve needs backlog, rates, propose, analyse, analyses, trial, aa, open, show, outbox or reports")
 
 
 def _notice(env: Any, root: Any, rows: list[dict[str, Any]]) -> str | None:

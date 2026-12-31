@@ -32,9 +32,14 @@ class CauseOffer:
     candidates: int
 
 
-def no_cause_sentence(state: str | None) -> str:
-    """PBR-B4: the sentence that no cause is recorded, naming the newest record's state (`none` when no record)."""
-    return f"\n## Recorded cause\nNote: no cause is recorded for this cluster (newest analysis: {state or 'none'}).\n"
+def no_cause_sentence(state: str | None, cause: str | None = None) -> str:
+    """PBR-B4, PBR-B11: the sentence that no cause is recorded, naming the newest record's state (`none` when no
+    record); given the cluster's cause, it adds that a change is for that cause and for no other, or none."""
+    text = f"\n## Recorded cause\nNote: no cause is recorded for this cluster (newest analysis: {state or 'none'}).\n"
+    if cause:
+        text += (f"A change is for this cluster's own cause, {_one(cause)}, and for no other cause, or none: "
+                 "do not change anything for another symptom.\n")
+    return text
 
 
 def _one(value: Any) -> str:
@@ -75,7 +80,7 @@ def cause_offer(root: Path, workflow: str, cl: Mapping[str, Any], folder: Path, 
     written in `folder` (0700, the file 0600)."""
     rec = newest_record(root, workflow, cl, reads)
     if rec is None or rec.get("state") != "recorded":
-        return CauseOffer(no_cause_sentence(str(rec["state"]) if rec else None), None, None, 0)
+        return CauseOffer(no_cause_sentence(str(rec["state"]) if rec else None, cl.get("cause")), None, None, 0)
     text = "\n".join(_lines(rec)) + "\n"
     n = len(rec.get("candidates") or ())
     try:
@@ -86,7 +91,7 @@ def cause_offer(root: Path, workflow: str, cl: Mapping[str, Any], folder: Path, 
             fh.write(text)
         target.chmod(0o600)
     except OSError:
-        return CauseOffer(no_cause_sentence(str(rec["state"])), None, None, 0)
+        return CauseOffer(no_cause_sentence(str(rec["state"]), cl.get("cause")), None, None, 0)
     aid = str(rec["analysis_id"])
     index = (f"{folder / CAUSE_FILE} analysis={aid} {n} candidates {len(text)} characters "
              f"{len(text.splitlines())} lines")
