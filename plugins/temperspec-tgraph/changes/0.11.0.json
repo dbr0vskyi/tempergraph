@@ -357,6 +357,38 @@
       "line": "The phase step now checks each proof id of its test rows against the row's file and writes tests before code.",
       "group": "Code gate and outcome gate",
       "note": "The phase prompt tells the session to check, before it marks its rows, that each id of a test row's Proves cell is carried by a test of the row's own file, and to write its tests before any file of a code row. The phase check's finding for a missing id names the row's file, and its evidence lists every id a test row lacks. The criteria, the judge briefs and every pass and fail are unchanged."
+    },
+    {
+      "id": "E0.11.0-18",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the plan prompt tells the session to size the plan before it reads code, to read by one range or search without repeating a search, and on a trip back to start from the reason of the visit",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "PLN-AC1",
+        "PLN-AC2",
+        "PLN-AC3",
+        "PLN-AC4",
+        "PLN-AC5",
+        "PLN-AC6",
+        "PLN-AC7",
+        "PLN-AC8",
+        "PLN-AC9",
+        "PLN-AC10",
+        "PLN-AC11",
+        "PLN-AC12",
+        "PLN-AC13",
+        "PLN-AC14"
+      ],
+      "line": "The plan step now sizes the plan before it reads code and reads by search and range, so planning replays less context.",
+      "group": "Plan",
+      "note": "The criteria, the judge briefs and the plan checks are unchanged."
     }
   ],
   "release": {
