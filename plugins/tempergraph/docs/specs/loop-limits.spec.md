@@ -32,7 +32,17 @@ The self-improvement loop has no built-in limit on how much it reviews, analyses
 
 ### LLIM-B1 The loop's caps are run settings
 
-WHEN the settings catalog is read THE engine SHALL hold at scope `run`, with no default, `daily_cap_usd`, `loop_min_room_usd`, `analysis_cap_usd`, `trial_cap_usd`, `monthly_trial_cap_usd` and `review_run_cap_usd` (each at least 0), `review_run_share` (0 to 1), `review_max_sessions` and `loop_related_max` (whole numbers from 0), each given as every run key is ([RST-B22](run-settings-and-overrides.spec.md)).
+WHEN the settings catalog is read THE engine SHALL hold at scope `run`, with no default, `daily_cap_usd`, `loop_min_room_usd`, `analysis_cap_usd`, `trial_cap_usd`, `monthly_trial_cap_usd` and `review_run_cap_usd` (each at least 0), `review_run_share` (0 to 1), `review_max_sessions` and `loop_related_max` (whole numbers from 0), each given as every run key is ([RST-B22](run-settings-and-overrides.spec.md)); `daily_cap_usd` is also a field of the workflow, which a flag or a file wins over.
+
+A given 0 is a value, not none given, and means for each key:
+
+- `daily_cap_usd` 0: the day has no room, so a proposal does not start and a trial of the loop is held to what the day leaves, in any mode, and, in `stable` mode, the judges and reviews are skipped ([LOP-B1](loop-own-proposals.spec.md), [SIL-B20](self-improvement.spec.md))
+- `loop_min_room_usd` 0: the same as none given, a proposal is skipped only when the day leaves no more than 0
+- `analysis_cap_usd` 0: `improve analyse` is refused and starts no session ([CAN-B26](cause-analysis.spec.md))
+- `trial_cap_usd` 0: a trial starts no case; `monthly_trial_cap_usd` 0: a trial is refused ([PRP-B7](improvement-proposals.spec.md))
+- `review_run_cap_usd` 0 and `review_run_share` 0: a cap of 0 that is lifted to one review ([SRV-B33](session-review.spec.md))
+- `review_max_sessions` 0: no session is reviewed and each is skipped as `budget`
+- `loop_related_max` 0: a new issue lists no related candidate ([PBD-B7](cause-prebinding.spec.md))
 
 - GIVEN `--set run.review_run_cap_usd=3` WHEN `config show` runs ([RST-B31](run-settings-and-overrides.spec.md)) THEN the row shows 3 with the layer `flag`
 - GIVEN a settings file that sets `run.loop_related_max` to 0 WHEN `config show` runs THEN the row shows 0 and the layer of that file's entry
@@ -109,3 +119,4 @@ WHEN the engine's suite checks the loop's parameters THE suite SHALL fail and na
 - LLIM-AC7 (LLIM-B7): A fixture loop child whose judges, reviews, proposer and trial each report a cost, and a fixture analysis record, leave a cost under `judges`, `reviews`, `proposals`, `trials` and `analyses`, the reported and the estimated figures apart, in `report --loop` ([IMD-B28](improvement-data.spec.md)), in the child's `loop_summary` ([SIL-B66](loop-summary-and-review-retries.spec.md)) and in the output of an exit whose loop ran inline ([SIL-B67](loop-summary-and-review-retries.spec.md)), with a cap set and reached as with none
 - LLIM-AC8 (LLIM-B8): `report --loop --json` on a fixture state root with a cap given by a settings file holds no `value` and no `provenance` on any entry of `params` whose `kind` is `cap`, and both on every entry whose `kind` is `threshold`
 - LLIM-AC9 (LLIM-B9): The suite's check of a fixture set of parameters fails and names a parameter with no `kind`, one with no `why` and a `cap` that holds a `value`, and passes on the engine's own parameters
+- LLIM-AC10 (LLIM-B1): On fixtures, a given 0 for `review_run_cap_usd` and `review_run_share` reviews the first target only and skips the rest as `budget`, for `review_max_sessions` reviews none and skips each as `budget`, for `loop_related_max` lists no candidate, for `loop_min_room_usd` skips no proposal that the day leaves 4 USD for, and for `daily_cap_usd`, `analysis_cap_usd`, `trial_cap_usd` and `monthly_trial_cap_usd` holds the work back as the list of LLIM-B1 says

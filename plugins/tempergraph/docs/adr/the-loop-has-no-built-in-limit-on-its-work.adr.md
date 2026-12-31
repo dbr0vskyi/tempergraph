@@ -16,13 +16,13 @@ Stands beside [`a-thread-that-ends-without-a-final-exit-is-handed-to-the-loop`](
 
 The owner said, on 2026-12-28, "we discussed previously there should not be limits, including by default, we could set them but it's optional and might be used by some consumers", on 2026-12-24 "I mean we should not have limits" and on 2026-12-23 "we should have proposal not only in stable mode but always". Only these words are the owner's; that the nine caps of [LLIM-B1](../specs/loop-limits.spec.md) are the ones meant, and that spend is shown by kind of work, are an agent's readings.
 
-This record replaces [`the-loop-proposes-for-each-cause-it-finds-in-every-mode`](the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md) whole and restates every part of its decision that still holds. That record names stable mode's default of 50 USD as a daily limit in force; the default goes, with every other built-in cap value on the loop's work.
+This record replaces [`the-loop-proposes-for-each-cause-it-finds-in-every-mode`](the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md) whole and restates every part of its decision that still holds. That record names stable mode's default of 50 USD as a daily limit in force; the default goes, with every other built-in value of the nine caps of the loop on its own work. The size bounds of one session's input and of an issue's text (lists cut for length) are not these caps.
 
 ## Current state
 
-- The built-in values of the caps, among them 50 USD for the daily limit in stable mode, sit in the parameter table, whose record holds a value, a provenance and a source and no kind (`plugins/tempergraph/engine/src/tempergraph/improve/params.py`, lines 9-19 and 59-108).
-- A new issue lists the first five of its candidates (`plugins/tempergraph/engine/src/tempergraph/improve/prebinding.py`, line 25).
-- `report --loop` counts loop spend as children, proposer and trials (`plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py`, lines 132-144).
+- The built-in values of the caps, among them 50 USD for the daily limit in stable mode, sit in the parameter table, whose record holds a value, a provenance and a source and no kind (`improve/params.py` in the engine, its parameter table).
+- A new issue lists the first five of its candidates (`improve/prebinding.py`, the constant `RELATED_MAX`).
+- `report --loop` counts loop spend as children, proposer and trials (`improve/loop_report.py`).
 - The issue cap `loop_issue_cap` has no default and `config show` says `none` for it ([ICAP-B18](../specs/loop-issue-cap.spec.md)).
 - The loop proposes in `dev` and in `stable` mode at `propose` or `trial`, a workflow that declares no level is at `file`, and a machine may lower a level and never raise it ([PRP-B23](../specs/loop-own-proposals.spec.md), [LOP-B13](../specs/loop-own-proposals.spec.md)).
 

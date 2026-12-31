@@ -321,3 +321,29 @@ def test_ac1_lop_ac2_the_loops_trial_has_no_cap_with_no_trial_cap_and_no_daily_l
     act(repo, mk(limits={"trial_cap_usd": 200.0}), proposer(step=drafting(0.0), judges=[judged(0.0)]),
         MemoryCodeHost(), name="b.jsonl")
     assert seen == [None, 200.0]
+
+
+# -- (e) what a given 0 does for the keys that no test above states ----------------------------------------------
+
+def test_llim_ac10_a_given_0_of_the_review_cap_and_count_the_room_and_the_related_list(
+        repo: Path, own_pkg: Path, tmp_path: Path) -> None:
+    # LLIM-AC10 (LLIM-B1): a run cap of 0 is lifted to one review, a count of 0 keeps no session, a room of 0 is none
+    # given, and a related count of 0 lists no candidate
+    build_run(tmp_path, "W-9", 3)
+    t = {**run_ticket(tmp_path, "W-9", 4.0), "limits": {"review_run_cap_usd": 0}}
+    out = review.run(t, registry(reviewer(0.01, 3)))
+    assert out["plan"]["cap_usd"] is not None and out["plan"]["cap_usd"] < 0.5
+    assert len(out["done"]) == 1 and len(skipped(out)) == 2
+    whole = given_none(signal_run(tmp_path, "W-10", 5))
+    none_kept = review.plan_for({**whole, "limits": {"review_max_sessions": 0}})
+    assert none_kept["targets"] == [] and [s["reason"] for s in none_kept["skipped"]] == ["budget"] * 5
+    from tempergraph.improve import prebinding
+
+    item = {"ref": "#1", "source": "issue", "fields": ["title"]}
+    assert prebinding.related_lines([item], [], 0) == []
+    assert prebinding.related_lines([item], ["issues"], 0) == ["## Possibly related", "- not read: issues"]
+    spent(repo, 46.0)
+    finding(repo, "T-1")
+    recs = act(repo, ticket(repo, own_pkg, daily_cap_usd=50.0, limits={"loop_min_room_usd": 0}),
+               proposer(step=drafting(0.0), judges=[judged(0.0)]), name="room0.jsonl")
+    assert ("propose", "daily_cap") not in skips(recs)
