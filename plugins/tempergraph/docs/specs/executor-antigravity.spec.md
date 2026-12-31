@@ -224,9 +224,9 @@ WHEN a step on `antigravity` names no judge executor and `claude` is registered 
 
 ### EAG-B7 Version drift
 
-WHEN the probe reports a version that no observed row of the table of shapes (EAG-B35) names THE executor SHALL warn `executor-version-untested` naming that version and the versions of the rows, and report every capability that rests on a probe as projected for the run.
+WHEN the probe reports a version outside the range that the executor's row of the compatibility table holds THE executor SHALL warn `executor-version-untested` naming that version and the range, and report every capability that rests on a probe as projected for the run.
 
-- GIVEN observed rows that name 1.4 and a probe reporting 1.6 WHEN the run starts THEN a warning names both and probe-based capabilities show as projected
+- GIVEN a range that holds 1.4 only and a probe reporting 1.6 WHEN the run starts THEN a warning names 1.6 and the range, and probe-based capabilities show as projected
 
 ### EAG-B15 Preflight refusals
 
@@ -269,7 +269,7 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 - EAG-AC1 (EAG-B1, EAG-B12): The prompt is never on argv or in the environment, by a planted-canary test
 - EAG-AC2 (EAG-B10): A session home is owner-only, holds only the files of EAG-B10 with no allow rule and no copy of the operator's cached sign-in, and is removed after the session on every exit path
 - EAG-AC3 (EAG-B13, EAG-B18): Each line shape that EAG-B13 maps and the folder check of EAG-B18 are covered by a fixture, with lines recorded from the CLI for a shape that was observed and lines written by hand for one that was not
-- EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session
+- EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session, and a session whose slug has no price leaves the run's usage line incomplete
 - EAG-AC5 (EAG-B3, EAG-B8): While any of P-AG-1 to P-AG-3 is unconfirmed, a judge on `antigravity` is refused at preflight
 - EAG-AC6 (EAG-B5): In a stand-in test a decision log of one `deny` line and one `allow` line gives one `denied` event, named as EAG-B19 names the tool, for the first and none for the second
 - EAG-AC7 (EAG-B11, EAG-B7): Every session record carries the `agy` version and the isolation mode

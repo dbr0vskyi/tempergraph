@@ -159,6 +159,14 @@ WHEN the executor gives a result that is not a refusal THE executor SHALL list i
 - GIVEN a read-only session WHEN its result is given THEN `unenforced` names `run_workflow` with the reason that it runs arbitrary Python and names `invoke_subagent` and `manage_inbox`, and its settings are the three denies of AGC-B7
 - GIVEN a step that declares `edit` and `write` in an engine worktree WHEN its result is given THEN `unenforced` names the same tools
 
+### AGC-B20 A tool the launch cannot deny is named
+
+WHEN the executor gives a result that is not a refusal THE executor SHALL leave no tool outside the session's declared capabilities both open and unnamed: each such tool is denied by a spelling of AGC-B6, which reaches only the tools of `edit`, `write` and `shell`, or is named in `unenforced` as AGC-B10, AGC-B12 and AGC-B19 give.
+
+- GIVEN a read-only session that declares `read` and `search` WHEN its result is given THEN its settings deny `write_file(*)`, `edit_file(*)` and `command(*)`, and `unenforced` names `list`, `web_fetch`, `web_search`, each tool of the never-granted list and that no other tool is denied
+- GIVEN a read-only session that declares `read`, `search`, `list`, `web_fetch` and `web_search` WHEN its result is given THEN `unenforced` names no reading capability and still names each tool of the never-granted list
+- GIVEN a step that declares `read` and `shell` in an engine worktree WHEN its result is given THEN its settings do not deny `command(*)`, and `unenforced` names the reading capabilities it does not declare and each tool of the never-granted list
+
 ## Acceptance criteria
 
 - AGC-AC1 (AGC-B1, AGC-B2): For a step and for a read-only session, the executor gives the arguments, the working directory, the settings, the line shape, `unenforced` and `unmapped` from the facts alone, twice the same, with no process started and no environment variable, clock, file or home folder read, shown with a planted environment variable and a planted home folder
@@ -170,3 +178,4 @@ WHEN the executor gives a result that is not a refusal THE executor SHALL list i
 - AGC-AC7 (AGC-B17): A scan of the code that gives the result finds no name of a sign-in or token file and no `HOME` variable and no file read, and the result has no part for a credential, a config home or `HOME`
 - AGC-AC8 (AGC-B18): The table of shapes kept with the fixtures holds a row marked observed, with a capture name, for each argument, settings key and rule spelling that any facts give, and a list of what was not determined; a test refuses an observed row with no capture name and a given spelling that no row names
 - AGC-AC9 (AGC-B19): The `unenforced` list of every result that is not a refusal names each tool of the never-granted list with its reason and says that no other tool is denied, and the settings of AGC-AC3 are unchanged
+- AGC-AC10 (AGC-B20): For a read-only session that declares each subset of `read`, `search`, `list`, `web_fetch` and `web_search`, and for a step that declares `read` and `shell` in an engine worktree, each capability that has a tool name and each tool of the never-granted list is declared, denied by the settings or named in `unenforced`, and the settings hold no entry but the three spellings of AGC-B6

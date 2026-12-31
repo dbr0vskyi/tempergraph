@@ -2,12 +2,13 @@
 
 ## Purpose
 
-The `antigravity` executor is not a shipped executor ([EXI-B32](executor-interface.spec.md)), and an operator who chooses it for a unit gets one kind of session on it: a step whose declared capabilities all read. This spec says which steps preflight admits and which it refuses before any spend, the one line that says what is weaker on this executor, what the usage of an admitted session counts and how the workspace is compared around it. The comparison sees what the workspace fingerprint sees, so a change to a file the version control ignores is not found.
+The `antigravity` executor is not a shipped executor ([EXI-B32](executor-interface.spec.md)), and an operator who chooses it for a unit gets one kind of session on it: a step whose declared capabilities all read. This spec says which steps preflight admits and which it refuses before any spend, the one line that says what is weaker on this executor, that a version of the tool outside its tested range is a warning, what the usage of an admitted session counts and how the workspace is compared around it. The comparison sees the workspace fingerprint and the content of each modified or untracked file, so a change to a file the version control ignores is not found.
 
 ## Depends on
 
 - `executor-interface.spec.md`: the opt-in of an executor outside the shipped set (EXI-B32) and launcher-owned paths (EXI-B30)
-- `executor-antigravity.spec.md`: usage without a cost (EAG-B24), the judge refusal (EAG-B3) and the preflight refusals (EAG-B15)
+- `executor-antigravity.spec.md`: usage without a cost (EAG-B24), the judge refusal (EAG-B3), the preflight refusals (EAG-B15) and the version warning (EAG-B7)
+- `lifecycle-and-evals.spec.md`: the compatibility table and its range (LIF-B10)
 - `executor-antigravity-command.spec.md`: what a session is given, with its `unenforced` entries (AGC-B1, AGC-B13, AGC-B19), the confinement refusal (AGC-B16) and the arguments never given (AGC-B4)
 - `executor-antigravity-outcome.spec.md`: a changed workspace (AGO-B22)
 - `executor-antigravity-models.spec.md`: the refusals of a name of another family and of an effort the tool does not list (EAM-B2, EAM-B4)
@@ -110,6 +111,21 @@ WHEN a session of a step that declares none of `edit`, `write` and `shell` runs 
 - GIVEN a session that changes a tracked file in a workspace used in place WHEN it ends THEN the outcome is given that the workspace differed
 - GIVEN a session that changes no file WHEN it ends THEN the outcome is given no difference
 
+### EAD-B15 A version outside the range is a warning
+
+WHEN the probe of `agy` reports a version outside the range of the executor's row of the compatibility table ([LIF-B10](lifecycle-and-evals.spec.md)) THE engine SHALL give it as the warning of [EAG-B7](executor-antigravity.spec.md), naming the version and the range, and never as a refusal with a reason word of EAD-B5.
+
+- GIVEN a range that holds 1.6.0 only and a probe that reports 1.6.4 WHEN a run with a unit on `antigravity` is checked THEN the check exits 0 and its output holds the warning naming 1.6.4 and the range
+- GIVEN the same range and a probe that reports 1.6.0 WHEN the run is checked THEN its output holds no such warning
+
+### EAD-B16 A change to a file that was modified before the session is a difference
+
+WHEN a session of a step that declares none of `edit`, `write` and `shell` changes the content of a file that was already modified or untracked before the session started THE engine SHALL give the outcome of EAD-B14 that the workspace differed.
+
+- GIVEN a tracked file modified before the session and appended to by it WHEN the session ends THEN the outcome is given that the workspace differed
+- GIVEN an untracked file appended to by the session WHEN it ends THEN the outcome is given that the workspace differed
+- GIVEN a file modified before the session that the session leaves as it was WHEN it ends THEN the outcome is given no difference
+
 ## Acceptance criteria
 
 - EAD-AC1 (EAD-B1, EAD-B2, EAD-B3): A step that declares each of `read`, `search`, `list`, `web_fetch` and `web_search` alone is admitted, a step that declares `edit`, `write` or `shell` exits 2 with `not_read_only`, and a step that declares `subagent`, a skill or an MCP tool exits 2 with `capability_unmapped`, each before any session starts
@@ -119,3 +135,5 @@ WHEN a session of a step that declares none of `edit`, `write` and `shell` runs 
 - EAD-AC5 (EAD-B8, EAD-B9): The line of a unit on `antigravity` is in each of its session records and in its entry of the thread's status, and in no record and no entry of a unit on `claude`
 - EAD-AC9 (EAD-B13): A session and its retry on stand-in streams each record the usage of their own result, the thread's total is their sum, and a result with no usage records null for every figure
 - EAD-AC10 (EAD-B14): A stand-in session that creates a file in an engine worktree and one that changes a tracked file in place are each given that the workspace differed ([AGO-B22](executor-antigravity-outcome.spec.md)), a session that changes no file is not, and a path declared launcher-owned is left out of the comparison
+- EAD-AC11 (EAD-B15): A probed version above the range and one below it each give one warning that names the version and the range, in the output of a check of a run with a unit on `antigravity`, and no refusal, and a version inside the range gives none
+- EAD-AC12 (EAD-B16): A stand-in session that appends to a tracked file modified before it started and one that appends to an untracked file are each given that the workspace differed, and one that leaves such a file as it was is not
