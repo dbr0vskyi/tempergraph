@@ -1,7 +1,7 @@
 ---
 task: ag4
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/executor-antigravity-admission.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-models.spec.md, plugins/tempergraph/docs/specs/executor-interface.spec.md, plugins/tempergraph/docs/specs/executor-antigravity.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-tools.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md, plugins/tempergraph/docs/specs/budgets-and-failures.spec.md]
 ---
 
