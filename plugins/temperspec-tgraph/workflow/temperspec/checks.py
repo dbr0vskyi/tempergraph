@@ -3042,6 +3042,7 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
     note = _quick(ctx)
     found: list[CheckFinding] = []
     proving: dict[str, list[tuple[str, str]]] = {}
+    lacking: dict[str, tuple[str, list[str]]] = {}
     matrix: traceability.Matrix | None = None
     if check is not None:
         asked: dict[str, list[str]] = {}
@@ -3077,7 +3078,9 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
                                        "remove the skip; a criterion is proved by a test that runs"))
                 else:
                     found.append(_find("fail", criterion, row.file, f"no collected test in the file carries {cid}",
-                                       f"name {cid} in the name of a test the collection lists, or in a comment on it"))
+                                       f"write the test that proves {cid} in `{row.file}`, or leave the row unmarked; "
+                                       "never name the id in a comment on a test that does not prove it"))
+                    lacking.setdefault(row.id, (row.file, []))[1].append(cid)
                 continue
             got = {f: fmt.carried(text or "", cid) for f, text in texts.items()}
             live = [f for f, (named, skipped) in got.items() if named and not skipped]
@@ -3091,7 +3094,11 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
                                    "remove the skip; a criterion is proved by a test that runs"))
             else:
                 found.append(_find("fail", criterion, next(iter(texts)), f"no test in the file carries {cid}",
-                                   f"name {cid} in the test's name or in a comment on it"))
+                                   f"write the test that proves {cid} in `{row.file}`, or leave the row unmarked; "
+                                   "never name the id in a comment on a test that does not prove it"))
+                lacking.setdefault(row.id, (row.file, []))[1].append(cid)
+    if lines is not None:
+        lines += [f"row {rid} ({file}) lacks: {', '.join(cids)}" for rid, (file, cids) in lacking.items()]
     marked = {(lead.file, lead.test): lead.what for lead in leads or []}
     links = [f"{cid} -> {f}::{n}" + (" (only proof)" if len(tests) == 1 else "")
              + (f" (lead: {marked[(f, n)]})" if (f, n) in marked else "")
