@@ -1109,6 +1109,17 @@ def _preview_note(ctx: Any) -> tuple[str | None, str]:
     return _read_path(ctx, own), own
 
 
+def _preview_report(ctx: Any) -> tuple[str | None, str]:
+    """(text, path) of the code report in a preview (ts-code-previewnamed): the file `<task id>.report.md` that the
+    triage note's folder holds (`docs/tasks/` when the state holds no triage note), whether or not the state holds a
+    report path; None when the folder holds none."""
+    note = checks.artifact_path(ctx, "triage_note")
+    folder = str(Path(note).parent) if note else "docs/tasks"
+    task = str((ctx.request or {}).get("task_id") or "task")
+    own = (Path(folder) / f"{task}.report.md").as_posix()
+    return _read_path(ctx, own), own
+
+
 def _owner(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
     """ts-tri-owner: with the conversation value `never`, `blocking` or `always`, each gap row ends with its sort and
     the `Owner decisions` section holds one complete entry for each owner-decision row and none for any other (spec
@@ -4142,8 +4153,10 @@ def code_check(ctx: Any) -> Any:
     escalates.
 
     In a preview (the session's own call of the check, before its report is handed over and before the commit
-    that follows it) the marks still come first, and the commands run; the report is not read for failures and
-    the uncommitted tree is no failure. What the package does with the session's own run is no finding of this
+    that follows it) the marks still come first, and the commands run; the report's headings and the quick lane's
+    `done` rows are not read for failures, but ts-code-named is decided from the file `<task id>.report.md` that
+    the triage note's folder holds, whether or not the state holds a report path (ts-code-previewnamed), and gives
+    no failure while the folder holds none; the uncommitted tree is no failure. What the package does with the session's own run is no finding of this
     check: the package's tests prove it. A marked removal row whose file is still in the
     workspace is no failure of ts-code-changed in a preview, because the workflow removes the file after the session
     (FRM-B7); the gate fails it. A removal the script refused is an environmental finding (FRM-B6)."""
@@ -4193,8 +4206,9 @@ def code_check(ctx: Any) -> Any:
     leads = _leads(ctx)  # its git runs are asked for with reuse
     lead_found = _lead_findings(leads, "ts-code-leads")
     order_found = _test_first(ctx, plan, "ts-code-order")
-    named_found = (_named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
-                   if report is not None and not ctx.preview else [])
+    named_text, named_path = _preview_report(ctx) if ctx.preview else (report, report_path)
+    named_found = (_named(ctx, plan, named_text, "ts-code-named")[:12] or [_ok("ts-code-named", named_path)]
+                   if named_text is not None else [])
     lane_found = _lane(ctx, "ts-code-lane")
     ruleread_found = _ruleread(ctx, "code", "ts-code-ruleread")
     commit_found = [] if ctx.preview else [_committed(ctx, "ts-code-commit")]

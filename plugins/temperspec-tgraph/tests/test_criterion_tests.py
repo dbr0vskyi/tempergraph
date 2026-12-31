@@ -182,6 +182,37 @@ def test_crt_ac21_the_naming_finding_says_which_condition_failed(tmp_path: Path)
     assert not _by(res, "ts-code-named")
 
 
+def _preview_named(work: Path, report: str | None) -> Any:
+    """The code gate's preview on the quick-lane case: the state holds the triage note (in `docs/tasks/`) and no
+    code report path; the report, when given, is the file `T.report.md` that the note's folder holds."""
+    _copy(CASES / "3-quick", work)
+    (work / "docs/tasks").mkdir(parents=True, exist_ok=True)
+    (work / "docs/tasks/T.triage.md").write_text((work / "triage_note.md").read_text(encoding="utf-8"), encoding="utf-8")
+    (work / "code_report.md").unlink()
+    (work / TEST).write_text(GOOD, encoding="utf-8")
+    if report is not None:
+        (work / "docs/tasks/T.report.md").write_text(report, encoding="utf-8")
+    ctx = CheckContext(unit="code", workdir=work, request={"task_id": "T"},
+                       artifacts={"triage": {"triage_note": "docs/tasks/T.triage.md"}},
+                       values={"triage": {"route": "quick", "gaps": "none"}}, git=GitFacts(changed_paths=CHANGED),
+                       allow=SPEC.allow_commands, out_dir=work.parent / f"{work.name}.out",
+                       deadline_at=time.monotonic() + 60, preview=True)
+    return run_check(SPEC.units["code"].gate, ctx)[0]
+
+
+def test_ts_code_previewnamed_the_preview_reads_the_report_found_by_task_id(tmp_path: Path) -> None:
+    # ts-code-previewnamed, AC 3: no report path in the state, the report is the file the note's folder holds
+    miss = _report([("AC 1", "done", ""), ("AC 2", "done", f"`{TEST}::test_exits_with_two`")])
+    res = _preview_named(tmp_path / "miss", miss)
+    named = _by(res, "ts-code-named")
+    assert len(named) == 1 and "AC 1" in named[0].message
+    res = _preview_named(tmp_path / "hit", NAMED)
+    assert not _by(res, "ts-code-named") and [f.status for f in res.findings if f.criterion == "ts-code-named"] == ["pass"]
+    # with no report in the folder: no failure for the criterion and none for the report's absence
+    res = _preview_named(tmp_path / "none", None)
+    assert not _by(res, "ts-code-named") and not _by(res, "ts-code-rows"), [f.message for f in res.findings]
+
+
 def test_crt_ac18_a_test_counts_for_a_task_criterion_only_by_its_own_id(tmp_path: Path) -> None:  # CRT-AC18, AC 2
     def tests_with(name: str, comment: str) -> str:
         gap = "  " if comment else ""
