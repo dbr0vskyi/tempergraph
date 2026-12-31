@@ -168,13 +168,26 @@ def test_second_session_cad_ac3(tmp_path: Path) -> None:
 
 def test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5() -> None:
     """AC 8: each of CAD-AC1..5 is carried by a test of the tests folder, none skipped; three specs fit their budget."""
+    import ast
+
     from .conftest import ENGINE_ROOT, REPO_ROOT
 
-    tests = ENGINE_ROOT / "tests"
-    blob = "".join(p.read_text(encoding="utf-8") for p in sorted(tests.glob("test_*.py")) if p.name != "test_conftest.py")
-    for n in range(1, 6):
-        assert re.search(rf"CAD-AC{n}|cad_ac{n}", blob), f"CAD-AC{n} has no test"
-    assert "cad_ac" not in "".join(re.findall(r"skip[^\n]*cad_ac\d", blob))
+    carried: dict[int, list[str]] = {n: [] for n in range(1, 6)}
+    for p in sorted((ENGINE_ROOT / "tests").glob("test_*.py")):
+        src = p.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(src)):
+            if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
+                continue
+            if node.name == "test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5":
+                continue  # this test names the criteria, it does not carry them
+            own = f"{node.name}\n{ast.get_docstring(node) or ''}"
+            skipped = any("skip" in ast.unparse(d) for d in node.decorator_list)
+            for n in carried:
+                if re.search(rf"CAD-AC{n}\b|cad_ac{n}\b", own):
+                    assert not skipped, f"{p.name}::{node.name} carries CAD-AC{n} and is skipped"
+                    carried[n].append(node.name)
+    for n, names in carried.items():
+        assert names, f"CAD-AC{n} is carried by no test"
     specs = REPO_ROOT / "plugins/tempergraph/docs/specs"
     for name in ("cause-analysis-diagnosis", "cause-analysis", "proposer-brief"):
         body = (specs / f"{name}.spec.md").read_bytes()

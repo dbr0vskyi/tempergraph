@@ -82,7 +82,8 @@ def newest(root: Path, workflow: str, cluster_id: str) -> dict[str, Any] | None:
 def summary(rec: Mapping[str, Any] | None) -> dict[str, Any] | None:
     if rec is None:
         return None
-    return {"analysis_id": rec["analysis_id"], "state": rec["state"]}
+    return {"analysis_id": rec["analysis_id"], "state": rec["state"], "refusal": rec.get("refusal"),
+            "reason": rec.get("reason")}
 
 
 PLACE_WORDS = ("engine", "environment", "request")
@@ -549,7 +550,7 @@ def _empty_body() -> dict[str, Any]:
 
 
 def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None,
-            *, reads: Any = None, cap_usd: float | None = None) -> dict[str, Any]:
+            *, reads: Any = None, cap_usd: float | None = None, author: str = "person") -> dict[str, Any]:
     """CAN-B1 to CAN-B31: one read-only session on one cluster and the checked record, written under `improve/analyses/`.
     No code host is called; nothing outside the record and its session folder is written."""
     from tempergraph.constants import EXECUTOR_NAMES
@@ -592,7 +593,7 @@ def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source
     got = ask(executor=executor, prompt=prompt, package_dir=pkg, session_root=analyses_dir(root) / "sessions",
               analysis_id=aid, cap=cap, read_roots=roots)
     head = {"analysis_id": aid, "workflow": wf, "cluster_id": listed["cluster_id"], "base_version": spec.version,
-            "author": "person", "spend": got.spend}
+            "author": author, "spend": got.spend}
     if got.changed:
         rec = base_record(state="refused", refusal="changed_package", **head, **_empty_body())
     elif got.reply is not None:

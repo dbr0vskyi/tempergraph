@@ -311,7 +311,11 @@ def test_newest_can_ac12(tmp_path: Path) -> None:
     (tmp_path / "improve" / "analyses" / "broken.json").write_text("{not json", encoding="utf-8")
     got = analysis.newest(tmp_path, "wf", "c1")
     assert got is not None and got["analysis_id"] == "ccc"
-    assert analysis.summary(got) == {"analysis_id": "ccc", "state": "recorded"}
+    assert analysis.summary(got) == {"analysis_id": "ccc", "state": "recorded", "refusal": None, "reason": None}
+    refused = dict(_rec("refused", "2026-01-05T00:00:00Z", "ddd", refusal="unparsed"), reason="keys")
+    assert analysis.summary(refused) == {"analysis_id": "ddd", "state": "refused", "refusal": "unparsed",
+                                         "reason": "keys"}
+    assert analysis.summary(None) is None
     assert analysis.newest(tmp_path, "wf", "nope") is None
     assert analysis.newest(tmp_path, "other-wf", "c1") is None
 
