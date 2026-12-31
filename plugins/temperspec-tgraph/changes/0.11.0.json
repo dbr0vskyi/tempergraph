@@ -386,7 +386,7 @@
         "PLN-AC13",
         "PLN-AC14"
       ],
-      "line": "The plan step now sizes the plan before it reads code and reads by search and range, so planning costs less context.",
+      "line": "The plan step now sizes the plan before it reads code and reads by search and range, so planning replays less context.",
       "group": "Plan",
       "note": "The criteria, the judge briefs and the plan checks are unchanged."
     }

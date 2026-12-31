@@ -61,7 +61,8 @@ SAYS: dict[str, tuple[tuple[str, str], ...]] = {
         "state the complexity from the signs you already have",
         "before you read code beyond what a phase's goal and weight and the documents to update need",
         "the phases, a heavy phase, the verification commands and the size of the specs",
-        "measured against the limits in the plan rule")),
+        "measured against the limits in the plan rule",
+        "state simple when none of the four signs is over its limit, a sign at its limit not being over")),
     "PLN-AC3": ((CODE, "a complex plan leaves the searches for tests that pin a type or a signature, the sizes of the "
                        "files the rows name and the counts of the rows to the expand step"),),
     "PLN-AC4": ((CODE, "the expand step reads the code for its rows itself"),),

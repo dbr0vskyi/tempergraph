@@ -21,6 +21,7 @@ Part of the [overview](overview.spec.md). The plan prompt tells the session how 
 WHEN the plan step is prompted THE workflow SHALL have the prompt tell the session to read no code beyond what a phase's goal and weight and the documents to update need until it has stated the plan's complexity from the signs it has, measured against the limits of the plan rule.
 
 - GIVEN the plan prompt WHEN it is read THEN it names the phases, a heavy phase, the verification commands and the size of the specs as the signs the complexity is stated from
+- GIVEN the same prompt WHEN it is read THEN it tells the session to state `simple` when none of those four signs is over its limit, a sign at its limit not being over, because the signs that need rows do not exist before the rows are written
 - GIVEN the same prompt WHEN its numbered steps are read in order THEN the step that states the complexity comes before the step that reads the code of the task rows
 
 ### PLN-B2 A complex plan leaves the row-level reading to the expand step
@@ -96,7 +97,7 @@ WHEN the plan step is prompted THE workflow SHALL have each step number that the
 
 ## 3. Acceptance criteria of the behaviours
 
-- PLN-AC1 (PLN-B1): The plan prompt tells the session to read no code beyond what a phase's goal and weight and the documents to update need until it has stated the plan's complexity from the signs it has, which it names as the phases, a heavy phase, the verification commands and the size of the specs, against the limits of the plan rule
+- PLN-AC1 (PLN-B1): The plan prompt tells the session to read no code beyond what a phase's goal and weight and the documents to update need until it has stated the plan's complexity from the signs it has, which it names as the phases, a heavy phase, the verification commands and the size of the specs, against the limits of the plan rule, and tells it to state `simple` when none of those four signs is over its limit, a sign at its limit not being over
 - PLN-AC2 (PLN-B1): In the plan prompt the numbered step that states the complexity comes before the numbered step that reads the code of the task rows
 - PLN-AC3 (PLN-B2): The plan prompt tells the session that a `complex` plan leaves the searches for tests that pin a type or a signature, the sizes of the files the rows name and the counts of the rows to the expand step
 - PLN-AC4 (PLN-B2): The plan prompt says that the expand step reads the code for its rows itself
