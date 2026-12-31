@@ -218,6 +218,49 @@ def test_agc_ac9_never_granted_tools_are_listed_as_not_denied():  # AGC-AC9; AC 
     assert not hasattr(build(read_only=True, requires_confinement=True), "unenforced")
 
 
+RULE_OF = {"edit": "edit_file(*)", "write": "write_file(*)", "shell": "command(*)"}  # the only capabilities a rule reaches
+CAPS_WITH_A_TOOL_NAME = (*NO_SPELLING, *RULE_OF)
+
+
+def test_agc_ac10_no_tool_outside_the_declared_capabilities_is_both_open_and_unnamed():  # AGC-AC10
+    from tempergraph.executors.capabilities import ANTIGRAVITY_NEVER_GRANTED as never
+
+    sessions = [dict(read_only=True, in_worktree=False, capabilities=caps) for caps in subsets(NO_SPELLING)]
+    sessions.append(dict(read_only=False, in_worktree=True, capabilities=("read", "shell"), shell_prefixes=("make",)))
+    assert len(sessions) == 33  # each of the 32 subsets of the five reading capabilities, and the step with a shell
+    for facts in sessions:
+        r = build(**facts)
+        assert not mod.is_refusal(r), facts
+        caps = set(facts["capabilities"])
+        deny = r.settings["permissions"]["deny"]
+        # the settings hold no entry but the three spellings of AGC-B6
+        assert set(r.settings) == {"permissions"} and set(r.settings["permissions"]) == {"deny"}
+        assert set(deny) <= set(DENY)
+        for cap in CAPS_WITH_A_TOOL_NAME:
+            declared = cap in caps
+            denied = cap in RULE_OF and RULE_OF[cap] in deny
+            named = f"{cap}: no observed rule spelling" in r.unenforced
+            assert declared or denied or named, (cap, facts)
+            assert declared <= (not denied) and not (declared and named), (cap, facts)  # a declared one is left alone
+            if cap in NO_SPELLING:
+                assert not denied and named is (not declared), (cap, facts)  # no rule reaches a reading tool
+        # each tool of the never-granted list is named, and none is denied by a rule
+        assert len(never) == 21
+        for name, reason in never.items():
+            assert f"{name}: not denied, {reason}" in r.unenforced, (name, facts)
+        assert not set(never) & set(deny)
+        assert r.unenforced.count(NO_OTHER_DENIED) == 1
+    # a read-only session that declares every reading capability names none of them and still names the never-granted list
+    full = build(read_only=True, capabilities=NO_SPELLING)
+    assert not [e for e in full.unenforced if e.endswith("no observed rule spelling")]
+    assert len(not_denied_lines(full)) == 21
+    # a step that declares `read` and `shell` in a worktree leaves commands open and names the readers it does not declare
+    step = build(capabilities=("read", "shell"), in_worktree=True)
+    assert "command(*)" not in step.settings["permissions"]["deny"]
+    assert {e.split(":")[0] for e in step.unenforced if e.endswith("no observed rule spelling")} == \
+        {"search", "list", "web_fetch", "web_search"}
+
+
 def test_agc_ac4_each_capability_alone_shapes_the_denies():  # AGC-AC4; AC 4
     write_pair = ["write_file(*)", "edit_file(*)"]
     for cap in TOOL_CAPS:

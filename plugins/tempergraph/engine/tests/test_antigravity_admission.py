@@ -213,6 +213,7 @@ def test_the_bindings_file_rows_are_read_and_a_rename_to_a_listed_gemini_name_is
 @pytest.mark.parametrize("version", ["1.6.1", "1.6.4"])
 def test_a_version_outside_the_range_warns_and_names_it_EAD_AC3(rig: Rig, version: str) -> None:
     # EAD-AC3
+    # EAG-AC25: a probed version outside the tested range gives a warning naming it and the range
     rig.mp.setenv("STANDIN_AGY_VERSION", version)
     rep = preflight(spec_of(["read"]), rig.registry())
     assert rep.ok
@@ -285,6 +286,7 @@ def test_a_version_above_and_below_the_range_warns_and_a_writing_step_is_still_r
         rig: Rig, repo: Path, version: str) -> None:
     # EAD-AC11: a reading unit exits 0 with the version warning; a unit that declares `write` exits 2 with
     # `not_read_only` and no other reason
+    # EAG-AC25: a version above (1.7.0) and below (1.5.0) the tested range gives a warning naming it and the range
     rig.mp.setenv("STANDIN_AGY_VERSION", version)
     code, doc = check_by_cli(rig, repo, spec_of(["read"], executor=None))  # type: ignore[arg-type]
     assert code == 0 and not doc["refusals"], doc

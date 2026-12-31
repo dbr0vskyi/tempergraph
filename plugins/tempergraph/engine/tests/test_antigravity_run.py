@@ -218,6 +218,43 @@ def test_a_spent_allowance_is_resumed_on_agy_and_the_threads_total_is_that_of_it
     assert row["reported_cost_usd"] is None and row["estimated_cost_usd"] is None
 
 
+def cost_figures(doc: Any, path: str = "") -> list[tuple[str, Any]]:
+    """Every number a record shows under a key about cost, with the key's path."""
+    found: list[tuple[str, Any]] = []
+    if isinstance(doc, dict):
+        for key, value in doc.items():
+            where = f"{path}.{key}"
+            if "cost" in key and isinstance(value, int | float) and not isinstance(value, bool):
+                found.append((where, value))
+            found += cost_figures(value, where)
+    elif isinstance(doc, list):
+        for i, value in enumerate(doc):
+            found += cost_figures(value, f"{path}[{i}]")
+    return found
+
+
+def test_no_record_shows_a_cost_of_zero_for_an_agy_session_and_an_unpriced_slug_leaves_the_line_incomplete_EAG_AC4(
+        rig: Rig, repo: Path) -> None:
+    # EAG-AC4 (EAG-B2): the tool reports no cost and the engine holds no price for a Gemini slug, so the session's cost
+    # is null in its record, no figure of cost in a record of the run is 0, and the run's usage line is incomplete
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    on_agy = [r for r in agent_runs(repo, "T-1") if r["executor"] == "antigravity"]
+    assert len(on_agy) == 1
+    usage = on_agy[0]["usage"]
+    assert usage["input_tokens"] == 10670  # the session reported tokens, so a missing cost is a missing price, not a free session
+    assert usage["reported_cost_usd"] is None and usage["estimated_cost_usd"] is None
+    mine = [r for r in records(repo, "T-1") if r["kind"] != "agent_run" or r["executor"] == "antigravity"]
+    log = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    row = run_row(log, mine)
+    assert row is not None
+    assert row["completeness"] == "incomplete" and row["unmeasured_sessions"] == row["sessions"] == 1
+    assert row["reported_cost_usd"] is None and row["estimated_cost_usd"] is None
+    shown = [(r["kind"], where, v) for r in mine for where, v in cost_figures(r)]
+    shown += [("run_row", where, v) for where, v in cost_figures(row)]
+    assert not [s for s in shown if s[2] == 0], shown  # null is not a number: no figure of cost is shown at all
+
+
 def test_a_session_and_its_retry_add_up_in_the_threads_row_EAD_AC9(rig: Rig, repo: Path) -> None:
     # EAD-AC9: the retry after a failed verdict is a second session on `agy`; the thread's row totals both
     unmet = judge("Reviewed.\n```json\n" + json.dumps({"criteria": [{"n": 1, "status": "UNMET", "evidence": "a.txt:1",
