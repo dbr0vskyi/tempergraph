@@ -79,6 +79,14 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                  "a line written before the check ends claims a result you do not have",
                                  "a call that ended with no result is left to the gate, and you do not repeat it",
                                  "that the tool moved to the background")),
+    "ts-code-repair": ("code.md", ("take every finding in turn",
+                                   "run alone, as plain commands, the test files that its fix lists and then call "
+                                   "the preview once more",
+                                   "a lint or type command of the plan only through the preview",
+                                   "change the test file of a phase before its source files, because the order "
+                                   "check reads only the calls of the session it checks",
+                                   "repair a naming finding in both the note of the criterion's row and the "
+                                   "literal `ac <n>` that the named test carries")),
     "ts-dsh-limit": ("discovery_short.md", ("read at most 10 files",)),
 }
 
@@ -354,6 +362,28 @@ def test_ts_code_wait_is_a_row_of_the_code_spec_and_the_spec_is_within_its_budge
     assert len(text.encode("utf-8")) <= 30_720
     positions = [text.find(h) for h in ("## 1. Overview", "## 6. Acceptance criteria", "## 7. Package facts")]
     assert all(p >= 0 for p in positions) and positions == sorted(positions)
+
+
+def test_ts_code_repair_the_code_prompt_states_the_four_rules_of_a_repair_visit(tmp_path: Path) -> None:
+    # ts-code-repair, AC 1, AC 2
+    _prove("ts-code-repair", tmp_path)
+    whole = " ".join((PROMPTS / "code.md").read_text(encoding="utf-8").split()).lower()
+    for phrase in SAYS["ts-code-repair"][1]:
+        assert whole.count(phrase) == 1, phrase
+
+
+def test_ts_code_repair_is_a_row_of_section_7_and_the_three_specs_are_within_their_budget() -> None:
+    # ts-code-repair, AC 6
+    specs = ROOT / "docs" / "specs"
+    code = (specs / "code.spec.md").read_text(encoding="utf-8")
+    section6, _, section7 = code.partition("## 7. Package facts")
+    assert section7, "the spec has no section 7"
+    assert "- [ ] ts-code-repair " in section7
+    assert "ts-code-repair" not in section6
+    for name in ("code.spec.md", "criterion-tests.spec.md", "session-record-checks.spec.md"):
+        text = (specs / name).read_text(encoding="utf-8")
+        assert len(text.splitlines()) <= 400, name
+        assert len(text.encode("utf-8")) <= 30_720, name
 
 
 def test_ts_dsh_limit_the_short_visit_reads_at_most_ten_files(tmp_path: Path) -> None:  # ts-dsh-limit
