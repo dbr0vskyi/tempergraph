@@ -14,6 +14,7 @@ A gate may declare readers: read-only sessions, one for each item of a list that
 - `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14)
 - `budgets-and-failures.spec.md`: the run cost cap (BUD-B9); a usage limit spends no counter (BUD-B17)
 - `durability-and-resume.spec.md`: a cut-off attempt (DUR-B2); resume after a usage limit (DUR-B12)
+- `check-evidence.spec.md`: the stored limit and the mark of a cut of a check's evidence (CEV-B1)
 
 ## Does not own
 
@@ -22,6 +23,7 @@ A gate may declare readers: read-only sessions, one for each item of a list that
 - A judge's view set and what discards a judgement: `independence-guard.spec.md`
 - The retry, infra try and loop counters: `budgets-and-failures.spec.md`
 - The other fields of a gate: `contracts.spec.md`
+- How a check's evidence is cut where it is stored, and where a person reads the mark of that cut: `check-evidence.spec.md`
 
 ## Behaviours
 
@@ -159,6 +161,14 @@ WHEN a gate declares no readers, or declares them and its list holds no item, TH
 - GIVEN a gate that declares no readers WHEN its judge's prompt is rendered THEN it has no `Reader results` heading
 - GIVEN readers whose list is an empty array WHEN the readers are due THEN no reader starts, the prompt has no `Reader results` heading and no record names a reader
 
+### RDR-B20 The marker counts what the check's own cut left out
+
+WHEN the check's evidence that a gate gives its judge was cut at the stored limit ([CEV-B1](check-evidence.spec.md)) THE engine SHALL show the judge, in at most 4,000 characters in all, the head and the tail of the whole evidence the check returned around one marker that names the number of characters left out of it, so that every character of it is shown or counted by that marker.
+
+- GIVEN check evidence of 20,000 characters WHEN the prompt is rendered THEN it holds the head and the tail of the 20,000 around one marker that names 16,040 characters left out, and no second marker
+- GIVEN check evidence of 8,001 characters WHEN the prompt is rendered THEN its marker names 4,041 characters left out
+- GIVEN check evidence of 8,000 characters WHEN the prompt is rendered THEN its marker names 4,040 characters left out, as RDR-B11 says of any evidence over 4,000 characters
+
 ## Acceptance criteria
 
 - RDR-AC1 (RDR-B1, RDR-B2): A fixture gate that declares `readers` with an `items_from` and an `instruction` loads with `max_items` 20 and `timeout_s` 600 and a gate that declares none has no readers; each refusal of RDR-B2 has a fixture workflow that fails validation with its own finding code, and a `max_items` of 50 validates
@@ -173,3 +183,4 @@ WHEN a gate declares no readers, or declares them and its list holds no item, TH
 - RDR-AC10 (RDR-B18): The run log of each of the two runs of RDR-AC5 gives for each reader the unit, the attempt, the item id and the standing `read`, `timed_out` or `outside_call`
 - RDR-AC11 (RDR-B19): For a fixture gate that declares no readers and one whose list is an empty array, the judge's prompt holds no `Reader results` heading and no run-log record, state entry or ledger row names a reader
 - RDR-AC12 (RDR-B11): The judge's prompt of a fixture gate whose check returns 5,000 characters of evidence and whose readers return results of 2,000, 4,000 and 6,000 characters holds the evidence as head and tail around a marker that names 1,040 characters left out, the first two results whole and the third as head and tail around a marker that names 2,040 characters left out
+- RDR-AC13 (RDR-B20): The judge's prompt of a fixture gate whose check returns 20,000 characters of evidence, with one fact written within its first 1,000 characters, one within its last 1,000 and one at its middle, holds the first two facts, does not hold the third, and holds one marker that names 16,040 characters left out; a check that returns 8,001 characters names 4,041 left out and one that returns 8,000 names 4,040

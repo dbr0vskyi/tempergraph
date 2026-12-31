@@ -225,3 +225,4 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [last-gate-decisions.spec.md](last-gate-decisions.spec.md) LGD: the last gate decisions of a thread in one call of `why`, the number asked for and the command that prints the whole texts.
 - [command-turn-reading.spec.md](command-turn-reading.spec.md) TRR: the run that holds the machine's turn and the runs that wait for it, in the order of their places, read in one call.
 - [outside-result-reading.spec.md](outside-result-reading.spec.md) ORD: the two run-log records that frame a call to an outside source, the wait that the status row shows and the closed word of each call in the stop document.
+- [check-evidence.spec.md](check-evidence.spec.md) CEV: how much of a check's evidence the engine keeps, the one marked cut of evidence over that limit, and where a person reads how much was left out: the check record and `status --detail`.
