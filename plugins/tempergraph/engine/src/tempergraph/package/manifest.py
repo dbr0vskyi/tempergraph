@@ -177,8 +177,8 @@ def improvement_findings(engine: Mapping[str, Any]) -> list[Finding]:
     if isinstance(improvement, dict) and "issue_cap" in improvement:
         cap = improvement["issue_cap"]
         if not (isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50):
-            return found + [_err("manifest-field-invalid", f"tempergraph.json improvement.issue_cap {cap!r} must be a "
-                         "whole number from 0 to 50; the package declares no cap", "warning")]
+            found.append(_err("manifest-field-invalid", f"tempergraph.json improvement.issue_cap {cap!r} must be a "
+                              "whole number from 0 to 50; the package declares no cap", "warning"))
     if isinstance(improvement, dict):  # LLIM-B3: each of the eight other keys out of range declares no cap
         from tempergraph.settings import LIMIT_KEYS, SettingError, package_limit
 

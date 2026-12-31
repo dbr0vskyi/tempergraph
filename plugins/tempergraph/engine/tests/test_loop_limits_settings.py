@@ -115,6 +115,11 @@ def test_llim_ac6_a_declaration_out_of_range_is_a_warning_and_no_cap(tmp_path: P
                      ("review_max_sessions", "2"), ("trial_cap_usd", "5"), ("review_run_share", "0.5")):
         (f,) = found({key: bad})
         assert f.severity == "warning" and f"improvement.{key}" in f.message and "no cap" in f.message, key
+    # an invalid `issue_cap` does not hide the warning of another invalid key of the same package (LLIM-B3)
+    both = found({"issue_cap": 100, "review_run_share": 1.5, "trial_cap_usd": "5"})
+    assert len(both) == 3 and all(f.severity == "warning" and "no cap" in f.message for f in both)
+    for key in ("issue_cap", "review_run_share", "trial_cap_usd"):
+        assert any(f"improvement.{key} " in f.message for f in both), key
 
 
 def ticket_limits(repo: Path, monkeypatch: pytest.MonkeyPatch, task: str, flags: dict[str, Any]) -> Any:

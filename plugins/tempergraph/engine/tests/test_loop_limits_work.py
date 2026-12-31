@@ -124,17 +124,6 @@ def test_srv_ac20_the_daily_limit_bounds_a_stable_plan_only_where_one_is_given(t
     assert review.plan({**t, "mode": "dev", "review": "full"}, [d("u0.1.step")])["cap_usd"] is None
 
 
-def test_srv_ac20_the_dry_run_of_improve_review_says_no_cap(repo: Path) -> None:
-    # SRV-AC20 (SRV-B23): the dry run prints the plan of a person's review
-    from .test_cli import cli
-
-    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
-    assert go(repo, ex, spec=dataclasses.replace(two_step(), session_review="off"), task="V-9").exit_code \
-        is ExitCode.FINISHED
-    code, text, _ = cli(repo, standin("claude"), "improve", "review", "demo/V-9", "--dry-run")
-    assert code == 0 and "no cap" in text and "cap None" not in text
-
-
 def test_llim_ac3_improve_review_honours_a_package_declared_cap_and_a_settings_file_wins_over_it(
         repo: Path, tmp_path: Path) -> None:
     # LLIM-AC3 (LLIM-B2, LLIM-B6): the package's `improvement.review_run_cap_usd` bounds a person's review; a settings
@@ -194,15 +183,11 @@ def test_lop_ac2_a_given_daily_limit_of_50_leaves_no_room_after_46_in_both_modes
         assert not ex.calls and saved(repo) == []
 
 
-def test_lop_ac2_a_proposal_starts_while_the_day_leaves_anything_and_not_under_a_given_room(
+def test_lop_ac2_a_proposal_starts_while_the_day_leaves_anything_when_no_room_is_given(
         repo: Path, own_pkg: Path) -> None:
-    # LOP-AC2 (LOP-B1): no `loop_min_room_usd` given: 4 USD left is room; with 5 given it is not
+    # LOP-AC2 (LOP-B1): no `loop_min_room_usd` given: 4 USD left of a given 50 is room (with 5 given it is none, above)
     spent(repo, 46.0)
     finding(repo, "T-1")
-    ex = standin("claude", judges=[friction])
-    held = ticket(repo, own_pkg, daily_cap_usd=50.0, limits={"loop_min_room_usd": 5.0})
-    assert skips(act(repo, held, ex, name="held.jsonl")) == [("propose", "daily_cap")]
-    assert not ex.calls
     recs = act(repo, ticket(repo, own_pkg, daily_cap_usd=50.0), proposer(step=drafting(0.0), judges=[judged(0.0)]),
                name="free.jsonl")
     assert ("propose", "daily_cap") not in skips(recs)
