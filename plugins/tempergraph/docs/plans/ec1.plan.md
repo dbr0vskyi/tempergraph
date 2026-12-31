@@ -86,7 +86,7 @@ Weight: medium
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_check_evidence.py tests/test_check_evidence_record.py tests/test_detail.py tests/test_check_lead_evidence.py tests/test_check_record_commands.py tests/test_gate_readers.py tests/test_gate_readers_prompt.py tests/test_gate_readers_resume.py tests/test_scrub.py`
-- `cd plugins/tempergraph/engine && python -m pytest tests/test_spec_form.py tests/test_spec_budget.py tests/test_cause_bindings_documents.py tests/test_check_back_target_documents.py tests/test_contract_tables.py tests/test_loop_own_proposals.py tests/test_prompt_audit_name_sets.py tests/test_release_content.py tests/test_version_places.py`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_spec_form.py tests/test_spec_budget.py tests/test_cause_bindings_documents.py tests/test_check_back_target_documents.py tests/test_contract_tables.py tests/test_loop_own_proposals.py tests/test_prompt_audit_name_sets.py tests/test_engine_names_no_workflow_setting.py tests/test_improvement_aims.py tests/test_release_content.py tests/test_version_places.py`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
