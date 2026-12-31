@@ -7,6 +7,7 @@ The outcome of one `agy` session, named from the session's events and its unread
 ## Depends on
 
 - `executor-antigravity.spec.md`: the events and unknown lines the stream gives (EAG-B26, EAG-B27, EAG-B28) and their scrubbing (EAG-B31)
+- `executor-antigravity-admission.spec.md`: the comparison of the workspace around a session (EAD-B14)
 - `executor-interface.spec.md`: a cause read from structured facts and listed exact text (EXI-B7)
 - `session-contract.spec.md`: the fields of a session result (SSN-B5) and a spent usage allowance (SSN-B11)
 - `budgets-and-failures.spec.md`: what each cause and kind spends (BUD-B1, BUD-B8), what escalates at once (BUD-B11), what does not (BUD-B18) and a usage limit (BUD-B17)
@@ -37,7 +38,7 @@ WHEN an outcome is given THE executor SHALL carry in it the exit code, the statu
 
 ### AGO-B3 The class words
 
-WHEN an outcome is given THE executor SHALL give it the class word that the behaviours of this spec give for its shape, one of `success`, `tool_failed`, `rule_denied`, `soft_denial`, `unknown_conversation`, `unknown_model`, `unlisted_error`, `sign_in_expired`, `allowance_spent`, `invalid_invocation`, `not_stream_output`, `no_result`, `no_output`, `engine_stop`, `tool_stop`, `tool_timeout` and `unrecognised`, and no other word.
+WHEN an outcome is given THE executor SHALL give it the class word that the behaviours of this spec give for its shape, one of `success`, `tool_failed`, `rule_denied`, `soft_denial`, `unknown_conversation`, `unknown_model`, `unlisted_error`, `sign_in_expired`, `allowance_spent`, `invalid_invocation`, `not_stream_output`, `no_result`, `no_output`, `engine_stop`, `tool_stop`, `tool_timeout`, `workspace_changed` and `unrecognised`, and no other word.
 
 - GIVEN a SUCCESS `result` line, exit code 0 and a `denied` event WHEN the outcome is given THEN its class word is `soft_denial` and not `success`
 - GIVEN an exit code and a status that no behaviour of this spec names together WHEN the outcome is given THEN its class word is `unrecognised`
@@ -188,6 +189,14 @@ WHEN an outcome is `rule_denied`, `tool_failed` or `soft_denial` THE executor SH
 - GIVEN two write calls that ended in ERROR with the same error type, one refused by a deny rule and one failed for another cause, and declared capabilities without `write` WHEN the outcomes are given THEN both are `rule_denied` and equal
 - GIVEN a soft denial whose tool step ended DONE and the same one that ended ERROR WHEN the outcomes are given THEN both are `soft_denial` with the same `ok`, error kind and denied names
 
+### AGO-B22 A read-only session that changed the workspace
+
+WHEN the executor is given, besides the facts of AGO-B1, that the workspace of a read-only step's session differed between its start and its end ([EAD-B14](executor-antigravity-admission.spec.md)) THE executor SHALL give `ok` false, no infra cause, `error_kind` `unknown` and the class `workspace_changed`, whatever the stream and the exit code say, and leave `partial`, `timed_out`, `usage_limit` and the denied names as the other behaviours give them.
+
+- GIVEN exit code 0, a SUCCESS `result` line and a difference of the workspace WHEN the outcome is given THEN `ok` is false, `error_kind` is `unknown` and the class is `workspace_changed`, not `success`
+- GIVEN a stop by the engine for a timeout and a difference of the workspace WHEN the outcome is given THEN the class is `workspace_changed` and `timed_out` is true
+- GIVEN exit code 0, a SUCCESS `result` line and no difference of the workspace WHEN the outcome is given THEN `ok` is true and the class is `success`
+
 ## Acceptance criteria
 
 - AGO-AC1 (AGO-B1, AGO-B2, AGO-B3): Every observed fixture stream, read by the executor and given with its recorded exit code and first error line, gets one outcome that holds the fields of AGO-B1 and AGO-B2 and one class word of AGO-B3
@@ -209,3 +218,4 @@ WHEN an outcome is `rule_denied`, `tool_failed` or `soft_denial` THE executor SH
 - AGO-AC17 (AGO-B20, AGO-B7): The observed session whose write call ended in ERROR, given declared capabilities without `write`, and a hand-written one with another message are each named `rule_denied` with `ok` true, the tool name of the write in the denied names and the error type kept, and the two outcomes are the same; the same session given capabilities that hold `write`, given none, or whose failed call stands for no capability is named `tool_failed`
 - AGO-AC18 (AGO-B20): A session result built from the `rule_denied` outcome and given to the gate's decision is not paused while it is ok and unblocked, and pauses the attempt with cause `tool_access`, offering the grant of `write`, when it is blocked or not ok, spending no retry and no infra try (RST-B29, BUD-B11, BUD-B18, BUD-B1)
 - AGO-AC19 (AGO-B21): A write call refused by the observed deny rule and a hand-written one with the same error type and another message are given the same outcome, and the observed soft denial and one whose tool step ended DONE are each named `soft_denial` with the same `ok`, error kind and denied names
+- AGO-AC20 (AGO-B22): A stand-in session that exits 0 with a SUCCESS result after a file of the workspace changed is named `workspace_changed` with `ok` false and `error_kind` `unknown`, one stopped by the engine after such a change keeps `timed_out` true, and the same session with no change is named `success`

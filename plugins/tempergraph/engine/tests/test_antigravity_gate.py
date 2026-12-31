@@ -21,6 +21,7 @@ from tempergraph.executors.launcher import RawOutcome
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.session import build_result, summarize
 from tempergraph.executors.standins import ScriptedExecutor, standin
+from tempergraph.improve import causes
 from tempergraph.run.runner import RunSettings, start
 
 from .fixtures.workflows import two_step
@@ -202,6 +203,8 @@ def test_an_expired_sign_in_pauses_at_once_and_spends_no_counter_AGO_AC14(repo: 
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["kind"] == "escalation" and out.payload["reason"] == "auth"
     assert steps_started(ex) == 1 and sleeps == []
+    assert ex.name == "antigravity"  # the paused step ran on `antigravity`
+    assert causes.cause_of(out.payload["reason"]).side == "host"  # the pause's own reason is the host's cause
 
 
 def test_a_spent_allowance_pauses_and_is_not_rerun_AGO_AC14(repo: Path):
@@ -212,3 +215,5 @@ def test_a_spent_allowance_pauses_and_is_not_rerun_AGO_AC14(repo: Path):
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["kind"] == "escalation" and out.payload["reason"] == "usage_limit"
     assert steps_started(ex) == 1 and sleeps == []
+    assert ex.name == "antigravity"
+    assert causes.cause_of(out.payload["reason"]).side == "host"  # the pause's own reason is the host's cause

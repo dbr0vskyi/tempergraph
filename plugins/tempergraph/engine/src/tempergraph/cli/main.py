@@ -28,6 +28,7 @@ from tempergraph.cli import upgrade as upgrade_cli
 from tempergraph.cli import workflows as workflows_cli
 from tempergraph.constants import SCHEMA, WAIT_DEFAULT_TIMEOUT_S, WAIT_EXIT_MEANING, ExitCode
 from tempergraph.contracts import WorkflowSpec, thread_id
+from tempergraph.executors import optin
 from tempergraph.executors.registry import Registry, default_registry
 from tempergraph.ruling_words import RULING_WORDS
 from tempergraph.store.layout import ROOT_VAR
@@ -884,9 +885,10 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
                                                      for f in exc.findings], warnings=[], command_limits=[])
                 _emit(env, doc)
                 return int(CHECK_EXIT["error"])
+            optin.register_chosen(env.registry, spec, settled.resolved)  # EXI-B33: a check sees what a start sees
             rv = settled.run
             rep = preflight(settled.spec, env.registry, enforce_tools=bool(rv["enforce_tools"]),
-                            strict_permissions=bool(rv["strict_permissions"]))
+                            strict_permissions=bool(rv["strict_permissions"]), workdir=env.cwd)
             if not rep.refusals:  # GRD-B17: the refusal a start gives once the working folder is known
                 from tempergraph.executors.preflight import audit_executor_of, judge_reach_findings
                 from tempergraph.workspace import WorkspaceRefused as _Refused

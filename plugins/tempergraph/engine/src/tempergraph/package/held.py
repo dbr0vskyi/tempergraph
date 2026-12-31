@@ -72,9 +72,12 @@ def load_held(run_folder: Path, name: str) -> LoadedPackage | None:
 
 
 def stage(registered_root: Path, scratch_folder: Path) -> Path:
-    """Copy the registered content to the scratch folder; the copy is what a move tests and then installs."""
-    scratch_folder.mkdir(parents=True, exist_ok=True)
-    return _copy(registered_root, scratch_folder / registered_root.resolve().name)
+    """Copy the registered content to `<scratch_folder>/content/<folder name>`; the copy is what a move tests and then
+    installs. It lies in a `content` folder as a held folder does, so `is_held`, `source_of` and `registered_root` read
+    it as the registered package: files outside the content (TPC-B7) are found in the registered folder."""
+    content = scratch_folder / CONTENT
+    content.mkdir(parents=True, exist_ok=True)
+    return _copy(registered_root, content / registered_root.resolve().name)
 
 
 def replace(run_folder: Path, name: str, staged: Path) -> Path:

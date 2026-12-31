@@ -31,7 +31,7 @@ KEEP: Any = object()
 
 CLASS_WORDS = {"success", "tool_failed", "rule_denied", "soft_denial","unknown_conversation", "unknown_model", "unlisted_error",
                "sign_in_expired", "allowance_spent", "invalid_invocation", "not_stream_output", "no_result", "no_output",
-               "engine_stop", "tool_stop", "tool_timeout", "unrecognised"}
+               "engine_stop", "tool_stop", "tool_timeout", "unrecognised", "workspace_changed"}
 OUTCOME_FIELDS = {"ok", "infra_cause", "error_kind", "partial", "timed_out", "usage_limit", "usage_limit_resets_at",
                   "denied", "exit_code", "status", "error_line", "class_word"}
 USAGE = "flags provided but not defined: -x"
@@ -418,6 +418,23 @@ def test_no_input_raises_AGO_AC2_AC1():
     assert both.class_word == "tool_timeout"
     assert agy.classify_outcome(agy.Reading(), 1, None).class_word == "no_output"
     assert agy.classify_outcome(None, 1, None).class_word in agy.CLASSES  # type: ignore[arg-type]
+
+
+def test_a_changed_workspace_names_the_session_workspace_changed_AGO_AC20_AC4():
+    # AGO-AC20, AGO-B22; AC 4
+    clean = outcome_of("observed/s01-init-text.jsonl")
+    assert clean.class_word == "success"
+    changed = agy.workspace_changed(clean)
+    assert (changed.ok, changed.error_kind, changed.infra_cause, changed.class_word) == (False, "unknown", None,
+                                                                                         "workspace_changed")
+    # the other marks stay as the other behaviours gave them
+    stopped = outcome_of("observed/s11-no-result.jsonl", exit_code=137, stop="timeout")
+    kept = agy.workspace_changed(stopped)
+    assert (kept.timed_out, kept.partial, kept.class_word, kept.ok) == (True, True, "workspace_changed", False)
+    spent = agy.workspace_changed(outcome_of_lines([results_line(7)], 1))
+    assert (spent.usage_limit, spent.class_word) == (True, "workspace_changed")
+    denied = agy.workspace_changed(outcome_of("observed/s05-soft-denial.jsonl"))
+    assert denied.denied == ("run_command",) and denied.class_word == "workspace_changed"
 
 
 def test_an_outcome_starts_no_process_and_reads_no_clock_or_file_AGO_AC2_AC12(monkeypatch: pytest.MonkeyPatch):

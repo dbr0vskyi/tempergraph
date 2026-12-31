@@ -6,10 +6,13 @@ import json
 import os
 import stat
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+from tempergraph.contracts import Event, EventSink
 
 STANDIN = Path(__file__).with_name("standin_cli.py")
 
@@ -69,6 +72,25 @@ def result(text_: str = "done\nARTIFACT notes: notes.md", *, subtype: str = "suc
         r["total_cost_usd"] = cost
     r.update(kw)
     return r
+
+
+class StopOnFirstEvent(EventSink):
+    """An event sink that calls ``fire`` once, when the stand-in's first line arrives.
+
+    The stand-in sets its signal handlers before it writes any line, so a stop requested from here meets the
+    handler the scenario asked for, however loaded the host is (a fixed timer can fire before the stand-in has
+    read its prompt).
+    """
+
+    def __init__(self, fire: Callable[[], object]) -> None:
+        super().__init__()
+        self._fire: Callable[[], object] | None = fire
+
+    def push(self, event: Event) -> None:
+        super().push(event)
+        fire, self._fire = self._fire, None
+        if fire is not None:
+            fire()
 
 
 def lines(*msgs: dict[str, Any]) -> list[bytes]:

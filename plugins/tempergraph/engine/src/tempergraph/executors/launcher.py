@@ -13,6 +13,7 @@ import contextlib
 import json
 import os
 import queue
+import shutil
 import signal
 import subprocess
 import sys
@@ -295,6 +296,11 @@ class ProbeRun:
     stdout: str
     stderr: str
     error: str = ""
+
+
+def find_program(name: str) -> str | None:
+    """The path of a program on the search path, or None: an executor's probe finds its tool here."""
+    return shutil.which(name)
 
 
 def run_probe(argv: list[str], *, timeout_s: float = 20.0, cwd: Path | None = None) -> ProbeRun:

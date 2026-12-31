@@ -719,6 +719,7 @@ def _check_run(env: Any, spec: Any, request: str, inputs: dict[str, str], flags:
     credential check of each executor and judge binding of the run (TCK-B19): its rows are `executors_checked`."""
     from tempergraph.catalog import resolve_request
     from tempergraph.cli.main import CHECK_EXIT, _root_or_none
+    from tempergraph.executors import optin
     from tempergraph.executors.preflight import preflight
     from tempergraph.run.runner import RunSettings, SettingsRefused, settle_start
     from tempergraph.workspace import WorkspaceRefused, resolve_workspace
@@ -737,9 +738,10 @@ def _check_run(env: Any, spec: Any, request: str, inputs: dict[str, str], flags:
     except SettingsRefused as exc:
         doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message} for f in exc.findings])
         raise _Stop(int(CHECK_EXIT["error"]), doc) from None
+    optin.register_chosen(env.registry, spec, settled.resolved)  # EXI-B33: a schedule's check sees what a start sees
     rv = settled.run
     rep = preflight(settled.spec, env.registry, enforce_tools=bool(rv["enforce_tools"]),
-                    strict_permissions=bool(rv["strict_permissions"]))
+                    strict_permissions=bool(rv["strict_permissions"]), workdir=repo)
     if rep.refusals:
         doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.refusals])
         raise _Stop(int(CHECK_EXIT["error"]), doc)

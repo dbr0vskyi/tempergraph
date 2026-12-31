@@ -21,15 +21,27 @@ def test_module_exists() -> None:
     assert MODULE.is_file()
 
 
+ALLOWED = {"executors/antigravity_executor.py", "executors/optin.py"}  # EXI-AC19: the executor and the opt-in only
+EXECUTOR_IMPORT = re.compile(r"antigravity_executor\b")
+
+
 def test_nothing_else_imports_the_module() -> None:
-    # AC 5, SSN-AC5
+    # AC 5, SSN-AC5; EXI-AC19
     offenders = []
     for path in SRC.rglob("*.py"):
-        if path == MODULE:
+        if path == MODULE or path.relative_to(SRC).as_posix() in ALLOWED:
             continue
         if IMPORT.search(path.read_text(encoding="utf-8")):
             offenders.append(path.relative_to(SRC).as_posix())
     assert offenders == []
+
+
+def test_only_the_opt_in_reaches_the_executor_class_EXI_AC19() -> None:
+    # no command or run module imports the class: they call `executors/optin.py`, which registers it for a chosen run
+    offenders = [p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py")
+                 if p.relative_to(SRC).parts[0] != "executors" and EXECUTOR_IMPORT.search(p.read_text(encoding="utf-8"))]
+    assert offenders == []
+    assert (SRC / "executors" / "optin.py").is_file()
 
 
 def test_module_starts_no_process_and_reads_no_environment() -> None:

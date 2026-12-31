@@ -88,7 +88,8 @@ def load_rules(spec: WorkflowSpec, switch: str, state_root: Path | None) -> dict
     elif (root := held.registered_root(spec)) is not None:  # the rules file is outside the held content (TPC-B1)
         path = root / (sw.complexity.rules or default_rules_path(switch))
     if path is None or not path.is_file():
-        return {"rules": None, "digest": None, "source": source, "error": "the rules file is missing"}
+        why = "the rules file is missing" + (f": {path}" if path is not None else "")  # TPC-B8: the registered folder first
+        return {"rules": None, "digest": None, "source": source, "error": why}
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()[:16]
     try:

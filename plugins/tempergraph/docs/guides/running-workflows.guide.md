@@ -140,7 +140,7 @@ A `wait` whose time limit passes with a thread still running exits 124, not 5: 5
 
 A thread stopped by `stop` (drain or `--now`) shows in `tempergraph status` as `unfinished` with its `resume` command, and `tempergraph resume <workflow> <thread>` with no `--decision` continues it from the interrupted or next attempt. A thread stopped by a person's decision or a spent budget is refused that plain resume: the message names the unit and the reason, and it re-opens only with `--decision retry`, `back:<unit>` or `rewind:<unit>`.
 
-A thread keeps the package content it started on, and the content of each child workflow it runs, when the package is registered again while the thread waits: a plain `resume` runs on the held content, whatever is registered since. `tempergraph status` and `tempergraph why` show `workflow_version` (the version the thread's latest process ran on) and `registered_version` (the registered one); they differ when a newer version is registered. To move the thread to the registered content, run `tempergraph resume <workflow> <thread> --use-registered`. The move runs under the tests of a changed workflow: it is refused with exit 2 and nothing written when the registered content breaks the thread's path, and on a pass it records the old version and who asked, and one `workflow_changed` notice. A thread that holds no content (started by an earlier release) takes the registered content at its next resume.
+A thread keeps the package content it started on, and the content of each child workflow it runs, when the package is registered again while the thread waits: a plain `resume` runs on the held content, whatever is registered since. `tempergraph status` and `tempergraph why` show `workflow_version` (the version the thread's latest process ran on) and `registered_version` (the registered one); they differ when a newer version is registered. To move the thread to the registered content, run `tempergraph resume <workflow> <thread> --use-registered`. The move runs under the tests of a changed workflow: it is refused with exit 2 and nothing written when the registered content breaks the thread's path, and on a pass it records the old version and who asked, and one `workflow_changed` notice. A move loads the registered package whole: the files a package keeps outside its content (a switch's rules file, a check's fixtures) are read from the registered folder, by a move and by a plain `resume`, as for a thread that started on that version, so an edit to them reaches a thread that is not moved (a repository override of a rules file comes first). A move refused because the registered package lacks a file, or does not load, names the registered folder and the file or the reason. A thread that holds no content (started by an earlier release) takes the registered content at its next resume.
 
 With the `tempergraph-monitor` plugin installed, Claude Code also shows running and paused runs, alerts and cost while you work.
 
@@ -153,6 +153,24 @@ tempergraph rerun <workflow> <thread> --from <step> --feedback 'Use the 2.x chan
 A rerun is a new run linked to the old one, starting at the step you name. It asks before repeating anything with an external effect.
 
 `resume`, a rewind (`resume --decision rewind:<step>`) and `rerun` never change the task: given a request, `--input`, `--continues`, `--changed` or `--left-out`, or when the request file has changed since the start, they exit 2 and write nothing. To adjust a task, start a new thread with `run --continues`.
+
+## Run one reading unit on `antigravity`
+
+```sh
+tempergraph run <workflow> --check --set <unit>.executor=antigravity
+```
+
+An operator can move one unit onto the Antigravity tool (`agy`) with `--set <unit>.executor=antigravity`, a profile, or a `defaults`/`overrides` entry in a settings file. Workflow data, an alias or the engine's defaults cannot choose it: they get exit 2 as an unknown executor. With no such setting nothing starts or probes `agy`. It is not a shipped executor, and the run's record and `status --detail` say so. A rerun, a resume and a retry stay on it.
+
+It admits only a step that declares reading capabilities. A unit's check and judge run on their own executor. `check` refuses, at exit 2 and before any spend, with one closed word and a line of what to do, for the reasons below. A tool whose version cannot be read, or whose model listing times out, is refused with the general reason `executor-probe-failed` and no closed word:
+
+- `not_read_only` and `capability_unmapped`: a writing, shell or unmapped capability.
+- `restricts_judge_tools`: a judge, reader or re-read on `agy`.
+- `confinement_unavailable`: the step requires confinement to the workspace.
+- `missing` and `signed_out`: the tool is not installed or is signed out.
+- `model_unlisted`, `effort_unlisted` and `model_family`: the model or effort is not in the tool's listing, or is not a Gemini model.
+
+What is weaker is named in one line in the check output, in each session record and in the unit's status entry: reads outside the workspace are not blocked, and each tool the launch cannot deny is listed. The size names `small`, `medium` and `large` bind to listed Gemini models and a name of another family is refused, but `inherit` passes no model, so the tool's own default runs with no family check; the effort is the suffix of the model name, and the model the stream reports is recorded; a session asked for a Gemini model that ran on another family is marked `family_mismatch`, and one on `inherit` records the model it ran on and no mark. The engine compares the workspace before and after the session, and a changed file fails the session with the class `workspace_changed`; a change to a file the version control ignores is not found. The tested version is 1.6.0; another version warns and names the range.
 
 ## Cost and supervision
 

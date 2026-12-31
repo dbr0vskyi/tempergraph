@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from tempergraph.executors.capabilities import ANTIGRAVITY
+from tempergraph.executors.capabilities import ANTIGRAVITY, ANTIGRAVITY_NEVER_GRANTED
 
 FORMAT_FLAGS = ("--input-format", "stream-json", "--output-format", "stream-json")
 SETTINGS_KEY = "permissions"
@@ -22,7 +22,8 @@ DENY_EDIT = "edit_file(*)"
 DENY_COMMAND = "command(*)"
 # `command(*)` is in a read-only session because a write-only deny does not stop a write made through a shell command.
 READ_ONLY_DENY = (DENY_WRITE, DENY_EDIT, DENY_COMMAND)
-NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search", "subagent")
+NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search")
+NO_OTHER_DENIED = "no other tool is denied: no rule spelling that denies another tool was observed"
 LINE_SHAPE = '{"event":"user","message":{"content":"<text>"}}'
 REFUSAL_CODE = "confinement_unavailable"
 REFUSAL_REASON = "no workspace boundary observed in agy 1.6.0"
@@ -100,10 +101,13 @@ def antigravity_command(
             unenforced.append("shell: the session is wider than declared")
         writes_open = DENY_WRITE not in deny or DENY_COMMAND not in deny
 
-    if requires_confinement and (read_only or writes_open):
+    no_writing = not (declared & {"edit", "write", "shell"})
+    if requires_confinement and (read_only or writes_open or no_writing):
         return CommandRefusal(REFUSAL_CODE, REFUSAL_REASON)
 
     unenforced += [f"{c}: no observed rule spelling" for c in NO_SPELLING if c not in declared]
+    unenforced += [f"{name}: not denied, {reason}" for name, reason in ANTIGRAVITY_NEVER_GRANTED.items()]
+    unenforced.append(NO_OTHER_DENIED)
     unenforced.append(READS_OUTSIDE)
     if writes_open:
         unenforced.append(WRITES_OUTSIDE)
