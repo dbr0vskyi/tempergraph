@@ -9,6 +9,7 @@ import dataclasses
 import json
 import os
 import shutil
+import tempfile
 import textwrap
 import time
 from pathlib import Path
@@ -569,13 +570,14 @@ def test_a_rerun_starts_a_thread_that_holds_the_content_registered_then(repo: Pa
 # -- seeing the versions and moving a thread (TPC-B3, TPC-B4; phase 3) ---------------------------------------------------
 
 
-def via_cli(repo: Path, spec: Any, ex: Any, *argv: str, agent: bool = False) -> tuple[int, Any, str]:
+def via_cli(repo: Path, spec: Any, ex: Any, *argv: str, agent: bool = False, name: str = NAME
+            ) -> tuple[int, Any, str]:
     from tempergraph.catalog import Catalog
 
     from .test_cli import cli
 
     signals = ({"CLAUDECODE": "1"}, False) if agent else ({}, True)
-    return cli(repo, ex, *argv, catalog=Catalog(specs={NAME: spec}), signals=signals)
+    return cli(repo, ex, *argv, catalog=Catalog(specs={name: spec}), signals=signals)
 
 
 def paused_on_v1_with_v2_registered(repo: Path, tmp_path: Path, tag: str = "v2") -> tuple[Path, Path, Any, Any]:
@@ -702,3 +704,270 @@ def test_use_registered_on_a_thread_that_holds_none_behaves_as_a_missing_content
     assert code == ExitCode.PAUSED, err
     assert kinds(folder).count("workflow_changed") == 1
     assert held.load_held(folder, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+
+
+# -- a move reads the registered package whole (TPC-B7, TPC-B8; ur1 phase 1) ------------------------------------------
+# The fixture package has a complexity switch whose rules file lies under `routing/`, outside the content a thread
+# holds, and a check's fixtures under `evals/`. Version 1's rules pick the `quick` arm (the `quick` unit), version 2's
+# the `deep` arm (the `deep` unit, then the `quick` unit that follows it in the order).
+
+SW = "held-sw"
+SW_DECLARATION = '''
+from tempergraph.api import ComplexitySwitch, Gate, Judge, Measure, Routing, Step, Value, Workflow, stock, text
+
+from .checks import deep_check, draft_check, finish_check, quick_check
+
+JUDGE = Judge(file="judges/draft.md", references=["notes"])
+
+
+def workflow():
+    return Workflow(
+        order=["draft", "size", "deep", "quick", "finish"],
+        routing=Routing(description="A draft, a sized path and a finish"),
+        issue_repository="acme/held",
+        units={
+            "draft": Step(prompt="Draft {request} into notes.md", tools=["read", "write"], produces={"notes": "file"},
+                          gate=Gate(check=draft_check, approval=True, judge=JUDGE)),
+            "size": ComplexitySwitch(arms={"quick": "quick", "deep": "deep"}, joins_at="finish",
+                                     measures=[Measure("size", stock.fact("draft", "size"))]),
+            "deep": Step(prompt=text("prompts/deep.md"), tools=["read"],
+                         produces={"verdict": Value(choices=["ok", "redo"])}, gate=Gate(check=deep_check, judge=JUDGE)),
+            "quick": Step(prompt=text("prompts/quick.md"), tools=["read"],
+                          produces={"verdict": Value(choices=["ok", "redo"])}, gate=Gate(check=quick_check, judge=JUDGE)),
+            "finish": Step(prompt=text("prompts/finish.md"), tools=["read"], gate=Gate(check=finish_check, judge=JUDGE)),
+        },
+    )
+'''
+SW_CHECKS = '''
+from tempergraph.api import CheckFinding, CheckResult
+
+
+def draft_check(ctx):
+    return CheckResult(result="PASS", evidence="ok", facts={"size": "2"},
+                       findings=[CheckFinding(status="pass", criterion="sw-draft", message="ok")])
+
+
+def quick_check(ctx):
+    return CheckResult(result="PASS", evidence="ok",
+                       findings=[CheckFinding(status="pass", criterion="sw-quick", message="ok")])
+
+
+def deep_check(ctx):
+    return CheckResult(result="PASS", evidence="ok",
+                       findings=[CheckFinding(status="pass", criterion="sw-deep", message="ok")])
+
+
+def finish_check(ctx):
+    return CheckResult(result="PASS", evidence="ok",
+                       findings=[CheckFinding(status="pass", criterion="sw-finish", message="ok")])
+'''
+QUICK_RULES = {"schema_version": 1, "arms": {"quick": {"when": {"size": {"max": 3}}}}}
+DEEP_RULES = {"schema_version": 1, "arms": {"quick": {"when": {"size": {"max": 1}}}}}
+FINISH = answer("Finished.", session_id="s-finish")
+
+
+def sw_outcome(*, check_final: bool) -> dict[str, Any]:
+    def crit(cid: str, check: str) -> dict[str, Any]:
+        return {"id": cid, "severity": "blocker", "verified_by": "check", "serves": ["sw-complete"],
+                "text": f"{cid} holds", "verifier": {"check": check}}
+
+    final: dict[str, Any] = {"id": "sw-complete", "severity": "blocker", "verified_by": "judge",
+                             "text": "The work is complete", "check_method": "Read the notes",
+                             "verifier": {"references": ["notes"], "scale": {
+                                 "met": "complete", "partial": "no partial: any gap is UNMET", "unmet": "a gap",
+                                 "evidence": "the gaps"}}}
+    if check_final:
+        final = {"id": "sw-complete", "severity": "blocker", "verified_by": "check", "text": "The work is complete",
+                 "verifier": {"check": "draft_check"}}
+    return {"schema_version": 1, "revision": 1, "statement": "The work is drafted and finished.",
+            "deliverables": [{"key": "notes", "kind": "file", "where": "the run's branch"}], "final": [final],
+            "intermediate": {"draft": {"statement": "Drafted", "criteria": [crit("sw-draft", "draft_check")]},
+                             "quick": {"statement": "Quick path", "criteria": [crit("sw-quick", "quick_check")]},
+                             "deep": {"statement": "Deep path", "criteria": [crit("sw-deep", "deep_check")]},
+                             "finish": {"statement": "Finished", "criteria": [crit("sw-finish", "finish_check")]}},
+            "assumptions": [], "revisions": []}
+
+
+def make_switch_package(base: Path, tag: str = "v1", *, check_final: bool = False) -> Path:
+    """The switch package at content `tag`; its rules file and fixtures lie outside the content."""
+    root = minimal_package(base, SW, declaration=SW_DECLARATION, checks=SW_CHECKS)
+    write(root, "outcome.json", sw_outcome(check_final=check_final))
+    write(root, "evals/checks/outcome/must-pass/notes.md", "# Added\n# Removed\n")
+    write(root, "evals/checks/outcome/must-fail/notes.md", "# Added\n")
+    rewrite_switch(root, tag)
+    return root
+
+
+def rewrite_switch(root: Path, tag: str) -> None:
+    """Register again with other prompts and, for any tag but `v1`, a rules file that picks the `deep` arm."""
+    write(root, "prompts/quick.md", f"Quick {{notes}} ({tag}prompt)\n")
+    write(root, "prompts/deep.md", f"Deep {{notes}} ({tag}prompt)\n")
+    write(root, "prompts/finish.md", f"Finish {{verdict}} ({tag}prompt)\n")
+    write(root, "routing/size.json", QUICK_RULES if tag == "v1" else DEEP_RULES)
+
+
+def begin_switch(repo: Path, spec: Any, task: str = "T-1") -> Path:
+    ex = standin("claude", steps=[work], judges=[judge()] * 8)
+    out = start(spec, task, {"request": "Release 1.2 notes"}, repo, registry(ex), NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    return run_dir(state_root_path(repo), SW, task)
+
+
+def sw_prompts(ex: Any) -> list[str]:
+    return [c.request.prompt for c in ex.calls]
+
+
+def outcome_trust_of(folder: Path) -> str:
+    recs = [r for r in map(json.loads, (folder / "run.jsonl").read_text().splitlines()) if r["kind"] == "outcome"]
+    assert recs, "the thread wrote no outcome record"
+    return str(recs[-1]["criteria"][0]["trust"])
+
+
+def test_a_move_reads_the_rules_file_from_the_registered_folder(repo: Path, tmp_path: Path) -> None:
+    # TPC-AC7, AC 1, AC 2: the rules file lies outside the content, so validation and the run read the registered one
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    rewrite_switch(root, "v2")
+    v2 = load_package(root)
+    assert v2.workflow_version != v1.workflow_version
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", SW, "T-1", "--decision", "proceed", "--use-registered",
+                           "--as-agent", "--reason", "request", agent=True, name=SW)
+    assert code == ExitCode.FINISHED, err
+    recs = [json.loads(ln) for ln in (folder / "run.jsonl").read_text().splitlines()]
+    assert [r["to_version"] for r in recs if r["kind"] == "workflow_changed"] == [v2.workflow_version]
+    moved = [r for r in recs if r["kind"] == "run_started" and r.get("moved_from")]
+    assert len(moved) == 1 and moved[0]["moved_from"]["workflow_version"] == v1.workflow_version
+    assert held.load_held(folder, SW).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+    code, doc, err = via_cli(repo, v2.spec, None, "status", f"{SW}/T-1", "--json", name=SW)
+    assert code == 0, err
+    assert doc["threads"][0]["workflow_version"] == v2.workflow_version
+    prompts = sw_prompts(ex)  # version 2's rules file picked the deep arm, on version 2's prompt
+    assert any("Deep" in p and "v2prompt" in p for p in prompts) and not any("v1prompt" in p for p in prompts)
+
+
+def test_a_thread_that_is_not_moved_keeps_its_content_and_reads_the_registered_rules_file(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC8, AC 2, AC 4
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    rewrite_switch(root, "v2")  # the prompts and the rules file are edited after the thread started
+    v2 = load_package(root)
+    kept = held.content_dir(folder, SW)
+    assert held.is_held(kept) and held.registered_root(held.load_held(folder, SW).spec) == root.resolve()  # type: ignore[union-attr]
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", SW, "T-1", "--decision", "proceed", name=SW)
+    assert code == ExitCode.FINISHED, err
+    prompts = sw_prompts(ex)  # its own prompt, the edited rules file's arm
+    assert any("Deep" in p and "v1prompt" in p for p in prompts) and not any("v2prompt" in p for p in prompts)
+    assert "workflow_changed" not in kinds(folder)
+    assert held.load_held(folder, SW).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+
+
+def test_a_started_and_a_moved_thread_read_a_checks_fixtures_from_the_registered_folder(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC9, AC 2
+    root = make_switch_package(tmp_path / "pkgs", check_final=True)
+    v1 = load_package(root)
+    first = begin_switch(repo, v1.spec, "T-1")
+    ex = standin("claude", steps=[REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v1.spec, ex, "resume", SW, "T-1", "--decision", "proceed", name=SW)
+    assert code == ExitCode.FINISHED, err
+    assert outcome_trust_of(first) == "deterministic"
+    second = begin_switch(repo, v1.spec, "T-2")
+    rewrite_switch(root, "v2")
+    v2 = load_package(root)
+    ex2 = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v2.spec, ex2, "resume", SW, "T-2", "--decision", "proceed", "--use-registered",
+                           "--as-agent", "--reason", "request", agent=True, name=SW)
+    assert code == ExitCode.FINISHED, err
+    assert held.load_held(second, SW).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+    assert outcome_trust_of(second) == "deterministic"
+
+
+def test_a_staged_copy_is_held_and_names_its_registered_folder(tmp_path: Path) -> None:  # TPC-AC7, AC 4
+    registered = write_package(tmp_path)
+    scratch = tmp_path / "scratch"
+    staged = held.stage(registered, scratch)
+    assert staged.parent == scratch / "content" and held.is_held(staged)
+    assert held.source_of(staged) == registered.resolve()
+    spec = load_package(staged).spec
+    assert held.registered_root(spec) == registered.resolve()
+    elsewhere = tmp_path / "elsewhere" / "pkg"  # a folder in no `content` folder is not held, sidecar or not
+    shutil.copytree(staged, elsewhere)
+    assert not held.is_held(elsewhere) and held.source_of(elsewhere) == elsewhere
+    folder = run_folder(tmp_path)
+    held.replace(folder, "held-fix", staged)
+    assert not staged.exists() and sorted(p.name for p in (folder / "content").iterdir()) == ["held-fix"]
+    assert held.is_held(held.content_dir(folder, "held-fix"))
+
+
+def refused_move(repo: Path, tmp_path: Path, missing: str) -> tuple[Path, Path, str, str]:
+    """A thread on version 1, version 2 registered with the file `missing` deleted from the registered folder, and a
+    `resume --use-registered` of it; returns the registered folder, the thread's folder, the exit code's text and the
+    refusal's text, after checking that the refusal wrote nothing."""
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    rewrite_switch(root, "v2")
+    v2 = load_package(root)
+    (root / missing).unlink()
+    before = hash_tree(state_root_path(repo))
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", SW, "T-1", "--decision", "proceed", "--use-registered",
+                           "--as-agent", "--reason", "request", agent=True, name=SW)
+    assert code == ExitCode.USAGE, err
+    assert hash_tree(state_root_path(repo)) == before
+    assert held.load_held(folder, SW).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+    return root.resolve(), folder, str(code), err
+
+
+def test_a_move_refused_for_a_missing_rules_file_names_it_in_the_registered_folder(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC10, AC 3
+    root, _, _, err = refused_move(repo, tmp_path, "routing/size.json")
+    assert str(root) in err and "routing/size.json" in err
+    assert err.index(str(root)) < err.index("routing/size.json")
+    assert "tempergraph-move-" not in err  # not the scratch copy
+
+
+def test_a_move_refused_for_a_missing_text_file_names_it_in_the_registered_folder(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC10, AC 3
+    root, _, _, err = refused_move(repo, tmp_path, "prompts/deep.md")
+    assert str(root) in err and "prompts/deep.md" in err
+    assert err.index(str(root)) < err.index("prompts/deep.md")
+    assert "tempergraph-move-" not in err
+
+
+def test_a_move_to_a_package_that_does_not_load_is_refused_naming_the_registered_folder(
+        repo: Path, tmp_path: Path, monkeypatch: Any) -> None:  # TPC-AC11, AC 3
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    rewrite_switch(root, "v2")
+    v2 = load_package(root)
+    (root / "workflow" / "held_sw" / "__init__.py").unlink()  # the registered package no longer loads
+    before = hash_tree(state_root_path(repo))
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))  # only this test's scratch folders land here
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", SW, "T-1", "--decision", "proceed", "--use-registered",
+                           "--as-agent", "--reason", "request", agent=True, name=SW)
+    assert code == ExitCode.USAGE, err
+    assert "does not load" in err
+    assert str(root.resolve()) in err and "__init__.py is missing" in err
+    assert "tempergraph-move-" not in err  # not the scratch copy
+    assert hash_tree(state_root_path(repo)) == before
+    assert held.load_held(folder, SW).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+    assert list((tmp_path / "tmp").glob("tempergraph-move-*")) == []  # the scratch folder is removed
+
+
+def test_a_plain_resume_refused_for_a_missing_held_file_names_no_registered_folder(
+        repo: Path, tmp_path: Path) -> None:  # TPC-B8: the folder is named only for a move
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    (held.load_held(folder, SW).spec.package_root / "prompts" / "quick.md").unlink()  # type: ignore[union-attr,operator]
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v1.spec, ex, "resume", SW, "T-1", "--decision", "proceed", name=SW)
+    assert code == ExitCode.USAGE, err
+    assert "quick.md" in err and str(root.resolve()) not in err

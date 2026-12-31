@@ -323,6 +323,28 @@
       "line": "A refused analysis records why its reply could not be read; `improve analyses` counts them; the proposer changes only for the cluster's cause.",
       "group": "Improvement loop",
       "note": "An analysis refused as unparsed now holds a reason, the field it concerns and whether a second session was started, and `improve show` prints them. `improve analyses <workflow>` counts the records of each cause kind by reason, and `improve backlog` shows each cluster's newest analysis with its state, refusal and reason. `improve analyse` reads the caller and records the author it gives (`agent` or `person`), with or without `--relayed`. Where no cause is recorded, the proposer's prompt now says that a change is for the cluster's own cause and for no other, or none."
+    },
+    {
+      "id": "E0.14.0-15",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A move to the registered workflow with `resume --use-registered` loads the registered package whole, so a switch's rules file or a check's fixtures kept outside the content no longer refuse it.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing in a workflow changes; a move that was refused for a file kept outside the content now passes, and a move refused for a missing file names it by its path in the registered folder"
+      },
+      "proof": [
+        "TPC-AC7",
+        "TPC-AC8",
+        "TPC-AC9",
+        "TPC-AC10"
+      ],
+      "line": "A move with resume --use-registered loads the whole registered workflow, rules files and fixtures kept outside the content included.",
+      "group": "Runs",
+      "note": "A thread moved with `resume --use-registered` is validated and runs with the files its package keeps outside the held content, such as a switch's rules file and a check's fixtures, read from the registered folder, as for a thread that started on that version; before, such a move was refused with the rules file missing. A thread that is not moved keeps its content as before. A move whose registered package lacks a file is refused with exit 2 before any change, and the reason names the registered folder followed by the file's path in the package."
     }
   ],
   "release": {

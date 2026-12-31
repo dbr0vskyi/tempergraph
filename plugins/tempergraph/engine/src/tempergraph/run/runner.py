@@ -1241,9 +1241,12 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         declared, kept, unheld = held_content.on_resume(declared, folder)  # TPC-B2, TPC-B5: the content the thread holds
         moves: dict[str, Path] = {}
         if settings.use_registered:  # TPC-B4: the registered content is tested as the thread's content; nothing is written yet
-            declared, kept, unheld, moves = _stage_move(spec, declared, kept, unheld)
+            try:
+                declared, kept, unheld, moves = _stage_move(spec, declared, kept, unheld)
+            except _MoveNotLoaded as exc:  # TPC-B8: nothing was written; the scratch folder is already gone
+                return _refuse("package_not_loaded", exc.message, tid=tid)
             if moves:
-                holds.callback(shutil.rmtree, next(iter(moves.values())).parent, True)
+                holds.callback(shutil.rmtree, next(iter(moves.values())).parent.parent, True)  # the scratch folder
         holds.enter_context(subworkflow.holding(kept))
         holds_content = (not settings.use_registered and held_content.content_dir(folder, spec.name).is_dir()
                          and spec.name not in {n for _, n in unheld})
@@ -1306,7 +1309,11 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                  audit=audit_executor_of(rv))
         if not rep.ok:
             first = rep.refusals[0]
-            return _refuse(first.code, f"{first.unit or spec.name}: {first.message}", tid=tid)
+            registered_at = held_content.registered_root(spec)  # TPC-B8: a missing file is named in the registered folder
+            own = first.unit in spec.units  # a child's unit lies in the child's folder, which this is not
+            where = (f"{registered_at}: " if settings.use_registered and own and registered_at is not None
+                     and first.code in ("text-ref", "template-unreadable", "skill-not-installed") else "")
+            return _refuse(first.code, f"{first.unit or spec.name}: {where}{first.message}", tid=tid)
         spec = with_outcome(settled.spec)
         human_cap = int(rv["human_cap"])
         if d is not None and d.word == "rewind" and d.unit and not settings.accept_external:
@@ -1547,6 +1554,14 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             _short_record(root, spec, task_id)
 
 
+class _MoveNotLoaded(Exception):
+    """The registered package of a move does not load; `message` names its registered folder, never the scratch copy."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
 def _stage_move(spec: WorkflowSpec, declared: WorkflowSpec, kept: dict[str, Path], unheld: list[tuple[Path, str]],
                 ) -> tuple[WorkflowSpec, dict[str, Path], list[tuple[Path, str]], dict[str, Path]]:
     """TPC-B4: copy the registered content of the workflow and of each child it runs to a scratch folder and load the
@@ -1559,7 +1574,14 @@ def _stage_move(spec: WorkflowSpec, declared: WorkflowSpec, kept: dict[str, Path
         root = held_content.registered_root(spec)
         if root is not None:
             moves[spec.name] = held_content.stage(root, scratch)
-            declared = load_package(moves[spec.name]).spec
+            try:
+                declared = load_package(moves[spec.name]).spec
+            except PackageNotLoaded as exc:  # TPC-B8: the reason is the registered package's, in its folder's name
+                why = "; ".join([str(exc), *(f.message for f in exc.findings)])
+                for staged in {str(moves[spec.name]), str(moves[spec.name].resolve()), str(scratch), str(scratch.resolve())}:
+                    why = why.replace(staged, str(root))
+                raise _MoveNotLoaded(scrub(f"{spec.name}: {root}: the registered package does not load: {why}"
+                                           f"; the thread keeps the content it holds")) from exc
 
         def walk(parent: WorkflowSpec, depth: int) -> None:
             if depth > subworkflow.MAX_DEPTH:
