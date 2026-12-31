@@ -362,7 +362,7 @@ def test_a_cluster_with_no_review_evidence_gets_the_prompt_it_got_before(repo: P
     from tempergraph.improve.proposer_brief import no_cause_sentence
 
     assert seen == [prp.PROPOSER_BRIEF + "\n\n" + gate_design_rules.render_shipped() + "\n" + prp._brief({**CLUSTER, "threads": ["release-notes/W-5"],
-                                                             "findings": ["fp5"]}) + no_cause_sentence(None)]
+                                                             "findings": ["fp5"]}) + no_cause_sentence(None, CLUSTER["cause"])]  # AC 6: the own-cause-only statement
     assert "CANDIDATE:" not in seen[0] and "no cause is recorded" in seen[0]
 
 
