@@ -1,7 +1,7 @@
 ---
 task: cc1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/code.spec.md, plugins/temperspec-tgraph/docs/specs/criterion-tests.spec.md, plugins/temperspec-tgraph/docs/specs/session-record-checks.spec.md, plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md, plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md, plugins/temperspec-tgraph/docs/specs/phase-coding.spec.md, plugins/temperspec-tgraph/docs/specs/repository-commands.spec.md]
 ---
 
