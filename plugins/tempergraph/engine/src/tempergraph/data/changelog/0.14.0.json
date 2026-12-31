@@ -298,6 +298,28 @@
       "line": "The loop has no built-in limit on reviews, analyses, drafts or trials; its nine caps are settings; spend shows by kind of work.",
       "group": "Improvement loop",
       "note": "The nine limits of the loop (the daily limit, the room a proposal needs, the analysis cap, the two trial caps, the review run cap and share, the count of signal sessions and the list of related items) have no built-in value in any mode, so with none given the loop reviews every session it plans, analyses, drafts and tries with no money or count bound. Each stays a run setting that a flag, a profile or a settings file gives, that a package may declare under `improvement` (the daily limit stays a workflow field), and that `config show` lists with its layer or as `none`. A value that is given is kept exactly, and a settings file that holds an old default keeps it as a given value. A workflow in stable mode that relied on the earlier 50 USD daily default now has no daily bound, and its judges and reviews are no longer skipped for want of room; set `daily_cap_usd` to keep a bound. The size bounds of one session's input and of an issue's text (lists cut for length) are not these caps and stay. A given 0 is now accepted for every money cap, which was refused before for `daily_cap_usd`: for the daily, analysis and trial caps it leaves no room, so the work they bound does not run, and the other keys read 0 as the guide says. The evidence thresholds do not change. `report --loop`, the loop's summary and an exit whose loop ran inline show what the loop spent by kind of work: judges, reviews, analyses, proposals and trials."
+    },
+    {
+      "id": "E0.14.0-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A move to the registered workflow with `resume --use-registered` loads the registered package whole, so a switch's rules file or a check's fixtures kept outside the content no longer refuse it.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing in a workflow changes; a move that was refused for a file kept outside the content now passes, and a move refused for a missing file names it by its path in the registered folder"
+      },
+      "proof": [
+        "TPC-AC7",
+        "TPC-AC8",
+        "TPC-AC9",
+        "TPC-AC10"
+      ],
+      "line": "A move with resume --use-registered loads the whole registered workflow, rules files and fixtures kept outside the content included.",
+      "group": "Runs",
+      "note": "A thread moved with `resume --use-registered` is validated and runs with the files its package keeps outside the held content, such as a switch's rules file and a check's fixtures, read from the registered folder, as for a thread that started on that version; before, such a move was refused with the rules file missing. A thread that is not moved keeps its content as before. A move whose registered package lacks a file is refused with exit 2 before any change, and the reason names the registered folder followed by the file's path in the package."
     }
   ],
   "release": {

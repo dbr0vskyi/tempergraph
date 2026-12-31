@@ -72,8 +72,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 3.1 | docs | R5 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Add one entry with the next free id after `E0.14.0-13`, audience `operator`, kind `behaviour`, surface `capability`, `proof` TPC-AC7 to TPC-AC10, `migrate` action `none` with its reason, and a `line` within 25 words and 200 characters saying that a move to the registered workflow with `resume --use-registered` loads all of it, rules files and fixtures kept outside the content included | | |
-| 3.2 | docs | R5 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In the paragraph at line 143, say that a move and a plain resume read the files the package keeps outside its content (a switch's rules file, a check's fixtures, a judge's calibration) from the registered folder, and that a move refused for a missing file names the file by its path in the registered folder | | |
+| 3.1 | docs | R5 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Add one entry with the next free id after `E0.14.0-13`, audience `operator`, kind `behaviour`, surface `capability`, `proof` TPC-AC7 to TPC-AC10, `migrate` action `none` with its reason, and a `line` within 25 words and 200 characters saying that a move to the registered workflow with `resume --use-registered` loads all of it, rules files and fixtures kept outside the content included | ✓ 2026-12-31 | |
+| 3.2 | docs | R5 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In the paragraph at line 143, say that a move and a plain resume read the files the package keeps outside its content (a switch's rules file, a check's fixtures, a judge's calibration) from the registered folder, and that a move refused for a missing file names the file by its path in the registered folder | ✓ 2026-12-31 | |
 
 ## 3. Verification
 
