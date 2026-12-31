@@ -15,8 +15,8 @@ from typing import Any
 
 from tempergraph.contracts import CheckResult, Criterion, CriterionFinding, GateSpec, Judgement, Verdict
 from tempergraph.improve.judgement_files import GAVE_NONE
-from tempergraph.run.checks import EVIDENCE_STORED_LIMIT, evidence_omitted
-from tempergraph.security.scrub import MARKER_ROOM, clip, head_tail
+from tempergraph.run.checks import show_evidence
+from tempergraph.security.scrub import clip, head_tail
 
 REMARK_COUNT = 10  # RMK-B1
 REMARK_LIMIT = 300
@@ -212,15 +212,6 @@ def _criterion_line(i: int, c: Criterion, check: CheckResult | None) -> str:
     return line
 
 
-def _cut_check_evidence(stored: str) -> str:
-    """RDR-B20: one marker naming what was left out of the whole evidence the check returned."""
-    left_out = evidence_omitted(stored)
-    if left_out <= 0:
-        return head_tail(stored, EVIDENCE_LIMIT)
-    whole = left_out + EVIDENCE_STORED_LIMIT - MARKER_ROOM  # the stored head and tail plus what was left out
-    return head_tail(stored, EVIDENCE_LIMIT, total=whole)
-
-
 def render_judge(inp: JudgeInputs) -> str:
     parts = [ENGINE_BRIEF]
     if inp.stance:
@@ -236,7 +227,7 @@ def render_judge(inp: JudgeInputs) -> str:
     if inp.check is not None and (inp.check.evidence or inp.check.findings):
         subj.append(f"Check result: {inp.check.result}")
         if inp.check.evidence:
-            subj.append(CHECK_EVIDENCE + "\n" + _cut_check_evidence(inp.check.evidence))
+            subj.append(CHECK_EVIDENCE + "\n" + show_evidence(inp.check.evidence, EVIDENCE_LIMIT))
         for f in inp.check.findings:
             subj.append(f"- finding {f.status} {f.criterion or ''} {f.place} {f.message} {f.fix}".rstrip())
     if subj:

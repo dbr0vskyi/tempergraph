@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from tempergraph.contracts import CheckFinding, CheckResult
+from tempergraph.contracts import CheckResult
 from tempergraph.run import checks
 from tempergraph.run.checks import normalise, repeat_key
 from tempergraph.security.scrub import head_tail
@@ -84,9 +84,7 @@ def test_cev_ac1_repeat_key_of_identical_evidence_stays_the_same() -> None:
     b = _stored("p" * 12_345)
     assert repeat_key([], a) == repeat_key([], b)
     assert repeat_key([], a) != repeat_key([], _stored("p" * 12_000 + "q" * 345))
-    f = CheckFinding(status="fail", criterion="c", place="p", fix="", message="m", kind="x")
     assert repeat_key([{"criterion": "c", "place": "p", "message": "m"}], a)[0] == "findings"
-    del f
 
 
 def test_cev_ac1_result_words_and_environmental_pass_through() -> None:
@@ -95,3 +93,14 @@ def test_cev_ac1_result_words_and_environmental_pass_through() -> None:
     assert out.result == "FAIL" and out.environmental is True
     out, _ = normalise(CheckResult(result="PASS", evidence="ok"))
     assert out.result == "PASS" and out.environmental is False
+
+
+def test_the_retry_prompt_counts_what_was_left_out_of_the_whole() -> None:
+    # CEV-AC1, RDR-B20: the stored copy is cut again for the retry prompt, and its one marker names the whole
+    from tempergraph.render.prompt import AttemptContext, _retry_block
+
+    text = "a" * 100 + "FACT-MIDDLE" + "b" * 19_889
+    block = _retry_block(AttemptContext(template="t", fields={}, retry=True, check_evidence=_stored(text)))
+    assert MARKER.findall(block) == [str(len(text) - 1960)]
+    whole = _retry_block(AttemptContext(template="t", fields={}, retry=True, check_evidence=_stored("c" * 5000)))
+    assert MARKER.findall(whole) == ["3040"]

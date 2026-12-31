@@ -1448,6 +1448,14 @@ def evidence_omitted(stored: str) -> int:
     return int(m.group(1))
 
 
+def show_evidence(stored: str, limit: int) -> str:
+    """RDR-B20: `stored` cut to `limit` for a reader, one marker naming what was left out of the whole evidence."""
+    left_out = evidence_omitted(stored)
+    if left_out <= 0:
+        return head_tail(stored, limit)
+    return head_tail(stored, limit, total=left_out + EVIDENCE_STORED_LIMIT - MARKER_ROOM)  # the stored head and tail plus the rest
+
+
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
     notes: list[str] = []

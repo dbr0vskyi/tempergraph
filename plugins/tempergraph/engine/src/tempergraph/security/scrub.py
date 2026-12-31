@@ -47,7 +47,7 @@ def clip(text: str | None, limit: int) -> str:
     return one if len(one) <= limit else one[: max(0, limit - 1)] + "…"
 
 
-MARKER_ROOM = 40
+MARKER_ROOM = 40  # characters of a limit kept free for the marker (JDG-B3, CEV-B1)
 
 
 def head_tail(text: str, limit: int, marker: str = "⟨… {n} chars omitted …⟩", *, total: int | None = None) -> str:
