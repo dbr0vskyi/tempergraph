@@ -98,10 +98,11 @@ WHEN the check of a step looks for the opening of a rule file and the rule has n
 
 ### SRC-B6 A phase's source changed before its tests fails the code check
 
-WHEN the code check runs on a plan whose phase has `test` rows and `code` rows and the session record shows the file of a `code` row of the phase changed before the file of any `test` row of the phase was first written (a change or a write being a call of the edit or the write tool that ended without an error, and a file named by rows of several phases counting for the first phase that names it) THE code check SHALL fail, naming the phase.
+WHEN the code check runs on a plan whose phase has `test` rows and `code` rows and the session record shows the file of a `code` row of the phase changed before the file of any `test` row of the phase was first written (a change or a write being a call of the edit or the write tool that ended without an error, and a file named by rows of several phases counting for the first phase that names it) THE code check SHALL fail, naming the phase and the first source file changed.
 
 - GIVEN phase 2 with the test row file `tests/test_b.py` and the code row file `src/b.py`, and a record that writes `tests/test_b.py` and then edits `src/b.py` WHEN the code check runs THEN it does not fail for phase 2
-- GIVEN the same plan and a record that edits `src/b.py` and then writes `tests/test_b.py` WHEN the code check runs THEN it fails naming phase 2
+- GIVEN the same plan and a record that edits `src/b.py` and then writes `tests/test_b.py` WHEN the code check runs THEN it fails naming phase 2 and `src/b.py`
+- GIVEN a phase whose `code` rows name `src/b.py` and `src/c.py` and a record that edits `src/c.py`, edits `src/b.py` and then writes `tests/test_b.py` WHEN the code check runs THEN it fails naming phase 2 and `src/c.py`
 - GIVEN phases 1 and 3 whose code rows name `src/a.py`, and a record that writes the test of phase 1, edits `src/a.py`, writes the test of phase 3 and edits `src/a.py` again WHEN the code check runs THEN it does not fail for phase 3
 - GIVEN a record that edits `src/b.py` and never writes `tests/test_b.py`, as a retry that only repairs the source does WHEN the code check runs THEN it does not fail for the order of phase 2
 - GIVEN a `docs` row or a `chore` row whose file the record changes before the phase's test file is written WHEN the code check runs THEN it does not fail for that file
@@ -129,6 +130,13 @@ WHEN a check of this spec fails a criterion THE check SHALL name in its finding 
 
 - GIVEN a record with a shell call whose command holds a distinctive word WHEN a check of this spec fails a criterion THEN no finding and no evidence of the check holds the word
 
+### SRC-B16 The order of a phase's files is read from the calls of the checked attempt alone
+
+WHEN the code check judges the order in which a phase's test files and source files were changed, after an attempt that follows an earlier attempt of the same visit, THE code check SHALL read only the calls of the checked attempt's session, and none of the calls of the earlier attempts ([VSR-B1](../../../tempergraph/docs/specs/visit-session-record.spec.md)).
+
+- GIVEN phase 3 with the test row file `tests/test_parse.py` and the code row file `src/parse.py`, a first attempt that wrote `tests/test_parse.py` and edited `src/parse.py`, and a retry attempt that edits `src/parse.py` and then `tests/test_parse.py` WHEN the code check runs after the retry THEN it fails naming phase 3 and `src/parse.py`
+- GIVEN the same plan and first attempt, and a retry attempt that edits `tests/test_parse.py` and then `src/parse.py`, as a session that repairs a failed gate does WHEN the code check runs after the retry THEN it does not fail for phase 3
+
 ## Acceptance criteria
 
 - SRC-AC1 (SRC-B1): The check of each of the seven steps fails, naming a rule file that its prompt names and the repository holds, for a record that holds no opening of it, and does not fail for a record that holds one
@@ -141,7 +149,7 @@ WHEN a check of this spec fails a criterion THE check SHALL name in its finding 
 - SRC-AC19 (SRC-B14): The expand prompt tells the session that a read of part of a file with the read tool counts as opening it in any session of the visit, and that a search of a file does not
 - SRC-AC20 (SRC-B15): The expand prompt tells the session to find the lines a task row needs with a search and to read those lines with the read tool, and says that a file read whole for one row can leave no room in the session for the files of the rows after it
 - SRC-AC7 (SRC-B5): The expand check fails for an existing file that the record of the visit shows only searched, and does not fail for a file that does not exist or a file that a session of the visit opened
-- SRC-AC8 (SRC-B6): The code check fails naming phase 2 for a record that edits the phase's source file and then writes its test file, also when a later edit of the source file restores it, and does not fail for the reverse order
+- SRC-AC8 (SRC-B6): The code check fails naming phase 2 and the first source file changed for a record that edits the phase's source files and then writes its test file, also when a later edit of a source file restores it, and does not fail for the reverse order, in which a first edit of an existing test file counts as its write
 - SRC-AC9 (SRC-B6): The code check does not fail a phase for a source file that an earlier phase names, for a phase whose test file the record never writes, for a `docs` or `chore` row's file, for a call that ended with an error, or for a read or a search of the source file
 - SRC-AC10 (SRC-B7): The code check of a quick-lane run marks the test-first criterion not applicable and says the quick lane has no phases
 - SRC-AC11 (SRC-B8): The rule-file, expand and test-first criteria are not applicable, with a message that says there is no session record, for a stand-in executor that reports tool names only, in the check preview and under `observe.tool_inputs = off`
@@ -151,6 +159,7 @@ WHEN a check of this spec fails a criterion THE check SHALL name in its finding 
 - SRC-AC16 (SRC-B12): The expand check makes no finding about the opening of the file of a row whose mark is kept, and fails naming the row and the path for a row whose change was rewritten and whose mark was emptied when no session of the visit opened its file
 - SRC-AC17 (SRC-B13): The rule-file check does not fail for a rule with no `paths` that the session never opened, nor for a path-scoped rule whose matching file the session read before it wrote one; it fails naming the rule and the file for a session whose first matching call is a write, and a read that ended with an error attaches nothing
 - SRC-AC18 (SRC-B13): After a retry attempt, the rule-file check does not fail for a rule that the retry's own session attached although an earlier session wrote a file the rule governs first, and fails naming a rule that only an earlier session attached
+- SRC-AC21 (SRC-B16): The code check after a retry attempt whose own record edits a phase's source file and then its test file fails naming the phase and the source file although the first attempt wrote the test file, and does not fail after a retry attempt whose own record edits the test file and then the source file
 
 ## Open questions
 
