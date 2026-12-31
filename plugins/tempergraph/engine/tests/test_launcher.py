@@ -44,8 +44,12 @@ def alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     # a zombie still answers signal 0; read its state where /proc exists
-    stat = Path(f"/proc/{pid}/stat")
-    return not (stat.exists() and stat.read_text().split()[2] == "Z")
+    # the process can be reaped between the signal and the read: then it is gone
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().split()[2]
+    except (ProcessLookupError, FileNotFoundError):
+        return not Path("/proc/self/stat").exists()  # no /proc at all: signal 0 already said alive
+    return state != "Z"
 
 
 @pytest.mark.parametrize(("age", "tool", "action"), [
