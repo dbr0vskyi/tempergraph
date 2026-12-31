@@ -124,7 +124,7 @@ LAYERS = ["flag", "profile", "project:overrides", "user:overrides", "project:def
 @pytest.mark.parametrize("layer", LAYERS)
 def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC20(rig: Rig, repo: Path,
                                                                             layer: str) -> None:
-    # EXI-AC20: a value set on each operator layer gets the unit's sessions run on `agy` with one probe
+    # EXI-AC19, EXI-AC20: a value set on each operator layer gets the unit's sessions run on `agy` with one probe
     # AC 1: the operator's layer registers the executor for the run and the check probes it once
     words = layer_files(repo, layer)
     code, doc, err = cli(repo, spec_of(), "run", "demo", "a.txt", "--check", *words)
