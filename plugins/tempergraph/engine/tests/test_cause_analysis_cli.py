@@ -4,6 +4,7 @@ CAN-B21 to CAN-B24, CAN-AC1, CAN-AC2, CAN-AC11, CAN-AC12). A scripted executor s
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -296,7 +297,10 @@ def test_improve_help_names_analyses_cad_ac5(world: tuple[Path, Catalog, str], c
     repo, catalog, _ = world
     capsys.readouterr()
     cli(repo, None, "improve", "--help", catalog=catalog)
-    assert "analyses" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    # the action's own entry in the list of actions: the word at the start of a line, then its help text; the help of
+    # `analyse` names `improve/analyses/` only inside a path and so does not match
+    assert re.search(r"^\s+analyses\s+\S", out, re.M), out
 
 
 def test_no_code_host_call_in_three_settings_can_ac11(world: tuple[Path, Catalog, str],
