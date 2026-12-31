@@ -1,0 +1,28 @@
+# The code step's repair visit checks its repair the way the gate reads it, and the gate's findings name the file, the part and the way to check, so a repair stops repeating the failure (issue: #757)
+
+Ready (2026-12-31), stream C, one run, target 35 USD; split at plan if it grows past that: the package part (criteria 1, 2) first, the check part (criteria 3 to 5) second. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
+
+Start note (operator, 2026-12-31; written by an agent, no decision of the owner is quoted except: this stream fixes the issues the improvement loop filed, with the loop drafting each fix, so that the loop's value can be measured; on 2026-12-31 the owner asked that the stream re-analyse older issues). The cause comes from the loop's analysis `2b70f99348f9` of cluster `9b1003bfce98710b` (cause `check_fail:code` on the code unit, 37 runs, base version 0.11.0), place `prompts/code.md`, class `prompt`, confidence 0.55. Its cause: the code prompt describes only the first build, while several gate criteria (the report's naming of tests, the order of edits, the plan's long commands) cannot be seen by the session before its visit ends, so the visit that must repair a failed gate gets one-line findings and a blanket ban on plain runs, has no sanctioned way to check a repair, and repeats the failure, breaks another criterion or runs what the prompt forbids. Sub-causes: (a) plan verification commands first fail at the gate because the session may run only its phase test files plainly (share 28, `prompts/code.md`); (b) the naming criterion is decided only at the gate, never in the session's preview, and its one message does not say which part failed (share 25, `workflow/temperspec/checks.py`); (c) the code prompt never says that the order check reads this visit's own calls and that the proving test file comes before the source, which the phase prompt says since the phase-check landing (share 12). The loop drafted candidate 1 only: proposal `39890f422e45`, branch `improve/39890f422e45` (from trunk 9efc03968, this run's base), one paragraph in `prompts/code.md` for a visit whose reason lists the gate's numbered findings. Take the drafted change as part of the change; change its wording only where a spec, a decision record or a gate shows it wrong, and say why in the plan. Spec first (`code.spec.md`, which owns the code prompt and the code check). If a criterion conflicts with an accepted decision record, the run stops and asks, naming the record. No other stop is expected.
+
+Operator's additions to the loop's draft (recorded as gaps of the loop): criteria 3 to 5, the analysis's second and third candidates (checks), which the draft left untried.
+
+Known to bear on it, read before the plan: #757, #497 (an earlier fix of the same finding fingerprint), #117 and its landed change (the phase prompt's order sentence and its pin in `tests/test_phase_tests.py`), #623; the proposal's patch (`git diff dbr0vskyi/trunk improve/39890f422e45 -- plugins/temperspec-tgraph`); `prompts/code.md` whole; `docs/specs/code.spec.md`; the code check's preview and the naming criterion in `workflow/temperspec/checks.py`.
+
+## Acceptance criteria
+
+1. The code prompt tells a visit that repairs the gate's numbered findings: take every finding in turn; check a repaired verification command by running the failing test files its evidence names plainly and then one more preview call (a lint or type command only through the preview); write or edit the proving test file before the source it proves, because the order check reads this visit's own calls; fix a naming finding in both the report's note and the test's literal criterion marker. Each statement is true of the check as it is, in the conditions where it is made (verify each against the code and say where it holds).
+2. A test pins each rule of criterion 1 in the prompt, and a session-record test shows that a repair session which edits the test file before the source passes the order criterion.
+3. The check preview decides the naming criterion from the code report found by task id in the triage note's folder (as the notes lookup already does), so the session sees a naming miss before its visit ends; with no report yet it returns no failure.
+4. The naming finding says which condition failed: no row, no code span, file or test not found, test without the literal criterion marker, test skipped.
+5. The fix text of a failing verification command lists the failing test files its evidence names and the allowed way to check them; the order finding names the first source file changed before its test file.
+6. Every changed behaviour has a spec behaviour with an acceptance criterion a test can decide; ids are numbered on with each spec's own prefix; each spec stays within 30,720 bytes and 400 lines; no test depends on a model; no test only searches a document's text.
+
+Version and notes: one note in the package's changes file of the unreleased version (next free id read at the run's base), written for a user: a repair visit of the code step now checks its repair the way the gate reads it, and the gate's findings say which part failed; line within 25 words.
+
+Verify: the package's declared commands (`plugins/temperspec-tgraph/tests` files the run adds and touches, `test_spec_form.py`, `test_spec_budget.py`, `test_release_content.py`, `test_docs.py` with `-n 0`), and the stamp renewed with `tempergraph author verify plugins/temperspec-tgraph` by the operator at landing.
+
+## Out of scope
+
+The judges of the code step, the plan and phase checks, the engine, raising any limit, running a whole suite in the session.
+
+Must not run beside: any run that edits `prompts/code.md` or the code check.
