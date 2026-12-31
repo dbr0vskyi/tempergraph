@@ -4,6 +4,7 @@ CAN-B21 to CAN-B24, CAN-AC1, CAN-AC2, CAN-AC11, CAN-AC12). A scripted executor s
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,6 @@ import pytest
 
 from tempergraph.catalog import Catalog
 from tempergraph.executors.standins import answer, standin
-from tempergraph.improve import params
 from tempergraph.improve import proposals as prp
 from tempergraph.package.loader import load
 from tempergraph.store.layout import state_root_path
@@ -92,8 +92,6 @@ def test_analyse_writes_a_record_can_ac1(world: tuple[Path, Catalog, str], capsy
 def test_analyse_refuses_before_a_session_can_ac2(world: tuple[Path, Catalog, str],
                                                    monkeypatch: pytest.MonkeyPatch) -> None:
     """CAN-AC2: an unknown cluster, an unknown executor and a zero cap exit 2 with no session and nothing written."""
-    from dataclasses import replace
-
     repo, catalog, cid = world
     root = state_root_path(repo)
     before = state_files(root)
@@ -102,17 +100,61 @@ def test_analyse_refuses_before_a_session_can_ac2(world: tuple[Path, Catalog, st
     assert code == 2 and "no cluster 'nope'" in err and "improve backlog" in err
     code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "nosuch", catalog=catalog)
     assert code == 2 and "nosuch" in err
-    monkeypatch.setitem(params.PARAMS, "analysis.cap_usd", replace(params.PARAMS["analysis.cap_usd"], value=0))
+    from tempergraph.settings import config_paths
+    from tempergraph.store.layout import home_path
+
+    path = config_paths(root, home_path())[0]
+    assert path is not None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.analysis_cap_usd": 0}}), encoding="utf-8")
+    before = state_files(root)
     code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
-    assert code == 2 and "improve analyse: analysis.cap_usd is 0, so no session starts" in err
+    assert code == 2 and "improve analyse: analysis_cap_usd is 0, so no session starts" in err
     assert not ran.calls and state_files(root) == before
-    monkeypatch.undo()
-    code, _, err = cli(repo, ex("no block", "none"), "improve", "analyse", WF, cid, "--executor", "claude",
-                       catalog=catalog)
+    path.unlink()
+    free = ex("no block", "none")
+    code, _, err = cli(repo, free, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
     assert code == 0, err  # a refused record is written and exits 0
+    assert free.calls and all(c.request.options.cost_cap_usd is None for c in free.calls)  # no file, no cost cap
     code, _, err = cli(repo, ex(f"{TICK}json\n{{\"no_cause_found\": true}}\n{TICK}"), "improve", "analyse", WF, cid,
                        "--executor", "claude", catalog=catalog)
     assert code == 0, err
+
+
+def test_analyse_takes_the_cap_a_package_declares_llim_ac1(world: tuple[Path, Catalog, str]) -> None:
+    """LLIM-AC1 (LLIM-B2, CAN-B26): `analysis_cap_usd` of the package's `improvement` object bounds `improve analyse`
+    as it does in `config show`, a settings file wins over it, and a declared 0 refuses before a session."""
+    repo, catalog, cid = world
+    root = state_root_path(repo)
+    manifest = repo / "workflows" / WF / "tempergraph.json"
+    doc = json.loads(manifest.read_text(encoding="utf-8"))
+
+    def declare(cap: Any) -> None:
+        manifest.write_text(json.dumps({**doc, "improvement": {"analysis_cap_usd": cap}}), encoding="utf-8")
+
+    declare(0)
+    before = state_files(root)
+    ran = ex(reply())
+    code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 2 and "analysis_cap_usd is 0" in err
+    assert not ran.calls and state_files(root) == before
+    declare(3)
+    capped = ex(reply())
+    code, _, err = cli(repo, capped, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 0, err
+    assert capped.calls and all(c.request.options.cost_cap_usd == 3 for c in capped.calls)
+    from tempergraph.settings import config_paths
+    from tempergraph.store.layout import home_path
+
+    path = config_paths(root, home_path())[0]
+    assert path is not None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.analysis_cap_usd": 5}}), encoding="utf-8")
+    filed = ex(reply())
+    code, _, err = cli(repo, filed, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 0, err
+    assert filed.calls and all(c.request.options.cost_cap_usd == 5 for c in filed.calls)
+    path.unlink()
 
 
 def test_show_and_backlog_can_ac12(world: tuple[Path, Catalog, str]) -> None:
@@ -134,8 +176,12 @@ def test_show_and_backlog_can_ac12(world: tuple[Path, Catalog, str]) -> None:
     assert second["state"] == "refused"
     code, backlog, _ = cli(repo, None, "improve", "backlog", WF, "--json", catalog=catalog)
     c = backlog["clusters"][0]
-    assert c["analysis"] == {"analysis_id": second["analysis_id"], "state": "refused"}
+    assert c["analysis"] == {"analysis_id": second["analysis_id"], "state": "refused", "refusal": "unparsed",
+                             "reason": "no_block"}
     assert set(c) - {"analysis"} == keys
+    code, text, _ = cli(repo, None, "improve", "backlog", WF, catalog=catalog)
+    line = next(ln for ln in text.splitlines() if ln.startswith(cid))
+    assert "refused" in line and "unparsed" in line and "no_block" in line
     code, _, err = cli(repo, None, "improve", "show", "nothere", catalog=catalog)
     assert code == 2
     pdir = root / "improve" / "proposals"
@@ -143,6 +189,124 @@ def test_show_and_backlog_can_ac12(world: tuple[Path, Catalog, str]) -> None:
     (pdir / "p1.json").write_text(json.dumps({"proposal_id": "p1", "workflow": WF}), encoding="utf-8")
     code, shown, _ = cli(repo, None, "improve", "show", "p1", catalog=catalog)
     assert code == 0 and shown["proposal_id"] == "p1"
+
+
+HOST = ({"CLAUDE_CODE_CHILD_SESSION": "1"}, False)  # the host marker of PRV-B12, no terminal
+TERMINAL = ({}, True)
+CI = ({"CI": "true"}, False)
+ENGINE_SESSION = ({"TEMPERGRAPH_SESSION_KEY": "k"}, True)
+
+
+def test_author_is_read_from_the_caller_cad_ac4(world: tuple[Path, Catalog, str]) -> None:
+    """CAD-AC4 (AC 7): a host marker or `--as-agent` writes `agent`, a terminal and a CI job write `person`, the rest of
+    the record is the same; a refused declaration or an engine session exits 2, starts no session, writes nothing."""
+    repo, catalog, cid = world
+    root = state_root_path(repo)
+    base = ("improve", "analyse", WF, cid, "--executor", "claude", "--json")
+    docs = {}
+    for name, sig, extra in (("agent", HOST, ()), ("person", TERMINAL, ()), ("ci", CI, ()),
+                             ("flag", TERMINAL, ("--as-agent",))):
+        code, docs[name], err = cli(repo, ex(reply()), *base, *extra, catalog=catalog, signals=sig)
+        assert code == 0, err
+    assert [docs[k]["author"] for k in ("agent", "person", "ci", "flag")] == ["agent", "person", "person", "agent"]
+    volatile = {"analysis_id", "at", "author"}
+    assert {k: v for k, v in docs["agent"].items() if k not in volatile} == {
+        k: v for k, v in docs["person"].items() if k not in volatile}
+    for sig, extra, word in ((HOST, ("--caller", "person"), "caller_conflict"),
+                             (TERMINAL, ("--caller", "scheduler"), "caller_reserved"),
+                             (ENGINE_SESSION, (), "engine_session_caller")):
+        before = state_files(root)
+        ran = ex(reply())
+        code, _, err = cli(repo, ran, *base, *extra, catalog=catalog, signals=sig)
+        assert code == 2 and word in err, err
+        assert not ran.calls and state_files(root) == before
+
+
+def test_a_relayed_call_is_recorded_under_the_callers_author_cad_ac4(world: tuple[Path, Catalog, str]) -> None:
+    """CAD-AC4 (CAD-B7), AC 7: `--relayed` does not refuse `improve analyse` and changes no author: a host marker
+    writes `agent`, a terminal writes `person`, the same as the call without it, and a relay claims no more."""
+    repo, catalog, cid = world
+    base = ("improve", "analyse", WF, cid, "--executor", "claude", "--json")
+    docs = {}
+    for name, sig, extra in (("agent", HOST, ()), ("relayed_agent", HOST, ("--relayed",)),
+                             ("person", TERMINAL, ()), ("relayed_person", TERMINAL, ("--relayed",))):
+        ran = ex(reply())
+        code, docs[name], err = cli(repo, ran, *base, *extra, catalog=catalog, signals=sig)
+        assert code == 0 and ran.calls and docs[name]["state"] == "recorded", err
+    assert [docs[k]["author"] for k in ("agent", "relayed_agent", "person", "relayed_person")] == [
+        "agent", "agent", "person", "person"]
+    volatile = {"analysis_id", "at"}
+    assert ({k: v for k, v in docs["relayed_agent"].items() if k not in volatile}
+            == {k: v for k, v in docs["agent"].items() if k not in volatile})
+    assert ({k: v for k, v in docs["relayed_person"].items() if k not in volatile}
+            == {k: v for k, v in docs["person"].items() if k not in volatile})
+
+
+def _plant(root: Path, aid: str, cluster: str, state: str, refusal: str | None = None, **extra: Any) -> None:
+    from tempergraph.improve import analysis
+
+    rec = analysis.base_record(analysis_id=aid, workflow=WF, cluster_id=cluster, base_version="1", author="person",
+                               state=state, refusal=refusal, spend={"sessions": 1}, **extra)
+    analysis.write_record(root, rec)
+
+
+def test_analyses_counts_by_cause_kind_cad_ac5(repo: Path) -> None:
+    """CAD-AC5 (AC 3): per cause kind, the recorded and `unparsed` per reason counts, `none` for no reason,
+    `unlisted` for an unowned cluster, a twin counted as listed; an empty workflow, an unknown one, `--help`."""
+    from tempergraph.improve import analysis_counts
+
+    pkg = minimal_package(repo / "workflows")
+    catalog = Catalog(specs={WF: load(pkg)})
+    root = state_root_path(repo)
+    for i in (1, 2, 3):
+        d = root / "runs" / WF / f"r{i}"
+        d.mkdir(parents=True)
+        fs = [{"fingerprint": f"fp{i}{cause}", "thread": f"{WF}/r{i}", "class": "fault", "side": "workflow",
+               "workflow": WF, "unit": f"u{cause}", "cause": cause, "at": f"2026-01-0{i}T00:00:00Z"}
+              for cause in ("a:1", "a:2", "b")]
+        (d / "findings.json").write_text(json.dumps({"findings": fs}), encoding="utf-8")
+    ids = {c["cause"]: c["cluster_id"] for c in prp.clusters(root, WF)}
+    assert set(ids) == {"a:1", "a:2", "b"}
+    code, empty, err = cli(repo, None, "improve", "analyses", WF, "--json", catalog=catalog)
+    assert code == 0 and empty["kinds"] == [], err
+    _plant(root, "r1", ids["a:1"], "recorded")
+    _plant(root, "r2", ids["a:2"], "recorded")
+    _plant(root, "r3", ids["a:1"], "refused", "unparsed", reason="pair", reason_field="remedy_class")
+    _plant(root, "r4", ids["a:2"], "refused", "unparsed", reason="no_block")
+    _plant(root, "r5", ids["a:1"], "refused", "unparsed")  # written before the reasons
+    _plant(root, "r6", ids["a:1"], "refused", "session_failed")
+    _plant(root, "r7", ids["b"], "recorded")
+    _plant(root, "r8", "ghost", "refused", "unparsed", reason="keys")
+    before = state_files(root)
+    ran = ex(reply())
+    code, doc, err = cli(repo, ran, "improve", "analyses", WF, "--json", catalog=catalog)
+    assert code == 0, err
+    assert not ran.calls and state_files(root) == before
+    zero = {r: 0 for r in ("no_reply_text", "no_block", "not_json", "keys", "field_type", "pair", "none")}
+    assert doc["kinds"] == [
+        {"kind": "a", "analyses": 6, "recorded": 2, "unparsed": {**zero, "pair": 1, "no_block": 1, "none": 1}},
+        {"kind": "b", "analyses": 1, "recorded": 1, "unparsed": zero},
+        {"kind": "unlisted", "analyses": 1, "recorded": 0, "unparsed": {**zero, "keys": 1}}]
+    code, text, err = cli(repo, None, "improve", "analyses", WF, catalog=catalog)
+    assert code == 0 and "a: 6 analyses, 2 recorded" in text, err
+    code, _, err = cli(repo, None, "improve", "analyses", "nosuch", catalog=catalog)
+    assert code == 2
+    listed = [{"cluster_id": "x", "cause": "t:9", "twin_of": "y"}]  # a twin counts as listed
+    got = analysis_counts.rows([{"cluster_id": "y", "state": "recorded"}], listed)
+    assert [(r["kind"], r["recorded"]) for r in got] == [("t", 1)]
+    code, _, _ = cli(repo, None, "improve", "--help", catalog=catalog)
+    assert code == 0
+
+
+def test_improve_help_names_analyses_cad_ac5(world: tuple[Path, Catalog, str], capsys: pytest.CaptureFixture[str]) -> None:
+    """CAD-AC5 (CAD-B11): `improve --help` lists `analyses`."""
+    repo, catalog, _ = world
+    capsys.readouterr()
+    cli(repo, None, "improve", "--help", catalog=catalog)
+    out = capsys.readouterr().out
+    # the action's own entry in the list of actions: the word at the start of a line, then its help text; the help of
+    # `analyse` names `improve/analyses/` only inside a path and so does not match
+    assert re.search(r"^\s+analyses\s+\S", out, re.M), out
 
 
 def test_no_code_host_call_in_three_settings_can_ac11(world: tuple[Path, Catalog, str],

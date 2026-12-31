@@ -666,9 +666,18 @@ def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
         waiting = int(s["waiting"]) if isinstance(s.get("waiting"), int) else 0
         withheld = int(s["withheld"]) if isinstance(s.get("withheld"), int) else 0
         notice = s.get("notice") if isinstance(s.get("notice"), str) and s.get("notice") else None
-        if not (sent or waiting or withheld or notice):
+        spend: dict[str, Any] = {}
+        raw = s.get("spend")
+        if isinstance(raw, dict):  # LLIM-B7: by kind, named only when the total is above 0
+            spend = {k: {"reported": float((raw.get(k) or {}).get("reported") or 0),
+                         "estimated": float((raw.get(k) or {}).get("estimated") or 0)}
+                     for k in loop_summary.SPEND_KINDS}
+            total = round(sum(v["reported"] + v["estimated"] for v in spend.values()), 4)
+            spend = {**spend, "total_usd": total} if total > 0 else {}
+        if not (sent or waiting or withheld or notice or spend):
             return None
-        return {"sent": sent, "waiting": waiting, "withheld": withheld, **({"notice": notice} if notice else {})}
+        return {"sent": sent, "waiting": waiting, "withheld": withheld, **({"notice": notice} if notice else {}),
+                **({"spend": spend} if spend else {})}
     except Exception:  # noqa: BLE001 - the exit's own result stands
         return None
 
@@ -733,6 +742,12 @@ def _report(env: Env, out: Any, as_json: bool, since: str | None = None, *,
         for x in loop["sent"]:
             env.err.write(f"  {reports.report_line({**x, 'state': 'sent'})}\n")
         env.err.write(f"  {loop['waiting']} waiting, {loop['withheld']} withheld\n")
+        if loop.get("spend"):  # LLIM-B7
+            sp = loop["spend"]  # the total, then each kind that cost something: `1.50 USD with 0.50 USD for judges ...`
+            kinds = [f"{sp[k]['reported'] + sp[k]['estimated']:.2f} USD for {k}" for k in sp
+                     if k != "total_usd" and sp[k]["reported"] + sp[k]["estimated"] > 0]
+            names = " and ".join([", ".join(kinds[:-1]), kinds[-1]] if len(kinds) > 1 else kinds)
+            env.err.write(f"  loop spent {sp['total_usd']:.2f} USD" + (f" with {names}" if names else "") + "\n")
         if loop.get("notice"):
             env.err.write(f"  {loop['notice']}\n")
     if later:
@@ -1732,13 +1747,15 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
         command_limits = _command_limits(env, settled)
     except SettingsRefused as exc:
         findings, rows, digest = exc.findings, [], None
-    cap_key = "run.loop_issue_cap"  # ICAP-B18: no row for the key means no cap, said as the word and never a number
-    no_cap = not findings and not any(r["key"] == cap_key for r in rows) and (not a.key or fnmatch.fnmatch(cap_key, a.key))
+    # ICAP-B18, LLIM-B2: no row for a cap key means no cap, said as the word and never a number
+    no_cap = [] if findings else [k for k in ("loop_issue_cap", *rst.LOOP_LIMIT_KEYS)
+                                  if not any(r["key"] == f"run.{k}" for r in rows)
+                                  and (not a.key or fnmatch.fnmatch(f"run.{k}", a.key))]
     if a.key:
         rows = [r for r in rows if fnmatch.fnmatch(r["key"], a.key)]
     _emit(env, {"schema_version": 1, "workflow": spec.name, "settings_digest": digest, "rows": rows,
                 "command_limits": command_limits,
-                **({"loop_issue_cap": "none"} if no_cap else {}),
+                **dict.fromkeys(no_cap, "none"),
                 "findings": [{"code": f.code, "message": f.message} for f in findings]})
     return int(ExitCode.USAGE) if findings else 0
 

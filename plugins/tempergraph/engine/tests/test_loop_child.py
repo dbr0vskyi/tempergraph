@@ -537,9 +537,10 @@ def test_sil_ac17_a_retry_past_the_money_cap_is_skipped_and_stays_failed(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC17 (SIL-B25, SRV-B25)
     monkeypatch.setenv("TEMPERGRAPH_LOOP", "detached")
     c = fake_clock(monkeypatch)
-    build_run(tmp_path, "W-4", 2)  # a run cost of 4.0 gives a cap of 1.00 USD: two failed reviews spend all of it
+    build_run(tmp_path, "W-4", 2)  # a given share of 0.25 on a run cost of 4.0 is a cap of 1.00 USD: two failed reviews spend all of it
     ex = standin("claude", judges=[spent(c.now + 3600, 0.5), spent(c.now + 3600, 0.5)])
-    child.process(retry_ticket(tmp_path, "W-4"), registry(ex), MemoryCodeHost())
+    ticket = {**retry_ticket(tmp_path, "W-4"), "limits": {"review_run_share": 0.25}}
+    child.process(ticket, registry(ex), MemoryCodeHost())
     assert len(ex.calls) == 2
     rows = loop_rows(tmp_path, "W-4")
     skipped = [r for r in rows if r["kind"] == "review_skipped"]

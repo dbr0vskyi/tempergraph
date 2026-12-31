@@ -124,13 +124,42 @@ def test_pbd_ac11_sources_open_and_closed_loop_and_others_and_pull_requests_are_
     assert issue_filed["unread"] == []
 
 
-def test_pbd_ac12_five_are_shown_and_all_are_in_related(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pbd_ac12_every_candidate_is_shown_unless_a_limit_is_given(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
     for i in range(7):
         _issue(host, f"p{i}", "c-fixture")
     results, _ = run_one(tmp_path, monkeypatch, host)
+    order = [r for r, _, _ in _related(results)]
+    assert order == [f"#{n}" for n in range(1, 8)]
+    assert [ln.split(" ")[1] for ln in _section(host.issues[-1]["body"])] == order  # seven lines, in the order of `related`
+
+
+def test_pbd_ac12_a_given_limit_shows_that_many_and_related_keeps_all(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    for i in range(7):
+        _issue(host, f"p{i}", "c-fixture")
+    results, _ = run_one(tmp_path, monkeypatch, host, ticket={"limits": {"loop_related_max": 5}})
     assert [r for r, _, _ in _related(results)] == [f"#{n}" for n in range(1, 8)]
     assert len(_section(host.issues[-1]["body"])) == 5 and "#6" not in host.issues[-1]["body"]
+
+
+def test_pbd_ac12_the_dry_run_shows_the_same_lines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    for i in range(7):
+        _issue(host, f"p{i}", "c-fixture")
+    from tempergraph.store.layout import run_dir
+
+    def drafted(ticket: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        results, root = run_one(tmp_path, monkeypatch, host, ticket={"dry_run": True, **ticket})
+        (would,) = [r for r in results if r["op"] == "would_file"]
+        path = run_dir(root, "demo", "F-1") / would["draft"]
+        return would, json.loads(path.read_text(encoding="utf-8"))["body"]
+
+    would, text = drafted({})
+    assert len(would["related"]) == 7 and len(_section(text)) == 7
+    would, text = drafted({"limits": {"loop_related_max": 5}})
+    assert len(would["related"]) == 7 and len(_section(text)) == 5 and "#6" not in text
 
 
 def test_pbd_ac12_a_proposal_is_listed_after_the_issue_that_ties_with_it(

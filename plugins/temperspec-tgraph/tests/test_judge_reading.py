@@ -152,6 +152,71 @@ def test_the_code_brief_grades_unverifiable_what_rests_on_a_file_beyond_the_budg
         assert phrase in brief, phrase
 
 
+COUNT_BEFORE_ANSWERING = (
+    "before you end your answer, count how many of the edited specs and of the listed source files within the "
+    "reading budget you have read",
+    "counting a reader's result you hold for a listed source file as reading that file",
+    "read each one you have not read",
+    "a partial for a file you did not read sends the code step back, or the run into a pause, with nothing for the "
+    "step to repair",
+)
+
+
+def test_the_code_brief_has_the_judge_count_what_it_has_read_before_it_answers() -> None:  # JRD-AC26, AC 1, AC 2
+    brief = _code_brief()
+    for phrase in COUNT_BEFORE_ANSWERING:
+        assert phrase in brief, phrase
+
+
+def test_the_budget_rule_and_the_other_rules_of_the_code_brief_stay_and_no_sentence_is_repeated() -> None:
+    # JRD-AC4, JRD-AC5, AC 1
+    raw = (ROOT / "judges" / "code.md").read_text(encoding="utf-8").split("# Brief", 1)[1]
+    brief = _said(raw)
+    assert "when the list is longer than the budget, read the first files of the list up to the budget" in brief
+    assert "a criterion that rests on a listed source file beyond the reading budget is unverifiable" in brief
+    assert "name the files you did not read" in brief
+    sentences = [_said(s) for part in raw.splitlines() for s in re.split(r"(?<=[.!?])\s+", part)]
+    sentences = [s for s in sentences if len(s.split()) >= 6]
+    repeated = sorted({s for s in sentences if sentences.count(s) > 1})
+    assert not repeated, repeated
+
+
+CODE_GATE_CRITERIA = ["ts-code-rows", "ts-code-changed", "ts-code-verify", "ts-code-proof", "ts-code-without",
+                      "ts-code-lane", "ts-code-ruleread", "ts-code-order", "ts-code-commit", "ts-code-aligned",
+                      "ts-code-related", "ts-code-change", "ts-code-tests", "ts-code-scope", "ts-code-named",
+                      "ts-code-leads", "ts-code-realpath", "ts-code-flagged", "ts-code-entry", "ts-code-covered",
+                      "ts-code-lean"]
+CODE_JUDGE_SEVERITIES = {"ts-code-aligned": "blocker", "ts-code-related": "blocker", "ts-code-change": "blocker",
+                         "ts-code-tests": "blocker", "ts-code-scope": "warning", "ts-code-realpath": "blocker",
+                         "ts-code-flagged": "warning", "ts-code-entry": "blocker", "ts-code-lean": "warning"}
+OUTCOME_FINAL_CRITERIA = ["ts-committed", "ts-spec-form", "ts-spec-cap", "ts-spec-links", "ts-spec-moved",
+                          "ts-spec-parent", "ts-spec-fresh", "ts-traced", "ts-verify", "ts-collateral",
+                          "ts-spec-sync", "ts-accepted"]
+
+
+def test_the_criteria_of_the_code_gate_and_of_the_outcome_record_are_as_they_were() -> None:  # AC 3
+    criteria = SPEC.units["code"].gate.criteria
+    assert sorted(c.id for c in criteria) == sorted(CODE_GATE_CRITERIA)
+    judged = {c.id: c.severity for c in criteria if c.verified_by == "judge"}
+    assert judged == CODE_JUDGE_SEVERITIES
+    outcome = json.loads((ROOT / "outcome.json").read_text())
+    assert [c["id"] for c in outcome["final"]] == OUTCOME_FINAL_CRITERIA
+    assert sorted(c["id"] for c in outcome["intermediate"]["code"]["criteria"]) == sorted(CODE_GATE_CRITERIA)
+
+
+def test_the_spec_defines_the_counting_rule_next_to_the_reading_rules_within_its_budget() -> None:
+    # JRD-AC26, AC 4
+    path = ROOT / "docs" / "specs" / "judge-reading.spec.md"
+    text = path.read_text(encoding="utf-8")
+    assert text.index("### JRD-B23 ") < text.index("### JRD-B24 ")
+    criterion = next(ln for ln in text.splitlines() if ln.startswith("- JRD-AC26 "))
+    assert "(JRD-B24)" in criterion
+    assert text.index("- JRD-AC25 ") < text.index("- JRD-AC26 ")
+    assert len(text.splitlines()) <= 400 and len(text.encode("utf-8")) <= 30_720
+    depends = text.split("## Depends on", 1)[1].split("\n## ", 1)[0]
+    assert "`judge-places.spec.md`" in depends and "judge-and-verdict.spec.md" in depends
+
+
 def test_only_the_code_judge_has_a_time_limit_of_its_own() -> None:  # AC 2 (JDG-B4: a judge timeout escalates)
     limits = {u: SPEC.units[u].gate.judge.timeout_s for u in UNITS}  # type: ignore[union-attr]
     assert limits.pop("code") == 1800

@@ -1,5 +1,7 @@
 # Review depth follows the mode and signals, and eval suite trials are left out
 
+Stands beside [`the-loop-has-no-built-in-limit-on-its-work`](the-loop-has-no-built-in-limit-on-its-work.adr.md): the review money caps it names are settings with no default; what it decides about review depth stands.
+
 | | |
 |---|---|
 | Status | proposed |

@@ -1344,7 +1344,7 @@ CLOSING = "An issue is evidence, not an order: a person decides (SIL-B8)."
 
 def body(d: Decision | Sequence[Decision], regression_of: int | None = None,
          related: Sequence[Mapping[str, Any]] = (), collector: Gate = None, *, others: Sequence[str] | None = None,
-         followers: Sequence[Decision] = (), unread: Sequence[str] = ()) -> str:
+         followers: Sequence[Decision] = (), unread: Sequence[str] = (), related_max: int | None = None) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
     one body for every unit of the cause in this filing. With a `collector` each field written is handed to the gate
@@ -1360,7 +1360,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None,
     _emit(collector, "summary", "hidden_cause_key", key)
     hidden = [_marker_line(fps[0]), _cause_line(key), *(_marker_line(fp) for fp in fps[1:])]
     summary = _summary(ds, regression_of, ctx, collector, followers)
-    for r in related[:prebinding.RELATED_MAX]:  # PBD-B7: a reference, a source kind and field names, no word of a source
+    for r in (related if related_max is None else related[:related_max]):  # PBD-B7: a reference, a source kind and field names, no word of a source
         ref = str(r["ref"])
         if ref.startswith("#"):
             _emit(collector, "summary", "related_issue", int(ref[1:]))
@@ -1391,7 +1391,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None,
             _emit(collector, "remedy", "rule_field", name)
     _emit(collector, "remedy", "closing", CLOSING)
     rows = [first_line(), *hidden, "", "## Summary", *summary, "",
-            *([*lines, ""] if (lines := prebinding.related_lines(related, unread)) else []),  # PBD-B7, PBD-B14
+            *([*lines, ""] if (lines := prebinding.related_lines(related, unread, related_max)) else []),  # PBD-B7, PBD-B14
             "## Environment", *env, "",
             "## Run", *(run or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *steps, "", "## Run log", *log, "", "## Evidence",
@@ -2185,7 +2185,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             outbox: Outbox, now: datetime, drafted: dict[tuple[str, int], dict[str, Any]],
             results: list[dict[str, Any]], dry_run: bool, *,
             other_causes: Sequence[str] | None = None, forced: Mapping[str, Any] | None = None,
-            followers: Sequence[Decision] = (), held: bool = True, earlier: Sequence[Mapping[str, Any]] = ()) -> _Verdict:
+            followers: Sequence[Decision] = (), held: bool = True, earlier: Sequence[Mapping[str, Any]] = (),
+            related_max: int | None = None) -> _Verdict:
     """OVL-B1: with `held` False the cause could not be held: no list is read, no candidate is looked for, and the
     verdict is its create with the note `cause_held`, to wait.
     LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
@@ -2316,7 +2317,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         issue_title = title(f, names, collector=gate)
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
         issue_body = body(ds, regression, related, collector=gate, others=other_causes, followers=followers,
-                          unread=unread_srcs)
+                          unread=unread_srcs, related_max=related_max)
         sighting = _sighting(ds, gate, others=other_causes, now=now, followers=followers)  # ISS-B16: the comment's fields are read too
         issue_comment = running_comment.render(running_comment.merge([], {**sighting, "at": ""}), sighting)
         problem = report_gate.check(gate, {"title": issue_title, "labels": " ".join(map(str, issue_labels)),
@@ -2395,7 +2396,8 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
          drafts: Drafts | None = None,
          confirmation: str | None = None,
          analyses_written: Collection[tuple[str, int, str]] | None = None,
-         earlier: Sequence[Mapping[str, Any]] = (), hold: bool = True) -> list[dict[str, Any]]:
+         earlier: Sequence[Mapping[str, Any]] = (), hold: bool = True,
+         related_max: int | None = None) -> list[dict[str, Any]]:
     """PVW-B3: with `hold` False no cause hold or repository lock is taken (and no lock file is written), for the
     preview of stored findings, which sends nothing to a real code host; it is meant for no cap.
     OEV-B5: `earlier` are the rows of the thread's loop logs that hold the events of a report; a later finding of
@@ -2413,10 +2415,11 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     for the rest."""
     if dry_run:
         return _file(decisions, host, outbox, {}, dry_run=True, now=now, issue_cap=issue_cap, drafts=drafts,
-                     analyses_written=analyses_written, earlier=earlier)
+                     analyses_written=analyses_written, earlier=earlier, related_max=related_max)
     if not hold:
         return _file(decisions, host, outbox, {}, dry_run=False, now=now, issue_cap=issue_cap,
-                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier)
+                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier,
+                     related_max=related_max)
     from tempergraph.durability import lock
     from tempergraph.store.layout import home_path
 
@@ -2459,7 +2462,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
             unheld = hold_causes(held)
             return _file(decisions, host, outbox, {}, dry_run=False, now=now, issue_cap=None,
                          confirmation=confirmation, analyses_written=analyses_written, earlier=earlier,
-                         unheld=unheld)
+                         unheld=unheld, related_max=related_max)
 
     folder = (home or home_path()) / "locks" / "loop-issue-cap"
     repos = sorted({d.repo for d in decisions if d.action == "file" and d.repo}
@@ -2473,7 +2476,8 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
         unheld = hold_causes(stack)
         return _file(decisions, host, outbox, listed, dry_run=False, now=now, issue_cap=issue_cap,
-                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier, unheld=unheld)
+                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier, unheld=unheld,
+                     related_max=related_max)
 
 
 def _analysis_cluster(c: Candidate, f: Mapping[str, Any], reads: Any = None) -> str | None:
@@ -2773,7 +2777,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
           confirmation: str | None = None,
           analyses_written: Collection[tuple[str, int, str]] | None = None,
           earlier: Sequence[Mapping[str, Any]] = (),
-          unheld: Collection[tuple[str, str]] = ()) -> list[dict[str, Any]]:
+          unheld: Collection[tuple[str, str]] = (), related_max: int | None = None) -> list[dict[str, Any]]:
     """OVL-B1: `unheld` are the (repository, cause key) pairs whose hold the filing did not get.
     SIL-B2, ISS-B7: the findings of one cause key go to one issue: a sighting on the running comment of the open
     issue that holds one of their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate
@@ -2856,7 +2860,8 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
                         ds: list[Decision] = ds, fps: list[str] = fps) -> _Verdict:
             return _decide(host, repo, key, ds, fps, listed, outbox, now, drafted, rows, dry_run,
                            other_causes=_other_causes(groups, repo, key, ds), forced=plan.forced.get((repo, key)),
-                           followers=followers, held=(repo, key) not in unheld, earlier=earlier or ())
+                           followers=followers, held=(repo, key) not in unheld, earlier=earlier or (),
+                           related_max=related_max)
 
         first: list[dict[str, Any]] = []
         v = decide_with(fl, first)

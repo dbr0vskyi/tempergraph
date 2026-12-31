@@ -48,6 +48,7 @@ def test_a_record_in_the_rules_form_passes(tmp_path: Path) -> None:  # ts-dis-ad
     assert res.result == "PASS", res.evidence
     assert [f.status for f in _named(res, "ts-dis-adrform")] == ["pass"]
     assert [f.status for f in _named(res, "ts-dis-adrlead")] == ["pass"]
+    assert "bytes within 10,240" in _named(res, "ts-dis-adrlead")[0].message  # DIS-AC7
 
 
 def test_an_incomplete_record_fails_with_each_gap_named(tmp_path: Path) -> None:  # ts-dis-adrform, ts-dis-adrlead
@@ -58,8 +59,9 @@ def test_an_incomplete_record_fails_with_each_gap_named(tmp_path: Path) -> None:
                  "has no `How it works:` line", "does not answer force C1", "does not answer force F1",
                  "does not say what limits it"):
         assert part in said, part
-    assert [f.status for f in _named(res, "ts-dis-adrlead")] == ["maybe"]
-    assert "names nothing observable" in _named(res, "ts-dis-adrlead")[0].message
+    lead = _named(res, "ts-dis-adrlead")
+    assert [f.status for f in lead] == ["maybe", "pass"]  # the lead, then the size line (DIS-AC7)
+    assert "names nothing observable" in lead[0].message
 
 
 def test_a_run_that_writes_no_decision_record_is_not_measured(tmp_path: Path) -> None:  # ts-dis-adrform
@@ -93,7 +95,7 @@ def test_one_option_an_empty_section_and_an_assumption_without_its_cost_fail() -
 def test_a_record_over_about_ten_kilobytes_is_a_lead() -> None:  # ts-dis-adrlead
     big = _good().replace("## Consequences\n", "## Consequences\n\n" + "More detail. " * 900 + "\n")
     fails, leads = specfmt.decision_problems(big)
-    assert fails == [] and any("over about 10 KB" in m for _, m, _ in leads)
+    assert fails == [] and any("over 10,240" in m for _, m, _ in leads)
 
 
 def test_the_rule_template_and_check_name_the_same_sections() -> None:  # ts-dis-adrform

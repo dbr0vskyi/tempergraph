@@ -190,7 +190,8 @@ REPLACE_SEEN: list[str] = [
     *[f"ts-dis-adrform|fail|docs/adr/rec-new.adr.md:1|section `## {s}` is missing" for s in (
         "Current state", "Forces", "Options considered", "Decision rationale", "Consequences", "Risks",
         "Assumptions", "Revisit when")],
-    "ts-dis-adrlead|pass||",
+    f"ts-dis-adrlead|pass|{NEW}|"
+    f"{len(_record('New', 'This replaces [the old one](rec3.adr.md).').encode('utf-8'))} bytes within 10,240",
     "ts-dis-adrspecs|pass||",
     "ts-dis-adrpair|pass||",
     "ts-dis-adrunread|pass||",
@@ -259,6 +260,7 @@ def test_the_check_reads_the_base_of_a_repository_with_the_other_object_format(
 @pytest.mark.parametrize("others", [50, 100, 150])
 def test_cmr_ac2_a_run_that_writes_a_replacing_record_reads_the_base_documents_once(tmp_path: Path, others: int) -> None:
     # CMR-AC2, AC 3: also with a replacing record the run wrote, the count does not follow the repository
+    # DIS-AC7, AC 1, AC 4: the record the run created gives a passing `ts-dis-adrlead` size line (bytes within 10,240)
     work = tmp_path / "w"
     base = _discovery_repo(work, others)
     acc._write(work, NEW, _record("New", "This replaces [the old one](rec3.adr.md)."))

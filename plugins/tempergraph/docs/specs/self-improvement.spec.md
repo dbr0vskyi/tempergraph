@@ -14,6 +14,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `improvement-data.spec.md`: the machines counted across stores (IMD-B1)
 - `loop-cause-identity.spec.md`: the records a count takes for a finding's key ids (CID-B4)
 - `loop-issues.spec.md`: the match of a finding to an issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
+- `loop-limits.spec.md`: the daily limit is a run setting with no default (LLIM-B1)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 - `supervision-cost.spec.md`: SCO
 - `supervision-metrics.spec.md`: SUP-B9
@@ -178,9 +179,10 @@ WHEN the code host refuses or cannot be reached THE loop SHALL keep the payload,
 
 ### SIL-B20 Daily cap
 
-WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` (default 50 USD, [RST-B20](run-settings-and-overrides.spec.md)), counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records and `loop_skipped` with reason `daily_cap`; dev mode skips no judge.
+WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` ([LLIM-B1](loop-limits.spec.md)), where one is given, counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records and `loop_skipped` with reason `daily_cap`; dev mode skips no judge, and a workflow with no `daily_cap_usd` skips none.
 
-- GIVEN stable mode and 50 USD spent today WHEN a run exits THEN records are written and `loop_skipped` says `daily_cap`
+- GIVEN stable mode, `daily_cap_usd` 50 and 50 USD spent today WHEN a run exits THEN records are written and `loop_skipped` says `daily_cap`
+- GIVEN stable mode, no `daily_cap_usd` and 500 USD spent today WHEN a run exits THEN its judges run and no `loop_skipped` says `daily_cap`
 
 ### SIL-B6 Dry run files nothing
 

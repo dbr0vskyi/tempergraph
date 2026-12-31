@@ -170,6 +170,193 @@
       "line": "The code gate now judges a related spec from its whole text, not a cut part, and reads each behaviour the change touches.",
       "group": "Code gate and outcome gate",
       "note": "The brief of the code gate's judge now names the places document that keeps the whole statement of each related spec and tells the judge to open it when the evidence it reads is cut. The judge also reads every behaviour of a related spec that concerns the changed code, not only the behaviours the statement lists."
+    },
+    {
+      "id": "E0.11.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the reading brief tells the session to open each place with the read tool at the lines it cites before it writes its finding, and to copy lines and ids from what it opened",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one brief of the package changes; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "GRB-AC7"
+      ],
+      "line": "A reading now cites only what it opened, at the lines it read.",
+      "group": "Reading a gap",
+      "note": "The brief of a reading session, on its first attempt and on a retry, now tells the session to open each place with the read tool at the lines it cites before it writes its finding, and to copy lines and ids from what it opened, never from a search hit or an earlier attempt, because the check opens every place a finding cites. The step that reads the code says that a search finds a place and the read tool opens it. A retry opens a file listed as not read that exists and cites it."
+    },
+    {
+      "id": "E0.11.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code judge's brief tells it to count the edited specs and the listed source files within the reading budget it has read before it answers, and to read the rest",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one brief and its tests change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "JRD-AC26"
+      ],
+      "line": "The code gate now reads every file its evidence lists within the reading budget before it grades, so none is graded PARTIAL unopened.",
+      "group": "Code gate and outcome gate",
+      "note": "The brief of the code gate's judge now tells the judge to count, before it ends its answer, how many of the edited specs and of the listed source files within the reading budget it has read, and to read each one it has not. A reader's result the judge holds for a listed source file counts as reading that file. A criterion graded PARTIAL for a file the judge did not open sends the code step back, or the run into a pause, with nothing for the step to repair; the count keeps that from happening."
+    },
+    {
+      "id": "E0.11.0-11",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery prompt tells the session that its check preview allows only a few calls, that a call before the hand-off exists is spent on that file alone, that every failing finding of a call is mended before the next, and that after the last call only a finding it listed is mended",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-dis-calls"
+      ],
+      "line": "Discovery now saves its few self-checks for when there is something to check.",
+      "group": "Code gate and outcome gate",
+      "note": "The discovery prompt now tells the session that the engine allows its check preview only a few calls in an attempt. A call made before the hand-off exists lists only the missing hand-off and is spent all the same, so the first call follows the last document and the hand-off. The session mends every failing finding of a call before the next call, and after its last call it edits only to mend a finding that call listed, a mend including what it makes stale in the hand-off, because no call checks any other edit."
+    },
+    {
+      "id": "E0.11.0-12",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the triage prompt tells the session to name what each acceptance criterion needs, search for each need and not only the task's words, open with the read tool each document it lists, decide coverage from the specs it opened with the criterion's own limits, defaults and cases, and name in a gap row only a search it ran",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "TRI-AC1",
+        "TRI-AC2",
+        "TRI-AC3",
+        "TRI-AC4",
+        "TRI-AC5"
+      ],
+      "line": "Triage now finds gaps from what each criterion needs and opens every document it lists.",
+      "group": "Triage",
+      "note": "The triage prompt now tells the session to take the acceptance criteria one at a time and name what each needs of the system, to search the capability list and the spec, decision record, research and plan folders for each need and not only for the words of the task, and to open with the read tool each document it lists, because a line a search printed shows a heading and not what the document states. It then decides for each need whether a spec it opened covers it with the limits, defaults and cases of the criterion the need comes from, and a gap row names only a search the session ran. The criterion `ts-tri-gaps`, the judge's brief and the triage check are unchanged."
+    },
+    {
+      "id": "E0.11.0-13",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery prompt tells the session to reread each behaviour it wrote or edited with its scenarios, acceptance criteria and the purpose of its spec, to replace an example value copied from the task or the reading findings with an invented one on the same side of the rule's boundary, and to keep a value the capability defines",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "DIS-AC1",
+        "DIS-AC2",
+        "DIS-AC3",
+        "DIS-AC4"
+      ],
+      "line": "Discovery now replaces the task's example values in scenarios and keeps the values a capability defines.",
+      "group": "Discovery",
+      "note": "The discovery prompt now tells the session to reread each behaviour it wrote or edited together with its scenarios, its acceptance criteria and the purpose of its spec. A value copied from the task or from the reading findings is replaced with an invented one on the same side of the rule's boundary, because the gate's judge reads a copied value as the task's case and not as the capability's rule. A limit, default, name or fixed wording that is the rule stays as the rule states it. The criteria, the judge's brief and the discovery check are unchanged."
+    },
+    {
+      "id": "E0.11.0-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code prompt and the phase prompt tell the session to start the test that carries a criterion's id at a public entry point that reaches its result, to hand it no input the system derives itself, to give a reason instead only when no entry point reaches the result, and that other tests of the same behaviour may start lower",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts, one spec and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "CRT-AC19"
+      ],
+      "line": "The code and phase sessions now start the test that carries a criterion at a public entry point.",
+      "group": "Code gate and outcome gate",
+      "note": "Step 3 of the code prompt and of the phase prompt now tells the session to start the test that carries a criterion's id at the public entry point that reaches the criterion's result, such as a command, a start or a resume of a run, a request or an exported function of an interface, and to hand it no input the system derives itself. A test that starts below the entry point passes while the entry point is broken, so the session gives a reason instead of such a test only when no public entry point reaches the result. The rule is for the test that carries the id: other tests of the same behaviour may start lower. The code judge is no longer the first to notice a test that starts below the entry point. The criteria, the judge's brief and the code check are unchanged."
+    },
+    {
+      "id": "E0.11.0-15",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code prompt tells the session to make each preview call with the longest timeout the shell tool allows, to make no other call and write no ARTIFACT line while it runs, and to leave a call that ended with no result to the gate",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one spec and one test of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-code-wait"
+      ],
+      "line": "The code step now waits for its check preview in one call instead of polling it.",
+      "group": "Code gate and outcome gate",
+      "note": "Step 9 of the code prompt now tells the session to make each call to the check preview with the longest timeout the shell tool allows, to make no other call and write no ARTIFACT line while that call runs, and to leave a call that ended with no result to the gate without repeating it. A poll shows nothing until the check ends, a repeated call starts the check over, and a line written early claims a result the session does not have. The criteria, the judge's briefs and the checks are unchanged."
+    },
+    {
+      "id": "E0.11.0-16",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery check reports each spec's lines and bytes, each behaviour sentence's characters and each decision record's bytes against their limits, within or over, and the discovery prompt tells the session to spend a call only where it adds a fact",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one check report, one prompt, one spec and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "DIS-AC5",
+        "DIS-AC6",
+        "DIS-AC7",
+        "DIS-AC8",
+        "DIS-AC9"
+      ],
+      "line": "The discovery check now reports every size against its limit, and the session spends a call only where it adds a fact.",
+      "group": "Discovery",
+      "note": "The criteria, the judge briefs and every limit are unchanged."
+    },
+    {
+      "id": "E0.11.0-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the phase step checks each Proves id of its test rows against the row's own file before it marks the rows, writes its test of a phase before any file of a code row, and the phase check's missing-id finding names the row's file and its evidence lists every id a test row lacks",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one check report, specs and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "PHT-AC1",
+        "PHT-AC2",
+        "PHT-AC3",
+        "PHT-AC4",
+        "PHT-AC5",
+        "PHT-AC6"
+      ],
+      "line": "The phase step now checks each proof id of its test rows against the row's file and writes tests before code.",
+      "group": "Code gate and outcome gate",
+      "note": "The phase prompt tells the session to check, before it marks its rows, that each id of a test row's Proves cell is carried by a test of the row's own file, and to write its tests before any file of a code row. The phase check's finding for a missing id names the row's file, and its evidence lists every id a test row lacks. The criteria, the judge briefs and every pass and fail are unchanged."
     }
   ],
   "release": {

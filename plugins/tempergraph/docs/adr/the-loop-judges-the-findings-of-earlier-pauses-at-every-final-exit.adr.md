@@ -1,5 +1,7 @@
 # The loop judges the findings of earlier pauses at every final exit
 
+Stands beside [`the-loop-has-no-built-in-limit-on-its-work`](the-loop-has-no-built-in-limit-on-its-work.adr.md): the daily cap it names as a limit is a setting with no default; what it decides about earlier pauses stands.
+
 ## Context
 
 [The record on a thread that ends without a final exit](a-thread-that-ends-without-a-final-exit-is-handed-to-the-loop.adr.md) gave the loop of a person's stop of a paused thread the findings of the thread's earlier pauses, and left a thread that is resumed after a pause and then finished unchanged, "since no criterion asks for more". This record replaces that last choice.

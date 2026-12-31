@@ -173,14 +173,24 @@ def test_prp_ac17_record_and_file_switch_proposing_off(repo: Path, pkg: Path, mo
 
 # -- the day's limit ---------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize(("mode", "hand"), [("dev", {"daily_cap_usd": 50.0}), ("stable", {})])
-def test_lop_ac2_a_day_without_room_starts_no_proposer(repo: Path, pkg: Path, mode: str, hand: dict[str, Any]) -> None:
-    # LOP-AC2 (LOP-B1), AC 3: a limit in force (a person's setting, or stable mode's default), 46 of 50 USD spent
+@pytest.mark.parametrize("mode", ["dev", "stable"])
+def test_lop_ac2_a_day_without_room_starts_no_proposer(repo: Path, pkg: Path, mode: str) -> None:
+    # LOP-AC2 (LOP-B1), AC 3: a limit in force is one a person gave (here 50 USD, with 5 USD of room needed); 46 spent
     spent(repo, 46.0)
     ex = standin("claude", judges=[friction])
-    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), mode=mode, **hand)
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), mode=mode, daily_cap_usd=50.0,
+                        limits={"loop_min_room_usd": 5.0})
     assert [s for s in skips(recs) if s[0] == "propose"] == [("propose", "daily_cap")]
     assert [c.kind for c in ex.calls if c.kind == "step"] == [] and saved(repo) == []
+
+
+def test_lop_ac2_a_stable_run_with_no_limit_given_starts_the_proposer_after_46_usd(repo: Path, pkg: Path) -> None:
+    # LOP-AC2 (LOP-B1), AC 1: stable mode has no built-in daily limit
+    spent(repo, 46.0)
+    ex = standin("claude", steps=[drafting()], judges=[friction, judged(), friction])
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), mode="stable")
+    assert ("propose", "daily_cap") not in skips(recs)
+    assert [c.kind for c in ex.calls].count("step") == 1 and [p["author"] for p in saved(repo)] == ["loop"]
 
 
 def test_lop_ac2_no_limit_is_in_force_in_dev_mode_with_none_set(repo: Path, pkg: Path) -> None:
@@ -218,8 +228,8 @@ def test_lop_ac2_what_this_loop_child_has_spent_counts_against_the_day(
         return answer('```json\n{"findings": []}\n```', session_id="loop", cost=judge_usd)
 
     ex = standin("claude", steps=[drafting(0.0)], judges=[dear, judged(0.0)])
-    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), daily_cap_usd=50.0)
-    if trial_cap is None:  # 4 USD of the default 50 is left
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), daily_cap_usd=50.0, limits={"loop_min_room_usd": 5.0})
+    if trial_cap is None:  # 4 USD of the given 50 is left, and 5 are needed
         assert skips(recs) == [("propose", "daily_cap")] and saved(repo) == []
         assert [c.kind for c in ex.calls if c.kind == "step"] == []
     else:
@@ -249,9 +259,9 @@ def test_lop_ac4_the_trial_is_capped_at_the_lower_of_the_trial_cap_and_the_day(
 
     monkeypatch.setattr(trl, "trial", trial)
     host = MemoryCodeHost()
-    act(repo, ticket(repo, pkg, autonomy="trial", daily_cap_usd=cap), proposer(step=drafting(0.0),
-                                                                              judges=[judged(0.0)]), host)
-    per = trl.caps(load(pkg), None)[0]
+    per = 200.0  # the trial cap, given
+    act(repo, ticket(repo, pkg, autonomy="trial", daily_cap_usd=cap, limits={"trial_cap_usd": per}),
+        proposer(step=drafting(0.0), judges=[judged(0.0)]), host)
     assert per > 10 and seen == [pytest.approx(left if left is not None else per)]
     assert not host.pulls
 

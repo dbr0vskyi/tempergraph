@@ -232,12 +232,21 @@ CATALOG: dict[str, Entry] = {
     "self_check_defer_share": Entry(RUN, _float(0, 1), 0.8),
     "run_cost_cap_usd": Entry(RUN, _float(0)),
     # the loop's budget per day: its own proposals and trials in every mode, its judges and reviews in stable mode
-    "daily_cap_usd": Entry(RUN, _float(0)),  # (SIL-B20, LOP-B1)
+    "daily_cap_usd": Entry(RUN, _float(0, open_lo=False)),  # (SIL-B20, LOP-B1, LLIM-B1): a given 0 leaves no room
     "loop_model": Entry(RUN, _alias, "medium"),  # the alias of the loop's own sessions (SIL-B11)
     # an operator's hold: lowers the loop's autonomy, read again at each final exit, no default (PRP-B31)
     "loop_autonomy": Entry(RUN, _choice("record", "file", "propose", "trial")),
     # new loop issues per repository and UTC day; no default: no cap is in force while no layer sets it (ICAP-B1)
     "loop_issue_cap": Entry(RUN, _int(0, 50)),
+    # the loop's other limits: none has a value until a layer gives one (LLIM-B1); a given 0 is kept as given
+    "loop_min_room_usd": Entry(RUN, _float(0, open_lo=False)),
+    "analysis_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "trial_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "monthly_trial_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "review_run_cap_usd": Entry(RUN, _float(0, open_lo=False)),
+    "review_run_share": Entry(RUN, _float(0, 1, open_lo=False)),
+    "review_max_sessions": Entry(RUN, _int(0, 1_000_000)),
+    "loop_related_max": Entry(RUN, _int(0, 1_000_000)),
     "loop_effort": Entry(RUN, _choice("low", "medium", "high", "xhigh", "max"), "max"),  # their effort (SIL-B17)
     "auto_reopen": Entry(RUN, _int(0, 10), 0),
     "workspace": Entry(RUN, _choice("auto", "in_place", "worktree"), "auto"),
@@ -712,11 +721,50 @@ def package_cap(spec: WorkflowSpec) -> int | None:
     return None
 
 
+LIMIT_KEYS = ("loop_min_room_usd", "analysis_cap_usd", "trial_cap_usd", "monthly_trial_cap_usd",
+              "review_run_cap_usd", "review_run_share", "review_max_sessions", "loop_related_max")
+LOOP_LIMIT_KEYS = ("daily_cap_usd", *LIMIT_KEYS)  # the nine caps; `daily_cap_usd` is a workflow field
+
+
+def package_limit(key: str, value: Any) -> float:
+    """LLIM-B1, LLIM-B3: a package's declared value of a limit key, taken by its type and never converted from text:
+    a JSON number in the key's range. Raises SettingError for any other value, text included."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SettingError("setting_value", f"{value!r} is not a number")
+    got: float = CATALOG[key].check(value)
+    return got
+
+
+def package_limits(spec: WorkflowSpec) -> dict[str, float]:
+    """LLIM-B3: the eight keys of the package's `improvement` object that LLIM-B1 allows, by type; any other value, a
+    missing file or a file that cannot be read declares nothing."""
+    root = getattr(spec, "package_root", None)
+    if root is None:
+        return {}
+    try:
+        block = json.loads((Path(root) / "tempergraph.json").read_text(encoding="utf-8"))["improvement"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    if not isinstance(block, dict):
+        return {}
+    out: dict[str, float] = {}
+    for key in LIMIT_KEYS:
+        if key in block:
+            try:
+                out[key] = package_limit(key, block[key])
+            except SettingError:
+                continue
+    return out
+
+
 def _package_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:
+    layer: dict[str, dict[str, Any]] = {}
     cap = package_cap(spec)
-    if cap is None:
-        return {"package": {}}
-    return {"package": {"run.loop_issue_cap": {"value": cap, "ref": "improvement.issue_cap"}}}
+    if cap is not None:
+        layer["run.loop_issue_cap"] = {"value": cap, "ref": "improvement.issue_cap"}
+    for key, value in package_limits(spec).items():
+        layer[f"run.{key}"] = {"value": value, "ref": f"improvement.{key}"}
+    return {"package": layer}
 
 
 def _workflow_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:

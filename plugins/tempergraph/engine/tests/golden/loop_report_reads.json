@@ -63,11 +63,19 @@
         "not_derived": "issue and pull request states are not read from the code host in release 1"
       },
       "loop_spend": {
-        "children": {
+        "judges": {
           "reported": 0.0,
           "estimated": 0.0
         },
-        "proposer": {
+        "reviews": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "analyses": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposals": {
           "reported": 0.0,
           "estimated": 0.0
         },
@@ -220,11 +228,19 @@
         "not_derived": "issue and pull request states are not read from the code host in release 1"
       },
       "loop_spend": {
-        "children": {
+        "judges": {
           "reported": 0.0,
           "estimated": 0.0
         },
-        "proposer": {
+        "reviews": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "analyses": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposals": {
           "reported": 0.0,
           "estimated": 0.0
         },
@@ -377,11 +393,19 @@
         "not_derived": "issue and pull request states are not read from the code host in release 1"
       },
       "loop_spend": {
-        "children": {
+        "judges": {
           "reported": 0.0,
           "estimated": 0.0
         },
-        "proposer": {
+        "reviews": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "analyses": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposals": {
           "reported": 0.0,
           "estimated": 0.0
         },
@@ -625,54 +649,66 @@
   "params": [
     {
       "name": "cost.window_days",
+      "kind": "threshold",
+      "why": "days of runs the cost rules look back over",
       "value": 30,
       "provenance": "default_no_data",
       "source": "release 1 default"
     },
     {
       "name": "proposals.label_value",
+      "kind": "threshold",
+      "why": "the weight a person's label gives a cause when proposals are ordered",
       "value": 5,
       "provenance": "default_no_data",
       "source": "PRP-B12"
     },
     {
-      "name": "stable.daily_cap_usd",
-      "value": 50,
-      "provenance": "default_no_data",
+      "name": "daily_cap_usd",
+      "kind": "cap",
+      "why": "a person's bound on the loop's spend in one day; none unless given",
       "source": "SIL-B19, SIL-B20"
     },
     {
-      "name": "trial.cap_usd",
-      "value": 200,
-      "provenance": "default_no_data",
+      "name": "trial_cap_usd",
+      "kind": "cap",
+      "why": "a person's bound on what one trial may cost; none unless given",
       "source": "PRP-B7"
     },
     {
-      "name": "trial.monthly_cap_usd",
-      "value": 500,
-      "provenance": "default_no_data",
-      "source": "PRP-B11, release 1 default"
+      "name": "monthly_trial_cap_usd",
+      "kind": "cap",
+      "why": "a person's bound on what trials may cost in a month; none unless given",
+      "source": "PRP-B11"
     },
     {
       "name": "reliability.min_labels",
+      "kind": "threshold",
+      "why": "labels a gate needs before its reliability is graded",
       "value": 20,
       "provenance": "default_no_data",
       "source": "FBK-B11, FBK-B12"
     },
     {
       "name": "rate.min_runs",
+      "kind": "threshold",
+      "why": "runs a cluster needs before its rate is not marked too few",
       "value": 10,
       "provenance": "default_no_data",
       "source": "CRV-B7"
     },
     {
       "name": "effect.window_runs",
+      "kind": "threshold",
+      "why": "runs after a fix that decide whether a finding is seen again",
       "value": 10,
       "provenance": "default_no_data",
       "source": "IMD-B25"
     },
     {
       "name": "defects.agent_may_file",
+      "kind": "threshold",
+      "why": "1 lets an agent file a defect record, 0 only a person",
       "value": 1,
       "provenance": "owner_decision",
       "source": "PPD-B21"

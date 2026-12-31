@@ -1,5 +1,7 @@
 # The first release is simple, trusted workflows on one machine, with their creation and full observability
 
+Stands beside [`the-loop-has-no-built-in-limit-on-its-work`](the-loop-has-no-built-in-limit-on-its-work.adr.md): the daily and trial caps it names as a mitigation are settings with no default; the scope of the first release stands.
+
 | | |
 |---|---|
 | Status | proposed |

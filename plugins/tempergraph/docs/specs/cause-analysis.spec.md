@@ -8,18 +8,20 @@ A cluster of findings says that something repeats, not why. A cause analysis ask
 
 - `contracts.spec.md`: tool capabilities (CON-B11); exit codes (CON-B13)
 - `gate-judgement-files.spec.md`: the judgement files a criterion cause offers the session (GJF-B6)
-- `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `improvement-proposals.spec.md`: clusters and the backlog (PRP-B12); engine side (PRP-B10); change classes (PRP-B14); the digest of a package (PRP-B16); show a record (PRP-B22); the operator's setting that lowers the autonomy (PRP-B31)
 - `loop-filing-state.spec.md`: the dry run setting (LFS-B1)
+- `loop-limits.spec.md`: the analysis cap is a run setting with no default (LLIM-B1)
 - `proposal-case-isolation.spec.md`: the files of `evals/` the session is not given (PCI-B5)
 - `proposal-literal-check.spec.md`: literals and request words (PLC-B1)
 - `security.spec.md`: readers of review evidence (SEC-B10)
 - `self-improvement.spec.md`: the loop's alias and effort (SIL-B17)
 - `session-contract.spec.md`: the confidence scale (SSN-B8)
 - `session-review.spec.md`: kept review observations (SRV-B10); the re-ask of a reply that cannot be read (SRV-B20); the class of a failed session (SRV-B29)
+- `cause-analysis-diagnosis.spec.md`: the reason of an unreadable reply and the second session that a repeating reason skips (CAD-B4, CAD-B5); the author of a record (CAD-B7)
 
 ## Does not own
 
+- The reason an unreadable reply is refused for, the second session that a repeating reason skips, the author a caller gives and the count of analyses by cause kind: `cause-analysis-diagnosis.spec.md`
 - Which clusters exist, how they are ranked and listed, and the change classes: `improvement-proposals.spec.md`
 - What a literal is and what request words are: `proposal-literal-check.spec.md`
 - Drafting, trialling and opening a change that a cause points at: `improvement-proposals.spec.md`
@@ -28,7 +30,7 @@ A cluster of findings says that something repeats, not why. A cause analysis ask
 
 ## Behaviours
 
-### CAN-B1 A person starts an analysis
+### CAN-B1 A call starts an analysis
 
 WHEN `improve analyse <workflow> <cluster> [--executor <name>] [--json]` runs on a cluster of the workflow's backlog THE engine SHALL run a model session on the cluster, on the executor `--executor` names or else the workflow's default and on the loop's alias and effort ([SIL-B17](self-improvement.spec.md)), and write one record of the result.
 
@@ -143,7 +145,7 @@ WHEN a reply says that no cause was found THE engine SHALL record the state `no_
 
 ### CAN-B16 A reply that cannot be read is re-asked once
 
-WHEN a session's reply holds no fenced JSON block that the engine can read as an analysis (CAN-B29, CAN-B18, CAN-B32) or as no cause found THE engine SHALL re-ask once, in a new session ([SRV-B20](session-review.spec.md)), and when that reply cannot be read either, record `refused` with `unparsed`.
+WHEN a session's reply holds no fenced JSON block that the engine can read as an analysis (CAN-B29, CAN-B18, CAN-B32) or as no cause found THE engine SHALL re-ask once, in a new session ([SRV-B20](session-review.spec.md)), unless [CAD-B5](cause-analysis-diagnosis.spec.md) starts none, and when that reply cannot be read either, record `refused` with `unparsed`.
 
 - GIVEN a first reply with no block and a second with a valid one WHEN the verb ends THEN the record is `recorded` and `spend` counts two sessions
 - GIVEN two replies with no block WHEN the verb ends THEN the record is `refused` with `unparsed`
@@ -152,7 +154,7 @@ WHEN a session's reply holds no fenced JSON block that the engine can read as an
 
 WHEN an analysis ends in any state THE engine SHALL write `improve/analyses/<analysis_id>.json` under the state root with the fields `analysis_id`, `workflow`, `cluster_id`, `base_version`, `author`, `at`, `state`, `refusal` and `spend`, `state` being `recorded`, `no_cause_found` or `refused` and `refusal` null unless the state is `refused`.
 
-- GIVEN a refused analysis WHEN it ends THEN its record holds the cluster's id, the workflow's version, `author` `person`, the time it was written, `state` `refused`, the refusal and `spend`
+- GIVEN a refused analysis WHEN it ends THEN its record holds the cluster's id, the workflow's version, the author ([CAD-B7](cause-analysis-diagnosis.spec.md)), the time it was written, `state` `refused`, the refusal and `spend`
 - GIVEN an analysis that is not refused WHEN it ends THEN its record holds `refusal` null
 
 ### CAN-B29 A recorded analysis holds the cause
@@ -240,9 +242,10 @@ WHEN `improve show <id>` is given the `analysis_id` of a record THE engine SHALL
 
 ### CAN-B24 The backlog names each cluster's newest analysis
 
-WHEN `improve backlog --json` lists a cluster THE engine SHALL give it `analysis`, an object holding the `analysis_id` and the `state` of its newest analysis record, the one with the latest `at` and, when equal, the greater `analysis_id`, or null when it has none.
+WHEN `improve backlog` lists a cluster THE engine SHALL show its newest analysis record, the one with the latest `at` and, when equal, the greater `analysis_id`: with `--json` as `analysis`, an object holding the `analysis_id`, the `state`, the `refusal` and the `reason` ([CAD-B4](cause-analysis-diagnosis.spec.md)), each null where the record holds none, or null with no record; in text, on the cluster's line, its state, refusal and reason.
 
 - GIVEN a cluster with a `recorded` record and a later `refused` one WHEN the backlog is listed THEN its `analysis` names the `refused` record
+- GIVEN a cluster whose newest record is refused `unparsed` with the reason `pair` WHEN the backlog is listed THEN its `analysis` holds `refusal` `unparsed` and `reason` `pair`, and its line in text names `refused`, `unparsed` and `pair`
 - GIVEN a cluster with no analysis record WHEN the backlog is listed THEN its `analysis` is null
 
 ### CAN-B25 The spend is on the record
@@ -254,34 +257,35 @@ WHEN an analysis ends in any state THE engine SHALL record in `spend` the number
 
 ### CAN-B26 The cap limits the sessions of a verb
 
-WHEN a session of `improve analyse` is about to start THE engine SHALL give it as its spend limit what `analysis.cap_usd` ([IMD-B23](improvement-data.spec.md); provenance `default_no_data`) leaves after the verb's earlier sessions.
+WHEN a session of `improve analyse` is about to start THE engine SHALL give it as its spend limit what `analysis_cap_usd` ([LLIM-B1](loop-limits.spec.md)) leaves after the verb's earlier sessions, where one is given, and give it no spend limit where none is.
 
 - GIVEN a cap of 1.00 USD and no earlier session WHEN the first session is about to start THEN its spend limit is 1.00 USD
 - GIVEN a cap of 1.00 USD and a first session that reported 0.60 USD WHEN a second session is about to start THEN its spend limit is 0.40 USD
+- GIVEN no `analysis_cap_usd` WHEN a session is about to start THEN it has no spend limit
 
 ### CAN-B31 A spent cap starts no session
 
-WHEN a session of `improve analyse` is about to start after an earlier session of the verb and `analysis.cap_usd` leaves nothing THE engine SHALL start none and record `refused` with `session_failed` and `error_class` `cap_reached`.
+WHEN a session of `improve analyse` is about to start after an earlier session of the verb and a given `analysis_cap_usd` leaves nothing THE engine SHALL start none and record `refused` with `session_failed` and `error_class` `cap_reached`.
 
 - GIVEN a first reply that cannot be read, from a session that reported the whole cap WHEN a re-ask would follow THEN none starts and the record is `refused` with `session_failed` and `error_class` `cap_reached`
 
 ### CAN-B27 A session that gives no reply
 
-WHEN a session ends without a reply, whether it failed, timed out, stalled, reached its spend limit or met a spent usage allowance, THE engine SHALL record `refused` with `session_failed` and an `error_class`, the class words of [SRV-B29](session-review.spec.md), and ask no second time.
+WHEN a session ends in failure without a reply, whether it failed, timed out, stalled, reached its spend limit or met a spent usage allowance, THE engine SHALL record `refused` with `session_failed` and an `error_class`, the class words of [SRV-B29](session-review.spec.md), and ask no second time.
 
 - GIVEN a session that times out WHEN the verb ends THEN the record is `refused` with `session_failed` and `error_class` `timed_out`, and no second session started
 - GIVEN a session that reached its spend limit WHEN the verb ends THEN `error_class` is `cap_reached`
 
 ### CAN-B28 A zero cap refuses first
 
-WHEN `analysis.cap_usd` is zero THE engine SHALL exit 2 before any session, spending nothing and writing nothing.
+WHEN `analysis_cap_usd` is given as zero THE engine SHALL exit 2 before any session, spending nothing and writing nothing.
 
-- GIVEN `analysis.cap_usd` of zero WHEN `improve analyse` runs on a listed cluster THEN it exits 2, no session starts and the state root is unchanged
+- GIVEN `analysis_cap_usd` of zero WHEN `improve analyse` runs on a listed cluster THEN it exits 2, no session starts and the state root is unchanged
 
 ## Acceptance criteria
 
 - CAN-AC1 (CAN-B1, CAN-B2, CAN-B4): A fixture cluster analysed with a scripted executor writes one record under `improve/analyses/`, `--json` prints that record, a second run writes a second record with another `analysis_id`, and `improve --help` names `analyse`
-- CAN-AC2 (CAN-B3, CAN-B28): An id that no fixture cluster has, and a run with `analysis.cap_usd` at zero, each exit 2 with no session started and the state root unchanged, the first with a message that names the cluster and `improve backlog`
+- CAN-AC2 (CAN-B3, CAN-B28): An id that no fixture cluster has, and a run with `analysis_cap_usd` given as zero, each exit 2 with no session started and the state root unchanged, the first with a message that names the cluster and `improve backlog`
 - CAN-AC3 (CAN-B5, CAN-B6, CAN-B30): The request a scripted session receives names the tools `read`, `search` and `list` and no other; a session scripted to rewrite a package file gives `refused` with `changed_package` and leaves the file as it was, one scripted to create a file leaves none, and the package's digest after each of them equals its digest before
 - CAN-AC4 (CAN-B7): The prompt a scripted session receives names each member finding and each member run of a fixture cluster of three runs and holds the unit's kept observation datamarked and none of another unit
 - CAN-AC5 (CAN-B8, CAN-B9): A fixture reply that cites a fingerprint of another cluster, a run that is no member and a line past the end of a file is `refused` with `citation_missing` and `missing[]` holds exactly those ids, while a reply that cites a member finding, a member run and the last line of a file is not refused
@@ -291,8 +295,8 @@ WHEN `analysis.cap_usd` is zero THE engine SHALL exit 2 before any session, spen
 - CAN-AC9 (CAN-B17, CAN-B29, CAN-B18): A fixture cluster of three runs whose findings share one planted cause, with a valid reply that names the planted file as its place, gives a `recorded` record with every field of CAN-B17 and CAN-B29, a refused record holds the fields of CAN-B17 with `refusal` set, and a place and remedy class that CAN-B18 does not pair give no `recorded` record
 - CAN-AC10 (CAN-B19, CAN-B20): An engine-side fixture cluster is analysed and a reply with place `engine` is `recorded`; a `file:` id of an existing line of the engine's source holds for it and fails for a workflow-side cluster; no file of the engine's source changes
 - CAN-AC11 (CAN-B21, CAN-B22): A fixture analysis against a code host that records its calls leaves it none, and gives the same state, cause, place, remedy class, evidence and candidates with the autonomy unlowered, with `record` set by `TEMPERGRAPH_AUTONOMY` or `loop_autonomy` and with `loop_dry_run` true, and every file new or changed in the state root lies under `improve/analyses/`
-- CAN-AC12 (CAN-B23, CAN-B24): `improve show` prints a fixture analysis record by its id and writes nothing, and `improve backlog --json` gives each fixture cluster the id and state of its newest analysis record, or null
-- CAN-AC13 (CAN-B25, CAN-B26, CAN-B31, CAN-B27): A fixture session that reported 0.20 USD leaves one session and 0.20 USD reported in `spend`; a second session's spend limit is what `analysis.cap_usd` leaves after the first, and none starts when nothing is left; a session that times out gives `refused` with `session_failed` and `error_class` `timed_out` and no second session
+- CAN-AC12 (CAN-B23, CAN-B24): `improve show` prints a fixture analysis record by its id and writes nothing, and `improve backlog --json` gives each fixture cluster the id, state, refusal and reason of its newest analysis record, or null, and the text backlog names its state, refusal and reason
+- CAN-AC13 (CAN-B25, CAN-B26, CAN-B31, CAN-B27): A fixture session that reported 0.20 USD leaves one session and 0.20 USD reported in `spend`; a second session's spend limit is what a given `analysis_cap_usd` leaves after the first, and none starts when nothing is left, and with none given a session has no spend limit; a session that times out gives `refused` with `session_failed` and `error_class` `timed_out` and no second session
 - CAN-AC14 (CAN-B7): A fixture cluster whose cause is `judge_blocked:c1` at unit `a`, with member runs that kept blocking judgements of `c1` and of `c2` at `a`, gives a prompt that holds the index line of each judgement file at `a` that holds `c1` and none of a file that holds only `c2`, and a fixture cluster whose cause names no criterion gives a prompt with no such line
 - CAN-AC15 (CAN-B29, CAN-B32, CAN-B33, CAN-B34): Fixture replies with two valid sub-causes and with none are `recorded` with `sub_causes[]` of two entries in the order given and with `sub_causes[]` empty; a share written `28.0` or `12.5` is recorded as 28 or 13 with no second session; a share of 0, of 100.5, one that is not a number and place `request` with remedy class `prompt` in a sub-cause each cannot be read as an analysis; four sub-causes are `refused` with `sub_causes`; sub-causes that cite another cluster's fingerprint, leave the package folder and hold a ticket id are `refused` with `citation_missing` (that id in `missing[]`), `outside_package` and `literal` in turn
 - CAN-AC16 (CAN-B10, CAN-B14, CAN-B35): A fixture reply whose sub-cause cites no `run:` id is `refused` with `uncited`; shares are `refused` with `shares` at 29 for 11 of 40 member runs, at 14 for 5 of 38 and at a sum of 102, and not at 28, 13 and a sum of 101; a reply with a share above what its cited runs allow and a candidate file outside the package folder is `refused` with `shares`, the first in the order of CAN-B14

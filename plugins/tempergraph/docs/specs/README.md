@@ -153,11 +153,13 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it.
 - [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package since the registry's previous version: change-note entries, outcome revision notes and unreadable note files.
 - [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host, the filing outbox and the verb that delivers it.
+- [loop-limits.spec.md](loop-limits.spec.md) LLIM: the loop's money and count caps are run settings with no value of their own, how one is given and shown, the loop's spend by kind of work, and the kind of each printed parameter.
 - [loop-cost-rules.spec.md](loop-cost-rules.spec.md) LCR: the cost lens in the loop child: the rules over a version's last runs (first-attempt share, a quiet judge, first-try check failures), their findings and how they file.
 - [route-arm-share.spec.md](route-arm-share.spec.md) RAS: how often each arm of a route is taken per workflow version, in `report`, and the loop's finding for an arm that is rarely reached.
 - [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records it leaves, and the verb that lists them.
 - [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: a scrubbed view of the run's request, outcome, standards, prompts, criteria and diff.
 - [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names a cluster's cause, every citation is checked without a model, and a local record keeps it.
+- [cause-analysis-diagnosis.spec.md](cause-analysis-diagnosis.spec.md) CAD: the closed reason an unreadable reply is refused for, the second session that a repeating reason skips, the author a caller gives a record, and the verb that counts a workflow's analyses by cause kind and reason.
 - [gate-judgement-files.spec.md](gate-judgement-files.spec.md) GJF: judgement files.
 - [proposer-brief.spec.md](proposer-brief.spec.md) PBR: the proposer's brief.
 - [engine-workflow-boundary.spec.md](engine-workflow-boundary.spec.md) EWB: what the engine may know of a workflow package, the identifiers it holds none of, and the approaches it follows and avoids when a workflow asks for a change.

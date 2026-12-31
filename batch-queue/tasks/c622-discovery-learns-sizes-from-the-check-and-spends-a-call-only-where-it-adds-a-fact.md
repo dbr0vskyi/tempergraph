@@ -1,0 +1,32 @@
+The discovery check reports the measured size of every document the session wrote against its limit, passing or not, and the discovery prompt tells the session to spend a call only where it adds a fact (one needed range per read, the changes it knows for a file in one edit, sizes left to the check that reports them), so that sessions stop probing sizes with chains of searches and trimming through long runs of one-line edits (issues: #622; loop analysis 407af1298eb1, loop proposal 613b4237f22c)
+
+Ready (2026-12-30), small, one run, target 15 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
+
+Start note (operator, 2026-12-30; written by an agent, no decision of the owner is quoted except: this stream fixes the issues the improvement loop filed, with the loop drafting each fix, so that the loop's value can be measured; and the owner's rule that checks and judges complement each other and that an artifact may be reshaped to move work to cheap checks). The cause comes from the loop's analysis `407af1298eb1` of cluster `ed62fd8ebd184875` (cause `review_repeat:tool_thrash` on the discovery unit, base version 0.11.0): place `workflow/temperspec/checks.py`, class `check`, confidence 0.7. The discovery session is held to limits it cannot measure (a spec's bytes and lines, a behaviour sentence's length, a decision record's size): its tools are read, search, list, edit and write, its one shell runs only the limited check preview, and neither the capability list nor the preview's passing budget line prints a size, so it estimates sizes with chains of near-identical regex search probes after each edit and trims overshoot through long runs of one-line edits. The change was drafted by the loop as a prompt change only: proposal `613b4237f22c`, branch `improve/613b4237f22c` (made from this run's base), three insertions in `prompts/discovery.md`. Its rule, as the loop wrote it: "Every call replays the whole context, so a session spends one only where it adds a fact: it reads a file by one needed range rather than in adjacent slices, makes the changes it knows for a file in one edit, and leaves measuring a limit to the check that reports it." Take the drafted prompt change as part of the change; its last clause holds only if the check reports the sizes, which the analysis names as the place of the cause. Spec first (`discovery.spec.md` and the spec that owns the discovery check). If a criterion conflicts with an accepted decision record, the run stops and asks, naming the record. No other stop is expected.
+
+Operator's additions to the loop's draft (recorded as gaps of the loop): criterion 1 (the check reports the sizes; the draft tells the session to leave measuring to a check that, per the loop's own analysis, does not report them) and criterion 4 (a spec behaviour and a test that pin the prompt's rule; the draft has none).
+
+Known to bear on it, read before the plan: issue #622 with its comments; the proposal's patch (`git diff dbr0vskyi/trunk improve/613b4237f22c -- plugins/temperspec-tgraph`); `prompts/discovery.md` whole (steps 6 to 11; step 11 holds the rules landed for #494 on the preview's few calls, and step 7 the rules landed for #410); `workflow/temperspec/checks.py` (the discovery check: how it measures each spec's bytes and lines, a behaviour sentence's length and a decision record's size, and what its budget line prints when they pass); the specs that state those limits (`docs/specs/discovery.spec.md`, the spec budget and spec craft specs); the tests of the discovery check and of the prompt.
+
+## Acceptance criteria
+
+1. The discovery check's result names, for every spec, decision record and behaviour sentence the session wrote or edited, its measured size against its limit, in the same line form whether the size passes or fails, so a preview call shows every size the gate will hold the session to. No limit changes and no new failure is added.
+2. Step 6 or the step that writes the documents tells the session to read a file by the one range it needs rather than in adjacent slices, to make the changes it knows for a file in one edit, and to leave measuring a limit to the check, which reports every size, with the reason (every call replays the whole context, so a call that adds no fact costs as much as one that does).
+3. Step 11's rules landed for #494 (the preview's few calls, no call before the hand-off exists, every failing finding mended before the next call, after the last call only what it listed is mended) and step 7's rules landed for #410 stay true; no sentence is repeated and no step is contradicted.
+4. The prompt's rule and the check's report are each stated as a spec behaviour with an acceptance criterion; a test fails when the prompt drops one of its phrases, and a fixture shows a passing size reported in the check's result.
+5. No criterion of `outcome.json` and no judge brief changes.
+6. Every changed behaviour has a spec behaviour with an acceptance criterion a test can decide; ids are numbered on with each spec's own prefix and each spec keeps its layout; each spec stays within 30,720 bytes and 400 lines.
+
+The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
+
+Version and notes: the integration branch holds the unreleased package version 0.11.0; one note in `plugins/temperspec-tgraph/changes/0.11.0.json`, next free id read at the run's base, written for a user: the discovery check now shows every document's size against its limit, so sessions stop probing sizes; its `line` within 25 words and 200 characters. The package's stamp and generated files are renewed by the repository's declared regeneration if they change.
+
+Verify: the repository's declared commands for this package (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
+
+## Out of scope
+
+The limits themselves; the engine's preview and its number of calls; other units' prompts; a trial of the proposal; recording the fix (`improve fix`, the operator's, after the landing).
+
+Likely files: `workflow/temperspec/checks.py`, `prompts/discovery.md`, `docs/specs/discovery.spec.md` and the spec owning the discovery check, the tests of the check and the prompt, one change note, the stamp files.
+
+Must not run beside: a run that edits `prompts/discovery.md` or the discovery check in `workflow/temperspec/checks.py` of this package.

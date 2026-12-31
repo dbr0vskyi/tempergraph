@@ -384,15 +384,23 @@ def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
     found = [_find("fail", criterion, p, "the hand-off lists this spec but the file does not exist",
                    "write the spec or drop it from the list") for p in gone]
     over: list[CheckFinding] = []
+    within: list[CheckFinding] = []
     index = _definitions(ctx, have) if have else {}
     for path in have:
         # An id a split moved is defined in another file; the parser reads it there, whatever the run's history.
         elsewhere = {i: [f for f in files if f != path] for i, files in index.items() if any(f != path for f in files)}
         spec = fmt.parse_spec(_read_path(ctx, path) or "", elsewhere)
         if budget_criterion:
-            figures = _over_budget(ctx, path, spec.lines)
-            if figures:
-                over.append(_find("fail", budget_criterion, path, "; ".join(figures), "split the spec by capability"))
+            try:
+                size = (Path(ctx.workdir) / path).stat().st_size
+            except OSError:
+                size = 0
+            said = (f"{fmt.size_line(spec.lines, 'lines', fmt.SPEC_CAP_LINES)}; "
+                    f"{fmt.size_line(size, 'bytes', fmt.SPEC_CAP_BYTES)}")
+            if spec.lines > fmt.SPEC_CAP_LINES or size > fmt.SPEC_CAP_BYTES:
+                over.append(_find("fail", budget_criterion, path, said, "split the spec by capability"))
+            else:
+                within.append(_find("pass", budget_criterion, path, said))
         elif spec.lines > fmt.SPEC_CAP_LINES:
             over.append(_find("fail", cap_criterion or criterion, path,
                               f"{spec.lines} lines, over the cap of {fmt.SPEC_CAP_LINES}",
@@ -404,8 +412,7 @@ def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
     if not any(f.status == "fail" for f in found):
         found.append(_ok(criterion) if have else _find("n_a", criterion, message="the run edited no spec"))
     if budget_criterion:
-        found += over or ([_ok(budget_criterion)] if have else [
-            _find("n_a", budget_criterion, message="the run edited no spec")])
+        found += (over + within) or [_find("n_a", budget_criterion, message="the run edited no spec")]
     elif cap_criterion:
         found += over or [_ok(cap_criterion)]
     else:
@@ -1288,7 +1295,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _links(ctx, "ts-dis-links")
     specs, _ = _edited_specs(ctx)
     found = _passes_after_failures(found + _ownership(ctx, specs, "ts-dis-form", "ts-dis-depends"), "ts-dis-form")
-    found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording")
+    found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording", sizes=True)
     found += _spec_names(ctx, specs, "ts-dis-specname")
     found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody")
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
@@ -1527,6 +1534,7 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[Check
               "renamed it", FIX_BODY) for p in records if p not in have and p in accepted]
     form: list[CheckFinding] = []
     leads: list[CheckFinding] = []
+    sizes: list[CheckFinding] = []
     read = 0
     for path, text in texts:
         if path in accepted:
@@ -1540,11 +1548,14 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[Check
         fails, said = fmt.decision_problems(text)
         form += [_find("fail", form_id, f"{path}:{n}", msg, fix) for n, msg, fix in fails[:LITERAL_MAX]]
         leads += [_find("maybe", lead_id, f"{path}:{n}", msg, fix) for n, msg, fix in said[:LITERAL_MAX]]
+        size = len(text.encode("utf-8"))
+        if size <= fmt.DECISION_CAP_BYTES:  # an over-size record's size is the lead `decision_problems` gave
+            sizes.append(_find("pass", lead_id, path, fmt.size_line(size, "bytes", fmt.DECISION_CAP_BYTES)))
     out: list[CheckFinding] = []
     out += (body or [_ok(body_id)]) if accepted else [
         _find("n_a", body_id, message="the step changed no decision record the base commit holds as accepted")]
     if read:
-        out += (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
+        out += (form or [_ok(form_id)]) + leads + sizes
     else:
         out += [_find("n_a", c, message="the step created or changed no decision record") for c in (form_id, lead_id)]
     return out
@@ -1915,7 +1926,8 @@ def _added_lines_read(ctx: Any, path: str, reuse: bool) -> list[tuple[int, str]]
     return list(enumerate((_read_path(ctx, path) or "").splitlines(), start=1))
 
 
-def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording_id: str) -> list[CheckFinding]:
+def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording_id: str,
+             sizes: bool = False) -> list[CheckFinding]:
     """The spec rule's `General rules, not cases` and the wording of a behaviour, on the lines a step added to
     `specs`. `named_id`: no line names a workflow package or its workflow outside that package (a failure).
     `literal_id`: lines that narrate a change or cite an issue or the task (leads). `wording_id`: a behaviour sentence
@@ -1929,6 +1941,8 @@ def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording
     named: list[CheckFinding] = []
     literal: list[CheckFinding] = []
     wording: list[CheckFinding] = []
+    measured: list[CheckFinding] = []
+    oversize = 0  # size leads in `wording`, which `LITERAL_MAX` does not count
     for path in specs:
         denied = [n for folder, names in packages if not (path + "/").startswith(folder + "/") for n in names]
         pattern = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, denied)) + r")(?![\w])", re.I) if denied else None
@@ -1944,10 +1958,20 @@ def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording
                 literal.append(_find("maybe", literal_id, f"{path}:{number}",
                                      f"`{lead.group(0)}` may tie the line to the task or to a change",
                                      "state the rule as if it always held; keep the task's case in the task notes"))
-            said = _wording(text)
-            if said and len(wording) < LITERAL_MAX:
+            if sizes and fmt.BEHAVIOUR_LINE.match(text.strip()):
+                count = len(text.strip())
+                line = fmt.size_line(count, "characters", STATEMENT_MAX)
+                if count > STATEMENT_MAX:
+                    oversize += 1
+                    wording.append(_find("maybe", wording_id, f"{path}:{number}", f"the behaviour sentence is {line}",
+                                         "keep the event and the one result in the sentence; move detail to "
+                                         "scenarios, split several results"))
+                else:
+                    measured.append(_find("pass", wording_id, f"{path}:{number}", f"the behaviour sentence is {line}"))
+            said = _wording(text, length=not sizes)
+            if said and (len(wording) - oversize) < LITERAL_MAX:
                 wording.append(_find("maybe", wording_id, f"{path}:{number}", said[0], said[1]))
-    return (named or [_ok(named_id)]) + (literal or [_ok(literal_id)]) + (wording or [_ok(wording_id)])
+    return (named or [_ok(named_id)]) + (literal or [_ok(literal_id)]) + (wording + measured or [_ok(wording_id)])
 
 
 # The spec rule's Behaviours: the sentence's length limit, words two readers could measure differently, and
@@ -1958,14 +1982,15 @@ VAGUE = re.compile(r"\b(fast|quickly|robust(ly)?|secure(ly)?|intuitive(ly)?|appr
 PLACEHOLDER = re.compile(r"\b(TODO|TBD|TKTK|FIXME)\b|\?\?\?|<(…|\.\.\.)>")
 
 
-def _wording(text: str) -> tuple[str, str] | None:
-    """(message, fix) for an added spec line whose wording the spec rule warns about, or None."""
+def _wording(text: str, length: bool = True) -> tuple[str, str] | None:
+    """(message, fix) for an added spec line whose wording the spec rule warns about, or None. With `length` False
+    a long sentence is no lead here: its size is a finding of its own."""
     line = text.strip()
     held = PLACEHOLDER.search(line)
     if held:
         return f"`{held.group(0)}` is a placeholder left from drafting", "write the rule, or leave it out"
     statement = fmt.BEHAVIOUR_LINE.match(line)
-    if statement and len(line) > STATEMENT_MAX:
+    if length and statement and len(line) > STATEMENT_MAX:
         return (f"the behaviour sentence has {len(line)} characters, over {STATEMENT_MAX}",
                 "keep the event and the one result in the sentence; move detail to scenarios, split several results")
     if statement or line.startswith("- GIVEN"):
@@ -3017,6 +3042,7 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
     note = _quick(ctx)
     found: list[CheckFinding] = []
     proving: dict[str, list[tuple[str, str]]] = {}
+    lacking: dict[str, tuple[str, list[str]]] = {}
     matrix: traceability.Matrix | None = None
     if check is not None:
         asked: dict[str, list[str]] = {}
@@ -3050,9 +3076,12 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
                 elif mine_rows:
                     found.append(_find("fail", criterion, row.file, f"the collected test that carries {cid} is skipped",
                                        "remove the skip; a criterion is proved by a test that runs"))
+                    lacking.setdefault(row.id, (row.file, []))[1].append(cid)
                 else:
                     found.append(_find("fail", criterion, row.file, f"no collected test in the file carries {cid}",
-                                       f"name {cid} in the name of a test the collection lists, or in a comment on it"))
+                                       f"write the test that proves {cid} in `{row.file}`, or leave the row unmarked; "
+                                       "never name the id in a comment on a test that does not prove it"))
+                    lacking.setdefault(row.id, (row.file, []))[1].append(cid)
                 continue
             got = {f: fmt.carried(text or "", cid) for f, text in texts.items()}
             live = [f for f, (named, skipped) in got.items() if named and not skipped]
@@ -3064,9 +3093,14 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
             elif any(named for named, _ in got.values()):
                 found.append(_find("fail", criterion, next(iter(texts)), f"the test that carries {cid} is skipped",
                                    "remove the skip; a criterion is proved by a test that runs"))
+                lacking.setdefault(row.id, (row.file, []))[1].append(cid)
             else:
                 found.append(_find("fail", criterion, next(iter(texts)), f"no test in the file carries {cid}",
-                                   f"name {cid} in the test's name or in a comment on it"))
+                                   f"write the test that proves {cid} in `{row.file}`, or leave the row unmarked; "
+                                   "never name the id in a comment on a test that does not prove it"))
+                lacking.setdefault(row.id, (row.file, []))[1].append(cid)
+    if lines is not None:
+        lines += [f"row {rid} ({file}) lacks: {', '.join(cids)}" for rid, (file, cids) in lacking.items()]
     marked = {(lead.file, lead.test): lead.what for lead in leads or []}
     links = [f"{cid} -> {f}::{n}" + (" (only proof)" if len(tests) == 1 else "")
              + (f" (lead: {marked[(f, n)]})" if (f, n) in marked else "")

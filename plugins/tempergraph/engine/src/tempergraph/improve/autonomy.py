@@ -1,11 +1,11 @@
 """The loop's own proposals and trials, and the daily limit where one is in force (SIL-B19, SIL-B20, LOP-B1, PRP-B11,
 PRP-B8; plan T12.8).
 
-A daily limit is in force where a person set `daily_cap_usd`, in any mode, and in stable mode, whose default is
-`stable.daily_cap_usd`; dev mode with none set has none. A day is the UTC date. The spend of a day is the `loop`
-ledger rows of the workflow, plus the proposals and trials recorded that day whose `author` is `loop`. Where a limit
-is in force it bounds the loop's own proposals and trials, and what is left of it is the cost cap of each session of
-them; the friction judge and session review are capped in stable mode only.
+A daily limit is in force where a person or a package gave `daily_cap_usd`, in any mode; with none given there is
+none, in every mode (LLIM-B4). A day is the UTC date. The spend of a day is the `loop` ledger rows of the workflow,
+plus the proposals and trials recorded that day whose `author` is `loop`. Where a limit is in force it bounds the
+loop's own proposals and trials, and what is left of it is the cost cap of each session of them; the friction judge
+and session review are bounded by it in stable mode only.
 
 At autonomy `propose` or `trial` the child drafts a proposal for each workflow-side cluster that a finding of this
 run belongs to, best ranked first, one after the other, skipping a cluster with a live proposal and one whose last
@@ -22,8 +22,6 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-
-from tempergraph.improve import params
 
 LIVE_STATES = frozenset({"drafted", "trialling", "shown_better", "opened"})
 
@@ -49,11 +47,11 @@ def _day(now: datetime | None) -> str:
 
 
 def daily_cap(mode: str, setting: float | None) -> float | None:
-    """The run setting `daily_cap_usd` (the workflow's, a settings file or `--daily-cap`) where a person set one, in
-    any mode, else `stable.daily_cap_usd` ($50) in stable mode; None in dev mode with none set (SIL-B20, LOP-B1)."""
-    if isinstance(setting, (int, float)) and setting >= 0:
+    """The run setting `daily_cap_usd` (the workflow's, a settings file or `--daily-cap`) where a number from 0 is
+    given, in every mode, else None: no mode has a built-in limit (SIL-B20, LOP-B1, LLIM-B4)."""
+    if isinstance(setting, (int, float)) and not isinstance(setting, bool) and setting >= 0:
         return float(setting)
-    return float(params.value("stable.daily_cap_usd")) if mode == "stable" else None
+    return None
 
 
 def _records(folder: Path) -> list[dict[str, Any]]:
@@ -93,8 +91,8 @@ def day_spend(root: Path, workflow: str, now: datetime | None = None) -> float:
 
 
 def room(t: Mapping[str, Any], root: Path, now: datetime | None = None) -> float | None:
-    """The room the loop's judges and reviews have: `day_room` in stable mode, None in dev mode, which does not cap
-    them."""
+    """The room the loop's judges and reviews have: `day_room` in stable mode where a daily limit is given, else None:
+    dev mode never bounds them, and a stable day with no limit given has no bound."""
     if str(t.get("mode") or "dev") != "stable":
         return None
     return day_room(t, root, now)
@@ -185,7 +183,17 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     root = Path(str(t["state_root"]))
     wf = str(t["workflow"])
     level = str(t.get("autonomy") or "file")
-    out: dict[str, Any] = {"level": level, "proposal": None, "trial": None, "pull_request": None, "proposals": []}
+    out: dict[str, Any] = {"level": level, "proposal": None, "trial": None, "pull_request": None, "proposals": [],
+                           "spend": {"proposals": {"reported": 0.0, "estimated": 0.0},
+                                     "trials": {"reported": 0.0, "estimated": 0.0}}}  # LLIM-B7: by kind, for the child
+
+    def add(kind: str, doc: Mapping[str, Any]) -> None:
+        s = doc.get("spend") or {}
+        if isinstance(s.get("total"), (int, float)):  # a trial's total counts as estimated, as the report does
+            out["spend"][kind]["estimated"] += float(s["total"])
+        else:
+            out["spend"][kind]["reported"] += float(s.get("reported") or 0)
+            out["spend"][kind]["estimated"] += float(s.get("estimated") or 0)
 
     def note(kind: str, **kw: Any) -> None:
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **kw})
@@ -196,8 +204,13 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
         return None if room_now is None else round(room_now - spent, 6)
 
     def short() -> bool:
+        """No room for a proposal: the day leaves less than the given `loop_min_room_usd`, or, with none given, no
+        more than 0."""
         have = left()
-        return have is not None and have < float(params.value("autonomy.min_room_usd"))
+        if have is None:
+            return False
+        need = (t.get("limits") or {}).get("loop_min_room_usd")
+        return have < float(need) if isinstance(need, (int, float)) and need > 0 else have <= 0
 
     skip = "level" if level not in ("propose", "trial") else "dry_run" if t.get("dry_run") \
         else "no_package" if not t.get("package_root") else "daily_cap" if short() else None
@@ -312,6 +325,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
             rec["found"] = work.found()  # LOP-B20
             rec.pop("reserved_usd", None)
             prp.save(root, rec)
+            add("proposals", rec)
             out["proposal"] = out["proposal"] or rec.get("proposal_id")
             out["proposals"].append(rec.get("proposal_id"))
             note("loop_proposed", proposal=rec.get("proposal_id"), cluster=cl["cluster_id"], state=rec.get("state"),
@@ -322,16 +336,17 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
             if level == "propose":
                 open_draft(spec, rec)
                 continue
-            per, _monthly = trl.caps(spec, None)
+            per, _monthly = trl.caps(spec, None, t.get("limits"))
             have = left()
-            cap = per if have is None else min(per, max(have, 0.0))  # LOP-B5
+            given = [c for c in (per, None if have is None else max(have, 0.0)) if c is not None]
+            cap = min(given) if given else None  # LOP-B5: the lower of those given, none with neither
             pid = str(rec["proposal_id"])
-            if have is not None:  # LOP-B1: the trial's cap counts as spent while it runs
+            if have is not None and cap is not None:  # LOP-B1: the trial's cap counts as spent while it runs
                 prp.save(root, {**prp.load_proposal(root, pid), "reserved_usd": cap})
             try:
                 judge = ex if rec.get("side") == "grader" else None
                 tr = trl.trial(root, spec, pid, trl.ChildRuns(repo=root.parent, registry=registry), cap_usd=cap,
-                               judge_executor=judge)
+                               judge_executor=judge, limits=t.get("limits"))  # PRP-B7: a given monthly cap refuses it
             except trl.TrialRefused as exc:
                 note("loop_skipped", step="trial", reason="refused", detail=str(exc)[:200])
                 continue
@@ -340,6 +355,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 reads = Reads(root)  # IMD-B38: the trial's child runs wrote findings the kept clusters do not hold
             tr["author"] = "loop"
             trl.save(root, tr)
+            add("trials", tr)
             out["trial"] = out["trial"] or tr.get("trial_id")
             note("loop_trialled", trial=tr.get("trial_id"), decision=tr.get("decision"), reason=tr.get("reason"))
             try:  # PRP-B25: one result comment per issue of the cluster; its failure never stops the pull request

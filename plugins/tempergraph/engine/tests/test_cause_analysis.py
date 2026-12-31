@@ -12,12 +12,13 @@ from tempergraph.improve.proposals import ProposalError
 
 
 def test_cap_parameter_can_ac13() -> None:
-    """CAN-AC13: `analysis.cap_usd` is 5 with provenance `default_no_data`, source CAN-B26."""
-    p = params.PARAMS["analysis.cap_usd"]
-    assert p.value == 5
-    assert p.provenance == "default_no_data"
+    """CAN-AC13: `analysis_cap_usd` is a cap that holds no value, source CAN-B26; no built-in size remains."""
+    p = params.PARAMS["analysis_cap_usd"]
+    assert p.kind == "cap" and p.value is None
     assert "CAN-B26" in p.source
-    assert params.value("analysis.cap_usd") == 5
+    assert "analysis.cap_usd" not in params.PARAMS
+    with pytest.raises(KeyError):
+        params.value("analysis_cap_usd")
 
 
 FIELDS = ("analysis_id", "workflow", "cluster_id", "base_version", "author", "at", "state", "refusal", "spend")
@@ -310,7 +311,11 @@ def test_newest_can_ac12(tmp_path: Path) -> None:
     (tmp_path / "improve" / "analyses" / "broken.json").write_text("{not json", encoding="utf-8")
     got = analysis.newest(tmp_path, "wf", "c1")
     assert got is not None and got["analysis_id"] == "ccc"
-    assert analysis.summary(got) == {"analysis_id": "ccc", "state": "recorded"}
+    assert analysis.summary(got) == {"analysis_id": "ccc", "state": "recorded", "refusal": None, "reason": None}
+    refused = dict(_rec("refused", "2026-01-05T00:00:00Z", "ddd", refusal="unparsed"), reason="keys")
+    assert analysis.summary(refused) == {"analysis_id": "ddd", "state": "refused", "refusal": "unparsed",
+                                         "reason": "keys"}
+    assert analysis.summary(None) is None
     assert analysis.newest(tmp_path, "wf", "nope") is None
     assert analysis.newest(tmp_path, "other-wf", "c1") is None
 
@@ -414,8 +419,35 @@ def test_ask_again_and_failures_can_ac8(tmp_path: Path) -> None:
     assert rec["state"] == "no_cause_found" and rec["refusal"] is None and len(ex.calls) == 1
 
 
-def _cap(monkeypatch: pytest.MonkeyPatch, value: float) -> None:
-    monkeypatch.setitem(params.PARAMS, "analysis.cap_usd", replace(params.PARAMS["analysis.cap_usd"], value=value))
+def test_refusal_order_and_one_reask_hold_can_ac8(tmp_path: Path) -> None:  # AC 5
+    """CAN-AC8 (CAN-B14 to CAN-B16, CAN-B25, CAN-B27): one re-ask at most, spend holds it, no cause found is no
+    refusal, a session with no reply is `session_failed`, and `read_reply` reads every unreadable case as None."""
+    state, spec, cid = _world(tmp_path)
+    ex = _ex("no block", "still none", _reply())
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["refusal"] == "unparsed" and rec["spend"]["sessions"] == 2 and len(ex.calls) == 2
+    ex = _ex(_text({"no_cause_found": True}))
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "no_cause_found" and rec["refusal"] is None and rec["spend"]["sessions"] == 1
+    rec = analysis.analyse(state, spec, cid, _ex(SessionResult(ok=False, timed_out=True)))
+    assert rec["refusal"] == "session_failed"
+    for text in ("", "  ", "no block", f"{TICK}json\n[1]\n{TICK}\n", _text(_block(confidence=7)),
+                 _text(_block(place="environment", remedy_class="tools")), _text({"x": 1})):
+        assert analysis.read_reply(text) is None
+
+
+def _cap(monkeypatch: pytest.MonkeyPatch, value: float) -> float:
+    return value
+
+
+def test_no_cap_given_means_no_limit_can_ac13(tmp_path: Path) -> None:
+    """CAN-AC13: with no analysis cap given a session has no cost cap and a 7 USD session is not refused as spent."""
+    state, spec, cid = _world(tmp_path)
+    ex = _ex(answer("no block", cost=7.0), answer(_reply(), cost=0.1))
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert [c.request.options.cost_cap_usd for c in ex.calls] == [None, None]
+    assert rec["state"] == "recorded" and rec["spend"]["sessions"] == 2
+    assert rec["spend"]["reported_cost_usd"] == pytest.approx(7.1)
 
 
 def test_spend_and_cap_can_ac13(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -425,23 +457,23 @@ def test_spend_and_cap_can_ac13(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert rec["spend"]["sessions"] == 1
     assert rec["spend"]["reported_cost_usd"] == pytest.approx(0.20)
     assert "estimated_cost_usd" in rec["spend"]
-    _cap(monkeypatch, 1.0)
+    cap = _cap(monkeypatch, 1.0)
     ex = _ex(answer("no block", cost=0.60), answer(_reply(), cost=0.1))
-    analysis.analyse(state, spec, cid, ex)
+    analysis.analyse(state, spec, cid, ex, cap_usd=cap)
     assert ex.calls[0].request.options.cost_cap_usd == pytest.approx(1.0)
     assert ex.calls[1].request.options.cost_cap_usd == pytest.approx(0.40)
     ex = _ex(answer("no block", cost=1.0), answer(_reply()))
-    rec = analysis.analyse(state, spec, cid, ex)
+    rec = analysis.analyse(state, spec, cid, ex, cap_usd=cap)
     assert rec["state"] == "refused" and rec["refusal"] == "session_failed" and rec["error_class"] == "cap_reached"
     assert len(ex.calls) == 1 and rec["spend"]["sessions"] == 1
     ended = SessionResult(ok=False, error_kind="cap_reached", usage=Usage(reported_cost_usd=0.5))
-    rec = analysis.analyse(state, spec, cid, _ex(ended))
+    rec = analysis.analyse(state, spec, cid, _ex(ended), cap_usd=cap)
     assert rec["error_class"] == "cap_reached" and rec["spend"]["reported_cost_usd"] == pytest.approx(0.5)
-    _cap(monkeypatch, 5.0)
+    cap = _cap(monkeypatch, 5.0)
     caps = replace(standin("claude").caps, session_options=frozenset({"effort"}))
     ex = standin("claude", steps=[answer("no block", cost=5.0), answer(_reply())])
     ex.caps = caps
-    rec = analysis.analyse(state, spec, cid, ex)
+    rec = analysis.analyse(state, spec, cid, ex, cap_usd=cap)
     assert ex.calls[0].request.options.cost_cap_usd is None
     assert len(ex.calls) == 1 and rec["error_class"] == "cap_reached"
 
@@ -524,12 +556,10 @@ def test_refused_before_any_session_can_ac2(tmp_path: Path, monkeypatch: pytest.
     with pytest.raises(analysis.AnalysisRefused, match="unknown executor 'nope'"):
         analysis.analyse(state, spec, cid, stranger)
     assert not inner.calls
-    _cap(monkeypatch, 0)
-    with pytest.raises(analysis.AnalysisRefused, match="analysis.cap_usd is 0"):
-        analysis.analyse(state, spec, cid, ex)
+    with pytest.raises(analysis.AnalysisRefused, match="analysis_cap_usd is 0"):
+        analysis.analyse(state, spec, cid, ex, cap_usd=0)
     assert not ex.calls and snap() == seen
-    _cap(monkeypatch, 5)
-    assert analysis.analyse(state, spec, cid, ex)["state"] == "recorded"
+    assert analysis.analyse(state, spec, cid, ex, cap_usd=5)["state"] == "recorded"
 
 
 def test_twin_id_is_accepted_can_ac2(tmp_path: Path) -> None:

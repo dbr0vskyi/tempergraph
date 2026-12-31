@@ -6,6 +6,71 @@ Every gap is closed by a spec, a decision record or a research note in the agree
 
 Part of the [overview](overview.spec.md). A triage note that lists two or more rows to read (gaps, and open questions routed to the code, the documents or a source) first gets one read-only reading session for each, and the step's one writing session then closes the gaps from their findings and writes the hand-off; the criteria below judge that session's output, and the reading sessions write no document ([parallel reading](parallel-reading.spec.md)). When the run paused for the owner's answers, the step closes each owner decision of the triage note on its answer, or on its default when it has none, and says in its hand-off how each was closed ([owner questions](owner-questions.spec.md)). Each uncertainty row of the triage note that says `Blocks` or `Shapes` gets its end in the hand-off, and what the step notices beyond the task's criteria goes to the plan under `Left to the plan`, never into a behaviour (rule file `task-notes.rule.md`).
 
+## Depends on
+
+- `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the check preview and the number of calls an attempt may make (CHK-B17)
+- `triage.spec.md`: what a spec states for a need, the limits, defaults and cases of the criterion the need comes from (TRI-B4)
+
+## 2. Behaviours
+
+### DIS-B1 The prompt tells the session to reread what it wrote as someone who never saw the task
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to reread each behaviour the session wrote or edited, together with the behaviour's scenarios, its acceptance criteria and the purpose of its spec, as someone who never saw the task.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to reread each behaviour the session wrote or edited as someone who never saw the task
+- GIVEN the same prompt WHEN it is read THEN it names the behaviour's scenarios, its acceptance criteria and the purpose of its spec as read together with the behaviour
+
+### DIS-B2 The prompt tells the session to rewrite what only makes sense next to the task
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to rewrite what only makes sense next to the task: the old defect, a workflow, a test fixture or a reason.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to rewrite what only makes sense next to the task
+- GIVEN the same prompt WHEN it is read THEN it names the old defect, a workflow, a test fixture and a reason as what only makes sense next to the task
+
+### DIS-B3 The prompt tells the session to replace an example value copied from the task
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to replace each example value that only illustrates a rule and was copied from the task's criteria or from the findings of the reading sessions, in a scenario or an acceptance criterion, with an invented value on the same side of the rule's boundary, saying that the gate's judge reads a copied value as the task's case and not as the capability's rule.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to replace an example value copied from the task's criteria or from the findings of the reading sessions with an invented value on the same side of the rule's boundary
+- GIVEN the same prompt WHEN it is read THEN it names a scenario and an acceptance criterion as the places where the value is replaced
+- GIVEN the same prompt WHEN it is read THEN it says that the gate's judge reads a copied value as the task's case and not as the capability's rule
+
+### DIS-B4 The prompt tells the session to keep a value the capability defines
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to keep, as the rule states it, each value that the capability itself defines, even when the task gives the same value: a limit, a default, a name or a fixed wording that is the rule and not an illustration of it.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session that a limit, a default, a name or a fixed wording that is the rule stays as the rule states it
+- GIVEN the same prompt WHEN it is read THEN it says that only a value that illustrates a rule is replaced
+- GIVEN the limits and defaults of a criterion that a spec states for a need ([TRI-B4](triage.spec.md)) WHEN the discovery prompt is read THEN it tells the session to keep them
+
+### DIS-B5 The check reports each size it measures, within its limit or over it
+
+WHEN the discovery check measures a spec, a behaviour sentence or a decision record that the session wrote or edited THE discovery check SHALL report each measured figure, its unit, its limit and the word `within` when the figure is not above the limit or `over` when it is, in a finding of the criterion that holds the limit.
+
+- GIVEN a spec of 380 lines and 21,004 bytes WHEN the session calls the check preview (CHK-B17) THEN the preview lists a passing `ts-dis-budget` line for the spec that reports 380 lines `within` 400 and 21,004 bytes `within` 30,720
+- GIVEN a spec of 412 lines and 21,004 bytes WHEN the discovery check runs THEN its `ts-dis-budget` finding fails and reports 412 lines `over` 400 and 21,004 bytes `within` 30,720
+- GIVEN a behaviour sentence of 501 characters WHEN the discovery check runs THEN its `ts-dis-wording` finding is a lead for the judge and no failure, and reports 501 characters `over` 500
+
+### DIS-B6 The prompt tells the session to spend a call only where it adds a fact
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to spend a call only where it adds a fact, saying that every call replays the whole context, so a call that adds no fact costs as much as one that does.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to read a file by the one range it needs and not in adjacent slices
+- GIVEN the same prompt WHEN it is read THEN it tells the session to make the changes it knows for a file in one edit and not in a run of one-line edits
+- GIVEN the same prompt WHEN it is read THEN it tells the session to leave measuring a limit to the check, which reports every size (DIS-B5)
+
+## 3. Acceptance criteria of the behaviours
+
+- DIS-AC1 (DIS-B1): The discovery prompt tells the session to reread each behaviour the session wrote or edited, together with the behaviour's scenarios, its acceptance criteria and the purpose of its spec, as someone who never saw the task
+- DIS-AC2 (DIS-B2): The discovery prompt tells the session to rewrite what only makes sense next to the task, and names the old defect, a workflow, a test fixture and a reason as what only makes sense next to the task
+- DIS-AC3 (DIS-B3): The discovery prompt tells the session to replace, in a scenario or an acceptance criterion, each example value copied from the task's criteria or from the findings of the reading sessions with an invented value on the same side of the rule's boundary, and says that the gate's judge reads a copied value as the task's case and not as the capability's rule
+- DIS-AC4 (DIS-B4): The discovery prompt tells the session to keep each value the capability itself defines (a limit, a default, a name or a fixed wording that is the rule and not an illustration of it) as the rule states it, says that only a value that illustrates a rule is replaced, and keeps the limits and defaults that a spec states for a need ([TRI-B4](triage.spec.md))
+- DIS-AC5 (DIS-B5): The discovery check run on a fixture spec of exactly 400 lines and 30,720 bytes gives one passing `ts-dis-budget` finding that names the spec and reports its lines and its bytes, each with its unit, its limit and the word `within`, and run on a fixture spec of 401 lines and 30,000 bytes gives one failing `ts-dis-budget` finding that reports 401 lines `over` 400 and 30,000 bytes `within` 30,720
+- DIS-AC6 (DIS-B5): The discovery check run on a fixture spec whose added behaviour sentences have 500 and 501 characters gives a passing `ts-dis-wording` finding for the first that reports 500 characters `within` 500 and a lead for the second that reports 501 characters `over` 500, and neither finding fails the check
+- DIS-AC7 (DIS-B5): The discovery check run on a fixture decision record of 10,240 bytes and on one of 10,241 bytes, each created by the run, gives a passing `ts-dis-adrlead` finding for the first that reports 10,240 bytes `within` its limit of 10,240 bytes (about 10 KB) and a lead for the second that reports 10,241 bytes `over` that limit, and neither finding fails the check
+- DIS-AC8 (DIS-B6): The discovery prompt tells the session to spend a call only where it adds a fact, to read a file by the one range it needs and not in adjacent slices, to make the changes it knows for a file in one edit and not in a run of one-line edits, and to leave measuring a limit to the check, which reports every size
+- DIS-AC9 (DIS-B6): The discovery prompt says that every call replays the whole context, so a call that adds no fact costs as much as one that does
+
 ## 6. Acceptance criteria
 
 - [ ] ts-dis-form Every spec the discovery step wrote passes the spec rule's structure check
@@ -41,6 +106,7 @@ Part of the [overview](overview.spec.md). A triage note that lists two or more r
 - [ ] ts-dis-adrpointer The discovery check passes a decision record that the base branch holds as accepted (ABH-B9) when the step changed it only by the decision rule's pointer line, one line that names a spec or a decision record by its path, directly under its title or directly under a pointer line that the record already holds, whatever form its body has
 - [ ] ts-dis-narrow Every discovery prompt tells the session to search for ids and names, to read the line ranges it needs instead of whole files, and to stop reading once each gap has its answer
 - [ ] ts-dis-preview The engine's check preview is declared on the discovery step, and the discovery prompt tells the session to call it after its last document and the hand-off are written, and to end when the preview lists no failing finding or says that its limit for the attempt is reached (CHK-B17)
+- [ ] ts-dis-calls The discovery prompt tells the session that the engine allows the preview only a few calls in an attempt (CHK-B17); that a call made before the hand-off exists lists only the missing hand-off and still counts as a call, so the first call follows the last document and the hand-off (ts-dis-preview); that every failing finding of a call is mended before the next call; and that no call checks an edit made after the last call, so after it the session edits only to mend a finding that call listed, a mend including what it makes stale in the hand-off
 - [ ] ts-dis-previewed A preview of the discovery gate's check lists each failing finding with the criterion, place and fix that the gate's check gives for the same files: the hand-off `<task id>.handoff.md` beside the triage note plus the run's changed documents, committed or not (CHK-B17)
 - [ ] ts-dis-pending A preview of the discovery gate's check lists no failure for what only the end of the session settles: the commit that follows the session, the path of the hand-off that the session has not handed over yet, and a criterion that needs the record of the finished session, so that a workspace which the gate's check passes gets no failing finding from the preview (CHK-B25, SRC-B8)
 - [ ] ts-dis-gate The discovery gate's check grades each criterion of the gate with the severity and the verifier the package declares for it, whether or not the session called the preview (CHK-B17)
