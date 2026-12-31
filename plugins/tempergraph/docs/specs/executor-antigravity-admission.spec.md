@@ -62,7 +62,7 @@ WHEN a step on `antigravity` has a declaration that requires its reach to stay i
 
 ### EAD-B5 A refusal names a closed reason and what to do
 
-WHEN preflight refuses a unit on `antigravity` for its capabilities, its confinement requirement, its judge, the tool, the account or a model it binds THE engine SHALL exit 2 with no model call, name the unit, the executor and one reason word of the list `not_read_only`, `capability_unmapped`, `confinement_unavailable`, `restricts_judge_tools`, `missing`, `signed_out`, `model_unlisted`, `effort_unlisted` and `model_family`, and give one line that says what to do.
+WHEN preflight refuses a unit on `antigravity` for its capabilities, its confinement requirement, its judge, the tool, the account or a model it binds THE engine SHALL exit 2 with no model call, name the unit, the executor and one reason word of the list `not_read_only`, `capability_unmapped`, `confinement_unavailable`, `restricts_judge_tools`, `missing`, `signed_out`, `model_unlisted`, `effort_unlisted` and `model_family`, and give one line that says what to do. A probe that cannot read the tool's version or whose model listing times out is refused with the general reason `executor-probe-failed`, which is not on the list.
 
 - GIVEN a step that declares `write` WHEN it is preflighted THEN the refusal names the step, `antigravity` and `not_read_only`, holds one line of what to do and no session was started
 - GIVEN a machine with no `agy` WHEN a run with a unit on `antigravity` is preflighted THEN the refusal names `missing`
@@ -98,7 +98,7 @@ WHEN the status of a thread is read for a unit that ran or runs on `antigravity`
 
 ### EAD-B13 Usage counts one session
 
-WHEN a session on `antigravity` ends THE engine SHALL record the usage of its `result` event as the usage of that session alone, every session of a unit, a retry included, being a conversation of its own ([AGC-B4](executor-antigravity-command.spec.md)), so that the usage of an earlier session is in no figure of a later one.
+WHEN a session on `antigravity` ends THE engine SHALL record the usage of its `result` event as the usage of that session alone, every session of a unit, a retry included, being a conversation of its own ([AGC-B4](executor-antigravity-command.spec.md)), so that the usage of an earlier session is in no figure of a later one; the `usage_cumulative` mark of [EAG-B25](executor-antigravity.spec.md) then counts a conversation that holds that session alone.
 
 - GIVEN a session that reports 100 tokens and its retry that reports 40 WHEN both are recorded THEN the records hold 100 and 40 and the thread's total is 140
 - GIVEN a session whose result reports no usage WHEN it is recorded THEN every figure is null and none is 0 ([EAG-B24](executor-antigravity.spec.md))

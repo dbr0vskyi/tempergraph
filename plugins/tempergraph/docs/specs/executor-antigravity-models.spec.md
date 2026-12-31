@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The models the `antigravity` executor binds. The engine's own model names bind to Gemini models only, by default and by every other way a name is bound, because the tool also lists models of the vendor behind the default executor. The effort is part of a listed model's name, so the engine's effort word picks a name and not a flag. The model a session really ran on is recorded, and a family that differs from the one asked for is said so. Facts about the listing come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md).
+The models the `antigravity` executor binds. The engine's own size names bind to Gemini models only, by default and by every other way a name is bound, except `inherit`, which passes no model so that the tool's own default runs with no family check, because the tool also lists models of the vendor behind the default executor. The effort is part of a listed model's name, so the engine's effort word picks a name and not a flag. The model a session really ran on is recorded, and a family that differs from the one asked for is said so. Facts about the listing come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md).
 
 ## Depends on
 
@@ -23,7 +23,7 @@ The models the `antigravity` executor binds. The engine's own model names bind t
 
 ### EAM-B1 Default sizes bind Gemini models
 
-WHEN no bindings file or row binds an alias of `antigravity` THE executor SHALL bind `small` to `gemini-helium-low`, `medium` to `gemini-4-neon-medium` and `large` to `gemini-4-carbon-high`, each a model name of the Gemini family that the tool's own listing holds, and pass no model for `inherit`.
+WHEN no bindings file or row binds an alias of `antigravity` THE executor SHALL bind `small` to `gemini-helium-low`, `medium` to `gemini-4-neon-medium` and `large` to `gemini-4-carbon-high`, each a model name of the Gemini family that the tool's own listing holds, and pass no model for `inherit`, so that the tool's own default runs and its family is not checked (the model it ran on is recorded, EAM-B5, with no `family_mismatch`, as EAM-B6 compares only a name asked for).
 
 - GIVEN no bindings file WHEN `large` is bound on `antigravity` THEN the name is `gemini-4-carbon-high`, one the tool lists, and its first word is `gemini`
 - GIVEN no bindings file WHEN `inherit` is bound on `antigravity` THEN no model is passed

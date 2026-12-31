@@ -352,7 +352,7 @@
       "kind": "behaviour",
       "breaking": false,
       "surface": "capability",
-      "subject": "An operator can run one read-only unit on the Antigravity `agy` tool by a setting of their own; it admits reading steps only, runs on Gemini models alone, and a session that changes a file fails as `workspace_changed`.",
+      "subject": "An operator can run one read-only unit on the Antigravity `agy` tool by a setting of their own; it admits reading steps only, binds Gemini models by name, and a session that changes a file fails as `workspace_changed`.",
       "detect": [],
       "migrate": {
         "action": "none",
@@ -364,9 +364,9 @@
         "EAD-AC10",
         "EAM-AC1"
       ],
-      "line": "Choose Antigravity for one reading unit with your own setting; Gemini models only, weaker limits, and a changed file fails the session.",
+      "line": "Choose Antigravity for one reading unit with your own setting; named Gemini models, weaker limits, and a changed file fails the session.",
       "group": "Runs",
-      "note": "Set `<unit>.executor=antigravity` with --set, a profile or a defaults file and the engine registers the `agy` executor for that run and probes it once; workflow data, an alias or the engine's defaults that name it are refused as an unknown executor, and with no such setting nothing starts or probes `agy`. It admits a step that declares only reading capabilities; a writing, shell or unmapped capability, a judge, reader or re-read, a confinement requirement, a missing or signed-out tool and an unlisted model or effort are refused at preflight with a closed word and a line of what to do. Version 1.6.0 is the tested one; others warn. The unit's record and status say the executor is not shipped and name what is weaker there: reads outside the workspace are not blocked and the tools the launch cannot deny are listed. The never-granted tools now number 21 with `invoke_subagent` and `manage_inbox`. The size names bind to listed Gemini models, another family is refused, the effort is the suffix of the model name, and the model the stream reports is recorded with a family mark when it differs. The workspace is compared before and after the session, and a change gives the failed-session word `workspace_changed`."
+      "note": "Set `<unit>.executor=antigravity` with --set, a profile or a defaults file and the engine registers the `agy` executor for that run and probes it once; workflow data, an alias or the engine's defaults that name it are refused as an unknown executor, and with no such setting nothing starts or probes `agy`. It admits a step that declares only reading capabilities; a writing, shell or unmapped capability, a judge, reader or re-read, a confinement requirement, a missing or signed-out tool and an unlisted model or effort are refused at preflight with a closed word and a line of what to do, while a tool whose version cannot be read or whose listing times out is refused as `executor-probe-failed`. Version 1.6.0 is the tested one; others warn. The unit's record and status say the executor is not shipped and name what is weaker there: reads outside the workspace are not blocked and the tools the launch cannot deny are listed. The never-granted tools now number 21 with `invoke_subagent` and `manage_inbox`. The size names bind to listed Gemini models, a bound name of another family is refused, `inherit` passes no model so the tool's own default runs with no family check, the effort is the suffix of the model name, and the model the stream reports is recorded with a family mark when it differs. The workspace is compared before and after the session, and a change gives the failed-session word `workspace_changed`."
     }
   ],
   "release": {
