@@ -30,6 +30,10 @@ class Registry:
             raise ValueError(f"executor name {executor.name!r} is not a registered constant")
         self._items[executor.name] = executor
 
+    def unregister(self, name: str) -> None:
+        """Take an executor out again: one registered for a single run (EXI-B33) leaves with it."""
+        self._items.pop(name, None)
+
     def get(self, name: str) -> Executor:
         if name not in self._items:
             raise UnknownExecutor(name)

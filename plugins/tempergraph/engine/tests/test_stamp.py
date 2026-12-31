@@ -225,7 +225,8 @@ def test_executor_compatibility_table() -> None:
     f = executor_compat.finding("claude", "2.3.0")
     assert f is not None and f.code == "executor-version-untested" and f.severity == "warning"
     assert executor_compat.finding("claude", "2.1.329") is None
-    assert executor_compat.row("antigravity", "1.0")["state"] == "no_table"
+    assert executor_compat.row("antigravity", "1.6.0")["state"] == "recorded"
+    assert executor_compat.row("antigravity", "1.0")["state"] == "outside"
 
 
 def test_lif_ac13_confirmed_versions_are_recorded() -> None:

@@ -25,7 +25,12 @@ FORBIDDEN_ARGS = {
     CONVERSATION_ARG, "--resume", "--disable-slash-commands",
 }
 TOOL_CAPS = ("read", "search", "list", "edit", "write", "shell", "web_fetch", "web_search", "subagent")
-NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search", "subagent")
+NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search")
+NO_OTHER_DENIED = "no other tool is denied: no rule spelling that denies another tool was observed"
+
+
+def not_denied_lines(result):
+    return [e for e in result.unenforced if ": not denied, " in e]
 
 
 def build(**over):
@@ -191,6 +196,71 @@ def test_agc_ac4_denies_and_unenforced_per_capability():  # AGC-AC4; AC 11 (both
     assert as_json(build(read_only=True, capabilities=("read", "search", "list"))) == golden("readonly-session.golden.json")
 
 
+def test_agc_ac9_never_granted_tools_are_listed_as_not_denied():  # AGC-AC9; AC 4
+    from tempergraph.executors.capabilities import ANTIGRAVITY_NEVER_GRANTED as never
+
+    assert len(never) == 21
+    results = accepted()
+    assert results
+    for _f, r in results:
+        assert len(not_denied_lines(r)) == 21
+        for name, reason in never.items():
+            assert f"{name}: not denied, {reason}" in r.unenforced
+        assert r.unenforced.count(NO_OTHER_DENIED) == 1
+        assert set(r.settings["permissions"]["deny"]) <= set(DENY)
+    ro = build(read_only=True)
+    assert "run_workflow: not denied, runs arbitrary Python" in ro.unenforced
+    assert any(e.startswith("invoke_subagent: not denied") for e in ro.unenforced)
+    assert any(e.startswith("manage_inbox: not denied") for e in ro.unenforced)
+    step = build(capabilities=("edit", "write"), in_worktree=True)
+    assert set(not_denied_lines(step)) == set(not_denied_lines(ro))
+    # a refusal holds none of it
+    assert not hasattr(build(read_only=True, requires_confinement=True), "unenforced")
+
+
+RULE_OF = {"edit": "edit_file(*)", "write": "write_file(*)", "shell": "command(*)"}  # the only capabilities a rule reaches
+CAPS_WITH_A_TOOL_NAME = (*NO_SPELLING, *RULE_OF)
+
+
+def test_agc_ac10_no_tool_outside_the_declared_capabilities_is_both_open_and_unnamed():  # AGC-AC10
+    from tempergraph.executors.capabilities import ANTIGRAVITY_NEVER_GRANTED as never
+
+    sessions = [dict(read_only=True, in_worktree=False, capabilities=caps) for caps in subsets(NO_SPELLING)]
+    sessions.append(dict(read_only=False, in_worktree=True, capabilities=("read", "shell"), shell_prefixes=("make",)))
+    assert len(sessions) == 33  # each of the 32 subsets of the five reading capabilities, and the step with a shell
+    for facts in sessions:
+        r = build(**facts)
+        assert not mod.is_refusal(r), facts
+        caps = set(facts["capabilities"])
+        deny = r.settings["permissions"]["deny"]
+        # the settings hold no entry but the three spellings of AGC-B6
+        assert set(r.settings) == {"permissions"} and set(r.settings["permissions"]) == {"deny"}
+        assert set(deny) <= set(DENY)
+        for cap in CAPS_WITH_A_TOOL_NAME:
+            declared = cap in caps
+            denied = cap in RULE_OF and RULE_OF[cap] in deny
+            named = f"{cap}: no observed rule spelling" in r.unenforced
+            assert declared or denied or named, (cap, facts)
+            assert declared <= (not denied) and not (declared and named), (cap, facts)  # a declared one is left alone
+            if cap in NO_SPELLING:
+                assert not denied and named is (not declared), (cap, facts)  # no rule reaches a reading tool
+        # each tool of the never-granted list is named, and none is denied by a rule
+        assert len(never) == 21
+        for name, reason in never.items():
+            assert f"{name}: not denied, {reason}" in r.unenforced, (name, facts)
+        assert not set(never) & set(deny)
+        assert r.unenforced.count(NO_OTHER_DENIED) == 1
+    # a read-only session that declares every reading capability names none of them and still names the never-granted list
+    full = build(read_only=True, capabilities=NO_SPELLING)
+    assert not [e for e in full.unenforced if e.endswith("no observed rule spelling")]
+    assert len(not_denied_lines(full)) == 21
+    # a step that declares `read` and `shell` in a worktree leaves commands open and names the readers it does not declare
+    step = build(capabilities=("read", "shell"), in_worktree=True)
+    assert "command(*)" not in step.settings["permissions"]["deny"]
+    assert {e.split(":")[0] for e in step.unenforced if e.endswith("no observed rule spelling")} == \
+        {"search", "list", "web_fetch", "web_search"}
+
+
 def test_agc_ac4_each_capability_alone_shapes_the_denies():  # AGC-AC4; AC 4
     write_pair = ["write_file(*)", "edit_file(*)"]
     for cap in TOOL_CAPS:
@@ -244,10 +314,14 @@ def test_agc_ac5_confinement_refused_or_reach_listed():  # AGC-AC5; AC 5
         assert any("reads outside the workspace" in e for e in ok.unenforced)
         writes = any("writes outside the workspace" in e for e in ok.unenforced)
         assert writes is (not c.get("read_only", False))
-    # a step with writes and commands both denied is not refused
+    # a step that declares none of edit, write and shell has no writing capability: confinement is refused (AGC-B16)
     closed = build(capabilities=("read",), in_worktree=True, requires_confinement=True)
-    assert not mod.is_refusal(closed)
-    assert not any("writes outside the workspace" in e for e in closed.unenforced)
+    assert mod.is_refusal(closed) and closed.code == "confinement_unavailable"
+    assert mod.is_refusal(build(capabilities=(), requires_confinement=True))
+    # a step that declares edit in a worktree and requires confinement is refused as the cases list has it
+    assert mod.is_refusal(build(capabilities=("edit",), in_worktree=True, requires_confinement=True))
+    # a step with only shell, outside any writing deny, is still decided by its open commands
+    assert mod.is_refusal(build(capabilities=("shell",), requires_confinement=True))
 
 
 def test_agc_ac6_skills_and_mcp_are_unmapped_not_unenforced():  # AGC-AC6

@@ -1,0 +1,76 @@
+# Triage: ag4
+
+## Task
+
+`batch-queue/tasks/ag4-a-read-only-step-can-run-on-agy-when-the-operator-chooses-it-for-that-step.md`: a read-only step can run on the `antigravity` executor (`agy`) when the operator chooses it for that step; the engine starts the tool, reads its stream, names the outcome and refuses what the tool cannot hold (Antigravity stream, slice 4). This run came back to triage: the outcome review found criterion 4 only partly met (AGC-B7 still denies exactly three entries and no spec says which tools the launch cannot deny) and criterion 9 without a carrying test.
+
+## Acceptance criteria
+
+1. An executor `antigravity` can be chosen for a unit with the existing executor setting, and only by an operator's setting: no workflow default, alias or package picks it, and with no such setting no path of the engine starts the tool or probes it. It stays out of the shipped executors; an operator's setting may still choose it, and the run's record and status say that the chosen executor is not a shipped one.
+2. A step whose declared capabilities are all reading ones (files; web reading where the tool map names it) is started with exactly the arguments, settings and working folder the command slice gives, the prompt on standard input and never in the arguments, under the engine's own time and idle limits; its stream becomes the session events and its end the outcome the two other slices define. Usage counts one session and never the conversation (EAG-B25); a cost the tool does not report is unknown and never zero, and the run's cost total says it is incomplete.
+3. Refused at preflight, before any spend, each with a closed word and what to do: a step with a writing, shell or unmapped capability; a judge, reader or re-read; a step whose declaration requires confinement to the workspace (AGC-B16); a missing tool; a signed-out tool, as far as the documented non-interactive listing shows it; a model name the tool does not list; a version outside the tested range is a warning that names the range.
+4. The run says what is weaker. A read-only session is denied, by the means its launch has, every tool the executor never grants and every tool outside the step's declared reading capabilities, not only the three action names the command slice denies today: the proof of concept saw the model reach for `run_workflow`, which runs arbitrary code, straight after `run_command` was denied (#86). A tool the launch cannot deny is named in the refusal or in the weaker line, never passed silently. The never-granted list gains `invoke_subagent` (a hook denied it on 1.5.15, #86 P-AG-2; a subagent's own tools are not seen) and `manage_inbox` (#86 lists it for review), each with its reason, unless the spec says why one of them is safe to grant. Preflight, the run's record and its status name in one line that the unit runs on this executor and that reads outside the workspace are not blocked there; the workspace is compared before and after the session, and a session that changed a file it may not change is a failed session with its own word, never a success.
+5. The rest of the run is untouched: the unit's check and judge run as before on their own executor, a retry goes to the same executor, and a spent allowance or an expired sign-in of the tool pauses the run with that cause (AGO-B17, AGO-B18), spends no retry and is recorded as the host's cause. A setting may name an executor to fall back to only if the existing settings already offer one; nothing new is invented for it here.
+6. The engine handles nothing of the tool's credentials (AGC-B17), kept true by the existing tests extended to the launch path; no recorded line, log or error text holds more than the scrubber lets through.
+7. Tests, model-free, with a stand-in binary that replays recorded streams, each failing at the base: a clean read-only step; a soft denial; an error result; a time-out by the engine; a stream that breaks off; a spent allowance; an expired sign-in; a file changed by the session; every refusal of criterion 3; a run whose unit is on this executor and whose judge is on the other; no setting, no start and no probe. No test starts the real tool.
+8. The report gives the operator the exact commands for the live check (one short run with one unit on this executor, in a scratch repository) and what to compare; and lists what a writing step still needs.
+9. Every changed behaviour has a spec behaviour with an acceptance criterion a test can decide; behaviours of the specs not built by this slice are named in the report.
+10. The engine's own model names are bound to a Gemini model for this executor by default, one for each of the engine's size names, as the tool's own listing names them; the tool also lists models of the vendor behind the default executor, and no default, alias or fallback of this executor ever resolves to one of those (the owner, 2026-12-24: "using Gemini models, not Anthropic's one"); an explicit model name of another family given for this executor is refused at preflight too, naming the family. The effort is part of the listed model name (`-low`, `-medium`, `-high`, `-xhigh`): the binding maps the engine's effort word to it, and a pair the listing does not hold is refused at preflight naming both. The model a session really ran on, as the stream reports it, stands in the session's record, and a session that reports a model of another family than the one asked for says so in the record and in the run's status.
+
+## Intent
+
+- Goal: the operator can move a read-only reading step off the default executor onto `agy` for that step alone, with nothing else about the run changing and with every limit of the tool stated, so that real work can be offloaded to Antigravity streams.
+- In scope: choosing the executor by operator setting only; starting `agy` for a step with only reading capabilities; preflight refusals; denying, by the means the launch has, every never-granted tool and every tool outside the declared reading capabilities, and stating in a spec which tools the launch cannot deny and that each is named, never passed silently; the weaker line in preflight, record and status; the before/after workspace comparison and its failure word; Gemini-only model binding with effort mapping and family checks; a change note; a live-check runbook in the report.
+- Out of scope: writing or command-running steps; judges, readers and re-reads on this executor; the gatekeeper hook and isolated session home (#340); API key or cloud project sign-in; choosing the executor by quota or load; sessions of the loop itself; any live session or credential handling.
+- Assumptions:
+  - A1: the existing per-unit `executor` setting already accepts any registered executor name, so no new setting is invented. If wrong: a setting must be added, which the task forbids for fallback and which widens the settings spec.
+  - A2: "may not change" in criterion 4 means any file in the workspace for a read-only step. If wrong: the compare ignores more paths and the failure behaviour narrows.
+  - A3: the engine's size names are `small`, `medium`, `large` (EAG-B8), and the effort words map one to one to the four listed suffixes. If wrong: the binding table has a gap that preflight refuses.
+  - A4: this slice runs in user mode (EAG-B11), so `enforces_step_tools` and `restricts_judge_tools` stay false (EAG-B33). If wrong: capability declarations change and EAG-AC17 is rewritten.
+  - A5: no deny spelling beyond `write_file(*)`, `edit_file(*)` and `command(*)` was observed to take effect (AGC-B6, AGC-B18, AGC-B19), so "by the means its launch has" means those three plus naming the rest as undeniable. If wrong: a new observed spelling must be captured and AGC-B6, AGC-B7 and AGC-AC3 change.
+
+## Existing documents
+
+- `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`: the executor's declarations, launch (EAG-B12), prompt framing, stream mapping, usage, cost never zero (EAG-B2), judge refusal (EAG-B3), version drift (EAG-B7), preflight refusals (EAG-B15); EAG-B9 maps `subagent` to `invoke_subagent`.
+- `plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md`: arguments, deny rules (AGC-B6 allows only three spellings; AGC-B7 denies exactly `write_file(*)`, `edit_file(*)`, `command(*)`; AGC-B8 and AGC-B9 per capability), unlisted reads (AGC-B13), confinement refusal (AGC-B16), credentials (AGC-B17), shapes observed only (AGC-B18), and AGC-B19 (never-granted tools listed in `unenforced` as not denied, AGC-AC9). It does not say in one place which tools the launch cannot deny, nor that a tool outside the declared reading capabilities is either denied or named.
+- `plugins/tempergraph/docs/specs/executor-antigravity-tools.spec.md`: the two name sets and the never-granted list; `invoke_subagent` (AGT-B? line 67-70) and `manage_inbox` (line 74-77) already appear there with reasons.
+- `plugins/tempergraph/docs/specs/executor-antigravity-admission.spec.md` and `plugins/tempergraph/docs/specs/executor-antigravity-models.spec.md`: admission, the weaker line (EAD behaviours and criteria) and the model binding (EAM), already present on this branch.
+- `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md`: outcome classes including expired sign-in and spent allowance (AGO-B17, AGO-B18).
+- `plugins/tempergraph/docs/specs/executor-interface.spec.md`, `plugins/tempergraph/docs/specs/run-settings-and-overrides.spec.md`, `plugins/tempergraph/docs/specs/session-contract.spec.md`, `plugins/tempergraph/docs/specs/budgets-and-failures.spec.md`: registry and opt-in (EXI), executor setting per unit, events and usage, host-cause pauses.
+- `plugins/tempergraph/docs/specs/engine-workflow-boundary.spec.md`: architectural; the task is engine-generic.
+- `docs/tasks/ag4.report.md`: the previous code report; AC 9 is carried by no test.
+
+## Architectural behaviours
+
+- EWB-B2: meets. No workflow identifier is copied into engine source or tests; the task is stated generically and tests use a stand-in binary.
+- EWB-B6: meets. The need is built as a general executor capability, not a workflow mechanism.
+
+## Uncertainties
+
+- U1 limits: which version range of `agy` is "tested" (probes were on 1.6.0, the machine reads 1.6.4)? Shapes the version-warning behaviour and its criterion. Route: code
+- U2 terms: which files "may not" change in a read-only session (the whole workspace, or excluding engine state and ignored paths), and how are they compared (hash, mtime, git status)? Shapes the workspace-compare behaviour and the failure word. Route: code
+- U3 existing behaviour: which tools can the launch deny today (only the three spellings of AGC-B6), and so which of "every never-granted tool" and "every tool outside the declared reading capabilities" must be named as undeniable rather than denied? Shapes AGC-B7, AGC-B19 and what the weaker line holds. Route: docs
+- U4 names: what are the closed words of the new refusals, the weaker line, the "not a shipped executor" mark and the changed-file failure word? Detail settled by the plan. Route: plan
+
+## Gaps
+
+- G1 spec gap: choosing an executor only by an operator's setting, with no start or probe otherwise, and marking a non-shipped executor in record and status. Owner capability `executor-interface.spec.md` (registry, EXI-B16) with `run-settings-and-overrides.spec.md`. Searched specs for "shipped", "operator's setting", "probe" at registration: EXI opt-in behaviours exist on this branch; read them for completeness. Findable
+- G2 spec update: admission and launch of a read-only step on `antigravity` (all-reading capability set, engine time and idle limits, usage of one session, cost total incomplete). Owner `executor-antigravity.spec.md` with `executor-antigravity-admission.spec.md`; EAG-B12, EAG-B24, EAG-B2 cover launch and cost only in part. Findable
+- G3 spec update: preflight refusals of a writing, shell or unmapped step, a judge, reader or re-read, a confinement requirement, a model not listed, an unlisted effort pair, a foreign-family model, and the version-range warning. Owner `executor-antigravity-admission.spec.md` (EAG-B3, EAG-B7, EAG-B15 cover only part). Findable
+- G4 spec update: criterion 4's denial by the means the launch has. AGC-B7 states that a read-only session denies exactly three entries and says nothing of the tools the launch cannot deny (`run_workflow`, `invoke_subagent`, `manage_inbox` and the rest of the never-granted list, and every tool outside the declared reading capabilities); AGC-B19 only lists them in `unenforced` for a result. The spec must state, as a behaviour with a decidable criterion, that a read-only session's denies are the ones the launch can express, that each tool it cannot deny (never-granted or outside the declared reading capabilities) is named in `unenforced` and in the weaker line of preflight, record and status, and that none is passed silently. Owner `executor-antigravity-command.spec.md` (AGC-B7, AGC-B19, AGC-AC3, AGC-AC9). Findable
+- G5 spec update: `invoke_subagent` and `manage_inbox` in the never-granted list with reasons; `executor-antigravity-tools.spec.md` already lists both, but EAG-B9 and AGT-B8 map the capability `subagent` to `invoke_subagent` while the list never grants it. Owner `executor-antigravity-tools.spec.md`. Findable
+- G6 spec update: the weaker line (unit runs on this executor, reads outside the workspace not blocked, each undeniable tool named) in preflight, record and status. `executor-antigravity-admission.spec.md` states it (line 72); read for the added undeniable-tool entries. Owner `executor-antigravity-admission.spec.md`. Findable
+- G7 spec update: workspace compared before and after a read-only session; a changed file is a failed session with its own word. Owner `executor-antigravity-outcome.spec.md` with the admission spec; read the code in `antigravity_executor.py` (fingerprint plus content digest) for what the compare does. Findable
+- G8 spec update: Gemini-only default binding of size names and efforts to listed model names, refusal of other families, and the real model from the stream recorded with a family-mismatch mark in record and status. Owner `executor-antigravity-models.spec.md` (EAM-B1, EAM-B2) with `executor-interface.spec.md` (binding table). Findable
+- G9 existing behaviour: a spent allowance or expired sign-in pauses the run as the host's cause with no retry spent, and a retry stays on the same executor. Owner `budgets-and-failures.spec.md`; AGO-B17 and AGO-B18 name the outcome, the pause path in the run is read in code. Findable
+- G10 existing behaviour: no credential reaches the launch path, tested on the launch path (AGC-B17). Owner `executor-antigravity-command.spec.md`; the code and its tests are read. Findable
+- G11 spec update: criterion 9 asks that every changed behaviour has a criterion a test can decide, and the previous run left AC 9 with no carrying test. Every criterion added or changed in G1 to G8 must name a test that carries its id through a public entry point, and the behaviours not built must be listed in the report. Owner `executor-antigravity-admission.spec.md` (criteria written there); searched the previous report for a test of AC 9: none. Findable
+
+## Owner decisions
+
+None
+
+## Route
+
+- Deliver: code
+- Route: discovery

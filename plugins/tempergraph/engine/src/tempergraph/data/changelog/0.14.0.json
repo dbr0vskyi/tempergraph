@@ -345,6 +345,28 @@
       "line": "A move with resume --use-registered loads the whole registered workflow, rules files and fixtures kept outside the content included.",
       "group": "Runs",
       "note": "A thread moved with `resume --use-registered` is validated and runs with the files its package keeps outside the held content, such as a switch's rules file and a check's fixtures, read from the registered folder, as for a thread that started on that version; before, such a move was refused with the rules file missing. A thread that is not moved keeps its content as before. A move whose registered package lacks a file is refused with exit 2 before any change, and the reason names the registered folder followed by the file's path in the package."
+    },
+    {
+      "id": "E0.14.0-16",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "An operator can run one read-only unit on the Antigravity `agy` tool by a setting of their own; it admits reading steps only, binds Gemini models by name, and a session that changes a file fails as `workspace_changed`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing changes unless an operator sets `<unit>.executor=antigravity`; workflow data cannot choose it and no setting, declaration or stored document needs a change"
+      },
+      "proof": [
+        "EXI-AC19",
+        "EAD-AC1",
+        "EAD-AC10",
+        "EAM-AC1"
+      ],
+      "line": "Choose Antigravity for one reading unit with your own setting; named Gemini models, weaker limits, and a changed file fails the session.",
+      "group": "Runs",
+      "note": "Set `<unit>.executor=antigravity` with --set, a profile or a defaults file and the engine registers the `agy` executor for that run and probes it once; workflow data, an alias or the engine's defaults that name it are refused as an unknown executor, and with no such setting nothing starts or probes `agy`. It admits a step that declares only reading capabilities; a writing, shell or unmapped capability, a judge, reader or re-read, a confinement requirement, a missing or signed-out tool and an unlisted model or effort are refused at preflight with a closed word and a line of what to do, while a tool whose version cannot be read or whose listing times out is refused as `executor-probe-failed`. Version 1.6.0 is the tested one; others warn. The unit's record and status say the executor is not shipped and name what is weaker there: reads outside the workspace are not blocked and the tools the launch cannot deny are listed. The never-granted tools now number 21 with `invoke_subagent` and `manage_inbox`. The size names bind to listed Gemini models, a bound name of another family is refused, `inherit` passes no model so the tool's own default runs with no family check, the effort is the suffix of the model name, and the model the stream reports is recorded with a family mark when it differs. The workspace is compared before and after the session, and a change gives the failed-session word `workspace_changed`."
     }
   ],
   "release": {
