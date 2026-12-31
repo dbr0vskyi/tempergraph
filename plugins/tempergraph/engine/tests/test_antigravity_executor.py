@@ -220,7 +220,7 @@ def test_a_file_changed_by_a_read_only_session_is_a_workspace_change(rig: Rig, m
 
 @pytest.mark.parametrize("state", ["modified tracked", "untracked"])
 def test_a_session_that_edits_a_file_already_changed_before_it_is_a_workspace_change(rig: Rig, state: str):
-    # EAD-AC10, AC 4: the status line of a file changed before the session is the same after it, so the compare reads
+    # EAD-AC10, EAD-AC12, AC 4: the status line of a file changed before the session is the same after it, so the compare reads
     # the content; a session that leaves such a file as it was is no change
     target = rig.work / ("a.txt" if state == "modified tracked" else "pre.txt")
     target.write_text("already changed\n", encoding="utf-8")

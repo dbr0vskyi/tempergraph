@@ -6,6 +6,7 @@ Preflight runs against a registry that holds the real executor on the stand-in `
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -257,6 +258,69 @@ def test_a_version_outside_the_range_warns_and_names_it_EAD_AC3(rig: Rig, versio
     rig.mp.setenv("STANDIN_AGY_VERSION", "1.6.0")
     assert not [f for f in preflight(spec_of(["read"]), rig.registry()).warnings
                 if f.code == "executor-version-untested"]
+
+
+def check_by_cli(rig: Rig, repo: Path, spec: Any, *words: str) -> tuple[int, Any]:
+    """`run --check` with the operator's own setting choosing `antigravity` for the unit `look`; the stand-in `agy` is
+    the one first on `PATH`."""
+    from .test_antigravity_optin import cli
+
+    rig.mp.setenv("PATH", f"{rig.binary.parent}{os.pathsep}{os.environ.get('PATH', '')}")
+    code, doc, err = cli(repo, spec, "run", "demo", "a.txt", "--check", "--set", "look.executor=antigravity", *words)
+    assert doc is not None, err
+    return code, doc
+
+
+@pytest.mark.parametrize(("tools", "words", "word"), [
+    (["read", "edit"], [], "not_read_only"), (["write"], [], "not_read_only"),
+    (["subagent"], [], "capability_unmapped"),
+    (["read"], ["--enforce-tools"], "confinement_unavailable"),
+    (["web_fetch"], ["--enforce-tools"], "confinement_unavailable"),
+])
+def test_a_check_that_the_operator_set_refuses_by_a_closed_word_at_exit_2_EAD_AC3(
+        rig: Rig, repo: Path, tools: list[str], words: list[str], word: str) -> None:
+    # EAD-AC3, AC 3: through `run --check`, the refusal comes before any session, with one closed word and one line
+    code, doc = check_by_cli(rig, repo, spec_of(tools, executor=None), *words)  # type: ignore[arg-type]
+    assert code == int(ExitCode.USAGE), doc
+    (found,) = [r for r in doc["refusals"] if r["code"] == word]
+    assert found["unit"] == "look" and "antigravity" in found["message"] and "\n" not in found["message"]
+    assert not rig.log.exists()  # the stand-in was asked for its version and its listing only
+
+
+@pytest.mark.parametrize(("bound", "effort", "word"), [
+    ("gemini-9-none", None, "model_unlisted"), ("claude-sonnet-x", None, "model_family"),
+    ("gemini-4-hydrogen-low", "max", "effort_unlisted"),
+])
+def test_a_model_the_tool_cannot_run_is_refused_through_the_check_EAD_AC3(
+        rig: Rig, repo: Path, tmp_path: Path, bound: str, effort: str | None, word: str) -> None:
+    # AC 10 through `run --check`: the operator's binding of `small` to a model of another family or one the tool does
+    # not list, and an effort it does not list, each exit 2
+    home = tmp_path / "home"
+    (home / "config").mkdir(parents=True)
+    rig.mp.setenv("TEMPERGRAPH_HOME", str(home))
+    (home / "config" / "bindings.json").write_text(json.dumps(
+        {"schema_version": 1, "bindings": [{"executor": "antigravity", "tiers": {"small": bound}}]}), encoding="utf-8")
+    code, doc = check_by_cli(rig, repo, spec_of(["read"], executor=None, effort=effort))  # type: ignore[arg-type]
+    assert code == int(ExitCode.USAGE), doc
+    (found,) = [r for r in doc["refusals"] if r["code"] == word]
+    assert found["unit"] == "look" and "\n" not in found["message"]
+    assert not rig.log.exists()
+
+
+@pytest.mark.parametrize("version", ["1.7.0", "1.5.0"])
+def test_a_version_above_and_below_the_range_warns_and_a_writing_step_is_still_refused_EAD_AC11(
+        rig: Rig, repo: Path, version: str) -> None:
+    # EAD-AC11: a reading unit exits 0 with the version warning; a unit that declares `write` exits 2 with
+    # `not_read_only` and no other reason
+    rig.mp.setenv("STANDIN_AGY_VERSION", version)
+    code, doc = check_by_cli(rig, repo, spec_of(["read"], executor=None))  # type: ignore[arg-type]
+    assert code == 0 and not doc["refusals"], doc
+    warns = [w for w in doc["warnings"] if w["code"] == "executor-version-untested" and "antigravity" in w["message"]]
+    assert len(warns) == 1, warns
+    assert "1.6.0" in warns[0]["message"] and version in warns[0]["message"]
+    code, doc = check_by_cli(rig, repo, spec_of(["write"], executor=None))  # type: ignore[arg-type]
+    assert code == int(ExitCode.USAGE)
+    assert [r["code"] for r in doc["refusals"]] == ["not_read_only"]
 
 
 def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC4_EAD_AC5_EAM_AC5(
