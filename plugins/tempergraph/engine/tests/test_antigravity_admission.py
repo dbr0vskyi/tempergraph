@@ -16,6 +16,7 @@ from tempergraph.api import Gate, Judge, Step, Workflow
 from tempergraph.api import Routing as _Routing
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import SessionOptions
+from tempergraph.executors.antigravity_command import CommandRefusal, antigravity_command
 from tempergraph.executors.antigravity_executor import AntigravityExecutor
 from tempergraph.executors.preflight import preflight
 from tempergraph.executors.registry import Registry
@@ -223,6 +224,11 @@ def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC
     (weak,) = [f for f in rep.warnings if f.code == "executor-weaker"]
     assert weak.unit == "look" and "antigravity" in weak.message and "run_workflow" in weak.message
     assert "outside the workspace" in weak.message and "\n" not in weak.message
+    # EAD-AC4: the line holds every `unenforced` entry of the command result for this unit's session
+    built = antigravity_command(capabilities=("read",), shell_prefixes=(), in_worktree=False, read_only=True,
+                                requires_confinement=False, workspace=".", model=None, effort=None, print_timeout=1)
+    assert not isinstance(built, CommandRefusal) and built.unenforced
+    assert all(entry in weak.message for entry in built.unenforced)
     assert not [f for f in preflight(spec_of(["read"], executor="claude"), rig.registry()).warnings
                 if f.code == "executor-weaker"]  # no unit on claude has one
 
@@ -233,6 +239,10 @@ def test_the_weaker_line_is_in_the_check_output_the_record_and_the_status_EAD_AC
     spec = spec_of(["read"])
     out = begin(repo, rig, spec, "T-1")
     assert out.exit_code is ExitCode.FINISHED, out.message
+    # EAD-AC4: the start's own output carries the same line, every entry of it
+    started = [w for w in out.warnings if w.startswith("executor-weaker: ")]
+    assert len(started) == 1 and all(entry in started[0] for entry in built.unenforced)
+    assert started[0] == f"executor-weaker: {weak.message}"
     (run,) = [r for r in records(repo) if r["kind"] == "agent_run" and r["session_key"].endswith(".step")]
     assert run["weaker"] in weak.message
     assert run["family_mismatch"] == {"asked": "gemini", "ran": "claude"}

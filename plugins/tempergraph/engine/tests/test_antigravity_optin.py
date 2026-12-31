@@ -122,15 +122,22 @@ LAYERS = ["flag", "profile", "project:overrides", "user:overrides", "project:def
 
 
 @pytest.mark.parametrize("layer", LAYERS)
-def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC19(rig: Rig, repo: Path,
+def test_an_operator_layer_registers_the_executor_and_probes_it_once_EXI_AC20(rig: Rig, repo: Path,
                                                                             layer: str) -> None:
-    # EXI-AC19
+    # EXI-AC20: a value set on each operator layer gets the unit's sessions run on `agy` with one probe
     # AC 1: the operator's layer registers the executor for the run and the check probes it once
     words = layer_files(repo, layer)
     code, doc, err = cli(repo, spec_of(), "run", "demo", "a.txt", "--check", *words)
     assert code == 0, (doc, err)
     assert rig.probes() == 1
     assert set(rig.calls()) <= {"--version", "models"}  # a check starts no session
+    settings = {"flag": RunSettings(sleep=lambda s: None, flags=CHOSEN),
+                "profile": RunSettings(sleep=lambda s: None, profiles=("agy",))}.get(layer, NO_SLEEP)
+    out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    on_agy = [r for r in agent_runs(repo, "T-1") if r.get("not_shipped")]
+    assert len(on_agy) == 1 and on_agy[0]["session_key"].endswith(".step")  # the unit's session ran on `agy`
+    assert len(rig.calls()) > 2  # a session beside the probe and the listing of the check
 
 
 def test_workflow_data_cannot_choose_the_executor_EXI_AC20(rig: Rig, repo: Path) -> None:
@@ -238,7 +245,7 @@ def sched_add(repo: Path, spec: Any, *words: str) -> tuple[int, Any, str]:
     return code, json.loads(text) if text.strip() else None, err.getvalue()
 
 
-def test_a_schedule_check_registers_the_executor_the_operator_chose_EXI_AC19(rig: Rig, repo: Path) -> None:
+def test_a_schedule_check_registers_the_executor_the_operator_chose_EXI_AC20(rig: Rig, repo: Path) -> None:
     # EXI-B33: `schedule add --set <unit>.executor=antigravity` settles and preflights as `run --check` does
     code, doc, err = sched_add(repo, spec_of(), "--set", "look.executor=antigravity")
     assert code == 0 and doc["status"] == "saved", (doc, err)
@@ -310,10 +317,42 @@ CRITERIA_OF_THE_CHANGE = (
 )
 
 
-def test_every_criterion_of_the_change_is_carried_by_a_test_of_the_suite_AC_9() -> None:
-    tests = Path(__file__).parent
-    text = "\n".join(
-        p.read_text(encoding="utf-8") for p in sorted(tests.glob("test_*.py")) if p != Path(__file__))
-    text += "\n" + Path(__file__).read_text(encoding="utf-8").split("CRITERIA_OF_THE_CHANGE")[0]
-    missing = [c for c in CRITERIA_OF_THE_CHANGE if c.replace("-", "_") not in text and c not in text]
-    assert missing == []
+def carrying_tests(criteria: tuple[str, ...]) -> dict[str, list[tuple[Path, str]]]:
+    """For each criterion, the test functions of the suite, not marked skip or xfail, that carry it in their name or
+    their body (a comment on the test counts). Each file is read once."""
+    import ast
+
+    wanted = {c: c.upper().replace("-", "_") for c in criteria}
+    found: dict[str, list[tuple[Path, str]]] = {c: [] for c in criteria}
+    for path in sorted(Path(__file__).parent.glob("test_*.py")):
+        source = path.read_text(encoding="utf-8")
+        if not any(w in source.upper().replace("-", "_") for w in wanted.values()):
+            continue
+        lines = source.splitlines()
+        for node in ast.walk(ast.parse(source)):
+            if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
+                continue
+            if any("skip" in ast.unparse(d) or "xfail" in ast.unparse(d) for d in node.decorator_list):
+                continue
+            carried = f"{node.name}\n" + "\n".join(lines[node.lineno - 1:node.end_lineno])
+            carried = carried.upper().replace("-", "_")
+            for criterion, word in wanted.items():
+                if word in carried:
+                    found[criterion].append((path, node.name))
+    return found
+
+
+def test_every_criterion_of_the_change_is_carried_by_a_test_the_suite_collects_AC_9() -> None:
+    from .conftest import is_nested, nested_pytest
+
+    if is_nested():  # the collection below is itself a run of this file's folder
+        return
+    carriers = carrying_tests(CRITERIA_OF_THE_CHANGE)
+    assert [c for c, found in carriers.items() if not found] == []
+    files = sorted({str(path) for found in carriers.values() for path, _ in found})
+    run = nested_pytest("-o", "addopts=", "--collect-only", "-q", *files)
+    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-1000:]
+    collected = {ln.split("[")[0] for ln in run.stdout.splitlines() if "::" in ln}
+    uncollected = [c for c, found in carriers.items()
+                   if not any(f"tests/{path.name}::{name}" in collected for path, name in found)]
+    assert uncollected == []
