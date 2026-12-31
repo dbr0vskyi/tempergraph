@@ -147,43 +147,19 @@ def _read_sub(raw: Any) -> dict[str, Any] | None:
     return {"cause": cause, "place": place, "remedy_class": raw["remedy_class"], "share": share, "evidence": list(ev)}
 
 
-def read_reply(text: str) -> Reply | NoCause | None:
-    """CAN-B16, CAN-B29, CAN-B18: the last fenced JSON block of a reply, or None when it cannot be read."""
-    blocks = FENCE.findall(text)
-    if not blocks:
-        return None
-    try:
-        d = json.loads(blocks[-1])
-    except ValueError:
-        return None
-    if not isinstance(d, dict):
-        return None
-    if d == {"no_cause_found": True}:
-        return NoCause()
-    if set(d) != _KEYS and set(d) != _KEYS | {"sub_causes"}:
-        return None
-    raw_subs = d.get("sub_causes", [])
-    if not isinstance(raw_subs, list):
-        return None
-    subs: list[dict[str, Any]] = []
-    for raw in raw_subs:
-        sub = _read_sub(raw)
-        if sub is None:
-            return None
-        subs.append(sub)
-    cause, place, cls = _sentence(d["cause"]), _sentence(d["place"]), d["remedy_class"]
-    conf, ev, cands = d["confidence"], d["evidence"], d["candidates"]
-    if cause is None or place is None or not isinstance(cls, str):
-        return None
-    if place in PLACE_WORDS:
-        if cls != place:
-            return None
-    elif cls not in CLASSES or cls in PLACE_WORDS:
-        return None
-    if isinstance(conf, bool) or not isinstance(conf, (int, float)) or not 0 <= conf <= 1:
-        return None
-    if not isinstance(ev, list) or not all(isinstance(e, str) for e in ev):
-        return None
+REASONS = ("no_reply_text", "no_block", "not_json", "keys", "field_type", "pair")  # CAD-B1, CAD-B2
+REPLY_FIELDS = ("cause", "place", "remedy_class", "evidence", "candidates", "confidence", "sub_causes")  # CAD-B3
+
+
+@dataclass(frozen=True)
+class Unreadable:
+    """CAD-B1 to CAD-B3: why a reply cannot be read; words of the engine, never of the reply."""
+
+    reason: str
+    field: str | None = None
+
+
+def _read_candidates(cands: Any) -> list[dict[str, Any]] | None:
     if not isinstance(cands, list):
         return None
     out: list[dict[str, Any]] = []
@@ -194,8 +170,76 @@ def read_reply(text: str) -> Reply | NoCause | None:
         if not isinstance(files, list) or not all(isinstance(f, str) for f in files) or change is None or test is None:
             return None
         out.append({"files": list(files), "change": change, "test": test})
+    return out
+
+
+def diagnose_reply(text: str) -> Reply | NoCause | Unreadable:
+    """CAN-B16, CAN-B29, CAN-B18, CAD-B1 to CAD-B3: the last fenced JSON block of a reply, or why it cannot be read.
+    Every fault of the block is seen before the first of `keys`, `field_type`, `pair` is chosen."""
+    if not text.strip():
+        return Unreadable("no_reply_text")
+    blocks = FENCE.findall(text)
+    if not blocks:
+        return Unreadable("no_block")
+    try:
+        d = json.loads(blocks[-1])
+    except ValueError:
+        return Unreadable("not_json")
+    if not isinstance(d, dict):
+        return Unreadable("not_json")
+    if d == {"no_cause_found": True}:
+        return NoCause()
+    if set(d) != _KEYS and set(d) != _KEYS | {"sub_causes"}:
+        missing = [k for k in REPLY_FIELDS[:6] if k not in d]
+        return Unreadable("keys", missing[0] if missing else None)
+    type_faults: set[str] = set()
+    pair_fault: str | None = None
+    raw_subs = d.get("sub_causes", [])
+    subs: list[dict[str, Any]] = []
+    if not isinstance(raw_subs, list):
+        type_faults.add("sub_causes")
+    else:
+        for raw in raw_subs:
+            sub = _read_sub(raw)
+            if sub is None:
+                if isinstance(raw, dict) and set(raw) == {"cause", "place", "remedy_class", "share", "evidence"} \
+                        and _sentence(raw["cause"]) and _sentence(raw["place"]) and _whole_share(raw["share"]) is not None \
+                        and isinstance(raw["evidence"], list) and all(isinstance(e, str) for e in raw["evidence"]):
+                    pair_fault = pair_fault or "sub_causes"
+                else:
+                    type_faults.add("sub_causes")
+            else:
+                subs.append(sub)
+    cause, place, cls = _sentence(d["cause"]), _sentence(d["place"]), d["remedy_class"]
+    conf, ev = d["confidence"], d["evidence"]
+    if cause is None:
+        type_faults.add("cause")
+    if place is None:
+        type_faults.add("place")
+    if not isinstance(cls, str):
+        type_faults.add("remedy_class")
+    elif place is not None and not _paired(place, cls):
+        pair_fault = pair_fault or "remedy_class"
+    if isinstance(conf, bool) or not isinstance(conf, (int, float)) or not 0 <= conf <= 1:
+        type_faults.add("confidence")
+    if not isinstance(ev, list) or not all(isinstance(e, str) for e in ev):
+        type_faults.add("evidence")
+    out = _read_candidates(d["candidates"])
+    if out is None:
+        type_faults.add("candidates")
+    if type_faults:
+        return Unreadable("field_type", next(f for f in REPLY_FIELDS if f in type_faults))
+    if pair_fault is not None:
+        return Unreadable("pair", pair_fault)
+    assert cause is not None and place is not None and isinstance(cls, str) and out is not None
     return Reply(cause=cause, place=place, remedy_class=cls, evidence=list(ev), candidates=out,
                  confidence=float(conf), sub_causes=subs)
+
+
+def read_reply(text: str) -> Reply | NoCause | None:
+    """CAN-B16, CAN-B29, CAN-B18: the last fenced JSON block of a reply, or None when it cannot be read."""
+    got = diagnose_reply(text)
+    return None if isinstance(got, Unreadable) else got
 
 
 def _engine_side(cluster: Mapping[str, Any]) -> bool:
@@ -425,6 +469,16 @@ class Asked:
     failure: dict[str, Any] | None
     spend: dict[str, Any]
     changed: bool
+    reason: str | None = None  # CAD-B4: the reason of the last reply read, when none could be read
+    reason_field: str | None = None
+    sessions: int = 0
+    skipped_second: bool = False  # CAD-B5: a reason a second session repeats
+
+
+def _reask_sentence(bad: Unreadable) -> str:
+    """CAD-B6: the reason and field of the first reply, and no text of it."""
+    field_part = f" (field `{bad.field}`)" if bad.field else ""
+    return f"Your previous reply could not be read: reason `{bad.reason}`{field_part}."
 
 
 def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, analysis_id: str, cap: float | None,
@@ -437,6 +491,7 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
     spend: dict[str, Any] = {"sessions": 0, "reported_cost_usd": 0.0, "estimated_cost_usd": 0.0}
     takes_cap = "cost_cap_usd" in executor.capabilities().session_options
     failure: dict[str, Any] | None = None
+    bad: Unreadable | None = None
     for n in (1, 2):
         left = None if cap is None else cap - spend["reported_cost_usd"] - spend["estimated_cost_usd"]
         if left is not None and left <= 1e-9:
@@ -451,7 +506,7 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
             shutil.rmtree(copy, ignore_errors=True)
             return Asked(None, {"error_class": "error"}, spend, False)
         req = SessionRequest(
-            kind="step", prompt=prompt if n == 1 else f"{prompt}\n\n{REASK_SUFFIX}", workdir=copy,
+            kind="step", prompt=prompt if n == 1 or bad is None else f"{prompt}\n\n{REASK_SUFFIX} {_reask_sentence(bad)}", workdir=copy,
             alias=ALIAS, session_key=f"analyse.{analysis_id}.{n}.step", tools=READ_TOOLS, timeout_s=TIMEOUT_S,
             session_dir=sdir, enforce_tools=True, read_roots=read_roots,
             options=SessionOptions(effort=EFFORT, cost_cap_usd=left if takes_cap and left is not None else None))  # type: ignore[arg-type]
@@ -477,11 +532,15 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
             return Asked(None, {"error_class": "error"}, spend, False)
         if not res.ok:
             return Asked(None, {"error_class": _failure_class(res)}, spend, False)
-        reply = read_reply(res.text or "")
-        if reply is not None:
-            return Asked(reply, None, spend, False)
+        got = diagnose_reply(res.text or "")
+        if not isinstance(got, Unreadable):
+            return Asked(got, None, spend, False, sessions=spend["sessions"])
+        bad = got
         failure = {"error_class": "unparsed"}
-    return Asked(None, failure, spend, False)
+        if n == 1 and bad.reason == "pair":  # CAD-B5: a second session of the same prompt would repeat it
+            return Asked(None, failure, spend, False, bad.reason, bad.field, spend["sessions"], True)
+    assert bad is not None
+    return Asked(None, failure, spend, False, bad.reason, bad.field, spend["sessions"], False)
 
 
 def _empty_body() -> dict[str, Any]:
@@ -541,7 +600,9 @@ def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source
                            engine_source=src)
         rec = base_record(**head, **body)
     elif got.failure is not None and got.failure["error_class"] == "unparsed":
-        rec = base_record(state="refused", refusal="unparsed", **head, **_empty_body())
+        rec = base_record(state="refused", refusal="unparsed", reason=got.reason, reason_field=got.reason_field,
+                          second_session="skipped_repeats" if got.skipped_second else "started", **head,
+                          **_empty_body())
     else:
         rec = base_record(state="refused", refusal="session_failed", error_class=(got.failure or {}).get("error_class"),
                           **head, **_empty_body())
