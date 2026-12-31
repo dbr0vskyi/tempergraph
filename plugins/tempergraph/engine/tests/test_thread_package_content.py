@@ -899,3 +899,39 @@ def test_a_staged_copy_is_held_and_names_its_registered_folder(tmp_path: Path) -
     held.replace(folder, "held-fix", staged)
     assert not staged.exists() and sorted(p.name for p in (folder / "content").iterdir()) == ["held-fix"]
     assert held.is_held(held.content_dir(folder, "held-fix"))
+
+
+def refused_move(repo: Path, tmp_path: Path, missing: str) -> tuple[Path, Path, str, str]:
+    """A thread on version 1, version 2 registered with the file `missing` deleted from the registered folder, and a
+    `resume --use-registered` of it; returns the registered folder, the thread's folder, the exit code's text and the
+    refusal's text, after checking that the refusal wrote nothing."""
+    root = make_switch_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin_switch(repo, v1.spec)
+    rewrite_switch(root, "v2")
+    v2 = load_package(root)
+    (root / missing).unlink()
+    before = hash_tree(state_root_path(repo))
+    ex = standin("claude", steps=[REVIEW, REVIEW, FINISH], judges=[judge()] * 8)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", SW, "T-1", "--decision", "proceed", "--use-registered",
+                           "--as-agent", "--reason", "request", agent=True, name=SW)
+    assert code == ExitCode.USAGE, err
+    assert hash_tree(state_root_path(repo)) == before
+    assert held.load_held(folder, SW).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+    return root.resolve(), folder, str(code), err
+
+
+def test_a_move_refused_for_a_missing_rules_file_names_it_in_the_registered_folder(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC10, AC 3
+    root, _, _, err = refused_move(repo, tmp_path, "routing/size.json")
+    assert str(root) in err and "routing/size.json" in err
+    assert err.index(str(root)) < err.index("routing/size.json")
+    assert "tempergraph-move-" not in err  # not the scratch copy
+
+
+def test_a_move_refused_for_a_missing_text_file_names_it_in_the_registered_folder(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC10, AC 3
+    root, _, _, err = refused_move(repo, tmp_path, "prompts/deep.md")
+    assert str(root) in err and "prompts/deep.md" in err
+    assert err.index(str(root)) < err.index("prompts/deep.md")
+    assert "tempergraph-move-" not in err
