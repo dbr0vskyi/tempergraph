@@ -14,6 +14,7 @@ Split from [self-improvement](self-improvement.spec.md) by capability, keeping i
 - `environment-causes.spec.md`: a cause of the environment recorded `local` (ENC-B2)
 - `loop-filing-state.spec.md`: the words `filing` and `filing_source` (LFS-B5, LFS-B6, LFS-B7); the facts a report leaves and the reasons it is withheld (LFS-B16, LFS-B17)
 - `loop-issue-cap.spec.md`: the issue cap an exit files under (ICAP-B2); the creates kept for it wait in the outbox (ICAP-B5, ICAP-B6)
+- `loop-limits.spec.md`: the kinds of work that the loop's spend is counted by (LLIM-B7)
 - `security.spec.md`: what an issue body may hold (SEC-B9)
 - `self-improvement.spec.md`: the loop child's failure never changes the run's exit code, and the loop can run inline in the command's own process (SIL-B1); which exits are final (SIL-B9)
 - `session-review.spec.md`: budget (SRV-B21); targets in priority order (SRV-B24); each review is paid for from what was reported (SRV-B25); a failed review names its error class (SRV-B29)
@@ -169,6 +170,22 @@ WHEN `status` shows the row of a thread whose loop child has ended THE engine CL
 - GIVEN a thread whose detached loop child sent one new issue after the exit printed WHEN `status <thread>`, `attention` and `improve reports` run THEN each names that report with its link, and the three agree on 0 waiting and 0 withheld
 - GIVEN a thread with no loop child WHEN `status` shows its row THEN the row holds no `reports`
 
+### SIL-B66 The summary counts what the child spent, by kind
+
+WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record `spend`, the cost of its work counted by the kinds of [LLIM-B7](loop-limits.spec.md), each with its `reported` and its `estimated` cost in USD, whether a cap is in force or not, leaving out a kind that cost nothing and holding an empty `spend` when the child spent nothing.
+
+- GIVEN a child whose friction judge reported 0.50 USD and whose reviews reported 1.00 USD WHEN it ends THEN `loop_summary` has `spend` with `judges` 0.50 reported and `reviews` 1.00 reported and no other kind
+- GIVEN a child whose proposer session reported 0.40 USD under a `daily_cap_usd` that the day's spend then reached WHEN it ends THEN `spend` holds `proposals` 0.40 reported
+- GIVEN a child that spent nothing WHEN it ends THEN `spend` is empty
+
+### SIL-B67 The output of an exit whose loop ran inline names what it spent
+
+WHEN `run`, `resume` or `rerun` ends in a final exit whose loop ran inline (SIL-B63) and the loop spent more than 0 USD THE engine CLI SHALL print on standard error, after the outcome line, one line with the total in USD and the cost of each kind of [LLIM-B7](loop-limits.spec.md), and hold the same as `spend` in `loop` with `--json`.
+
+- GIVEN `TEMPERGRAPH_LOOP=inline` and a loop whose judges reported 0.50 USD and whose reviews reported 1.00 USD WHEN `run` ends in a final exit THEN standard error holds after the outcome line a line that names 1.50 USD with 0.50 USD for judges and 1.00 USD for reviews, and `--json` holds `loop` with `spend`
+- GIVEN `TEMPERGRAPH_LOOP=inline` and a loop that spent nothing WHEN `rerun` ends in a final exit THEN no line names a spend and `--json` holds no `spend`
+- GIVEN a loop started detached that has not ended when `resume` prints its outcome WHEN the output is printed THEN it names no spend, because none is spent yet
+
 ## Acceptance criteria
 
 - SIL-AC14 (SIL-B22): A fixture loop child leaves one `loop_summary` record with the counts of findings recorded and filed and at most three kept observations by confidence, each with category, unit and confidence and none with note text
@@ -189,3 +206,5 @@ WHEN `status` shows the row of a thread whose loop child has ended THE engine CL
 - SIL-AC75 (SIL-B64): A fixture `run` paused and resumed to a final exit that files, with the loop detached by default, prints the one line once on standard error after the outcome line, in the text form and with `--json`, naming the repositories, the signed-in account, `--dry-run`, `TEMPERGRAPH_LOOP=off` and `improve reports`, holds `loop` with `after_exit`, `repositories` and `notice`, prints none at the pause, and exits with the run's code when the line cannot be made
 - SIL-AC76 (SIL-B64): The same fixture thread ended with `--dry-run`, with a declared `loop_dry_run`, with `loop_dry_run` or `loop_autonomy` at `record` in a settings file, with `TEMPERGRAPH_AUTONOMY=record`, with a declared level `record` and with `TEMPERGRAPH_LOOP=off` prints no such line and holds no `loop`
 - SIL-AC77 (SIL-B65, SIL-B62, SIL-B60): After the detached loop child of a fixture exit has sent one new issue to another repository against a memory code host, `status <thread>` holds `reports` with that report and its link, `attention` shows the report, `0 waiting, 0 withheld` and the notice, and `improve reports` lists it with its thread and equal `counts`
+- SIL-AC78 (SIL-B66): A fixture loop child whose judges, reviews, proposer and trial each report a cost leaves one `loop_summary` whose `spend` holds each kind with its reported and its estimated cost, with no cap given and with a cap set and reached, and a child that spent nothing leaves an empty `spend`
+- SIL-AC79 (SIL-B67): A fixture `run` with `TEMPERGRAPH_LOOP=inline` whose loop spent 1.50 USD prints after the outcome line one line with that total and the cost of each kind and holds `spend` in `loop` with `--json`, and one whose loop spent nothing, and one with the loop detached, print no such line and hold no `spend`

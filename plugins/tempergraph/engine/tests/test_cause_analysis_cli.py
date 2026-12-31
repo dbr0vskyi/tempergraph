@@ -12,7 +12,6 @@ import pytest
 
 from tempergraph.catalog import Catalog
 from tempergraph.executors.standins import answer, standin
-from tempergraph.improve import params
 from tempergraph.improve import proposals as prp
 from tempergraph.package.loader import load
 from tempergraph.store.layout import state_root_path
@@ -92,8 +91,6 @@ def test_analyse_writes_a_record_can_ac1(world: tuple[Path, Catalog, str], capsy
 def test_analyse_refuses_before_a_session_can_ac2(world: tuple[Path, Catalog, str],
                                                    monkeypatch: pytest.MonkeyPatch) -> None:
     """CAN-AC2: an unknown cluster, an unknown executor and a zero cap exit 2 with no session and nothing written."""
-    from dataclasses import replace
-
     repo, catalog, cid = world
     root = state_root_path(repo)
     before = state_files(root)
@@ -102,17 +99,61 @@ def test_analyse_refuses_before_a_session_can_ac2(world: tuple[Path, Catalog, st
     assert code == 2 and "no cluster 'nope'" in err and "improve backlog" in err
     code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "nosuch", catalog=catalog)
     assert code == 2 and "nosuch" in err
-    monkeypatch.setitem(params.PARAMS, "analysis.cap_usd", replace(params.PARAMS["analysis.cap_usd"], value=0))
+    from tempergraph.settings import config_paths
+    from tempergraph.store.layout import home_path
+
+    path = config_paths(root, home_path())[0]
+    assert path is not None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.analysis_cap_usd": 0}}), encoding="utf-8")
+    before = state_files(root)
     code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
-    assert code == 2 and "improve analyse: analysis.cap_usd is 0, so no session starts" in err
+    assert code == 2 and "improve analyse: analysis_cap_usd is 0, so no session starts" in err
     assert not ran.calls and state_files(root) == before
-    monkeypatch.undo()
-    code, _, err = cli(repo, ex("no block", "none"), "improve", "analyse", WF, cid, "--executor", "claude",
-                       catalog=catalog)
+    path.unlink()
+    free = ex("no block", "none")
+    code, _, err = cli(repo, free, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
     assert code == 0, err  # a refused record is written and exits 0
+    assert free.calls and all(c.request.options.cost_cap_usd is None for c in free.calls)  # no file, no cost cap
     code, _, err = cli(repo, ex(f"{TICK}json\n{{\"no_cause_found\": true}}\n{TICK}"), "improve", "analyse", WF, cid,
                        "--executor", "claude", catalog=catalog)
     assert code == 0, err
+
+
+def test_analyse_takes_the_cap_a_package_declares_llim_ac1(world: tuple[Path, Catalog, str]) -> None:
+    """LLIM-AC1 (LLIM-B2, CAN-B26): `analysis_cap_usd` of the package's `improvement` object bounds `improve analyse`
+    as it does in `config show`, a settings file wins over it, and a declared 0 refuses before a session."""
+    repo, catalog, cid = world
+    root = state_root_path(repo)
+    manifest = repo / "workflows" / WF / "tempergraph.json"
+    doc = json.loads(manifest.read_text(encoding="utf-8"))
+
+    def declare(cap: Any) -> None:
+        manifest.write_text(json.dumps({**doc, "improvement": {"analysis_cap_usd": cap}}), encoding="utf-8")
+
+    declare(0)
+    before = state_files(root)
+    ran = ex(reply())
+    code, _, err = cli(repo, ran, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 2 and "analysis_cap_usd is 0" in err
+    assert not ran.calls and state_files(root) == before
+    declare(3)
+    capped = ex(reply())
+    code, _, err = cli(repo, capped, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 0, err
+    assert capped.calls and all(c.request.options.cost_cap_usd == 3 for c in capped.calls)
+    from tempergraph.settings import config_paths
+    from tempergraph.store.layout import home_path
+
+    path = config_paths(root, home_path())[0]
+    assert path is not None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.analysis_cap_usd": 5}}), encoding="utf-8")
+    filed = ex(reply())
+    code, _, err = cli(repo, filed, "improve", "analyse", WF, cid, "--executor", "claude", catalog=catalog)
+    assert code == 0, err
+    assert filed.calls and all(c.request.options.cost_cap_usd == 5 for c in filed.calls)
+    path.unlink()
 
 
 def test_show_and_backlog_can_ac12(world: tuple[Path, Catalog, str]) -> None:

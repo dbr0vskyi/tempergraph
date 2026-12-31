@@ -4,6 +4,8 @@ Stands beside [`paired-trial-on-a-fixed-case-set`](paired-trial-on-a-fixed-case-
 
 Stands beside [`steps-and-their-graders-change-apart`](steps-and-their-graders-change-apart.adr.md), which decides that a trial measures a producer proposal against an unchanged gate; this record decides that its trial runs may be runs of one step, and keeps that rule.
 
+Stands beside [`the-loop-has-no-built-in-limit-on-its-work`](the-loop-has-no-built-in-limit-on-its-work.adr.md): the trial cap it measures a trial against is a setting with no default; what it decides about step trials stands.
+
 ## Context
 
 This record replaces [`step-level-trials-run-beside-whole-run-trials`](step-level-trials-run-beside-whole-run-trials.adr.md) whole and restates what still holds. A design review of the first step-level specifications found a guard that fires on noise, a pause, a narrowed step or a lower cost that can win, a trial that spends before it has a noise run, and a verdict whose strength nobody stated; the specifications are corrected in the same change, and the decision changes with them.

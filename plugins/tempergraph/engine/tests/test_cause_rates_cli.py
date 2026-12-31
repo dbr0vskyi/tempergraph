@@ -21,7 +21,7 @@ from .test_cli import cli
 
 WF = "release-notes"
 OLD = "0.0.9+old"
-PARAM = "param rate.min_runs = 10 (default_no_data, CRV-B7)"
+PARAM = "param rate.min_runs = 10 (threshold, default_no_data, CRV-B7)"
 
 
 @pytest.fixture

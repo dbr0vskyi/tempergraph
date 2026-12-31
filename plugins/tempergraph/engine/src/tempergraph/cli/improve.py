@@ -814,7 +814,11 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             name = a.executor or spec.default_executor
             if name not in env.registry.available():
                 raise _usage(f"executor {name!r} is not registered in this release (not_in_release)")
-            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name))
+            from tempergraph import settings as rst
+
+            # LLIM-B2: the package's declared cap is the lowest rank; a settings file's value wins over it
+            cap = {**rst.package_limits(spec), **_file_limits(root)}.get("analysis_cap_usd")
+            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name), cap_usd=cap)
             _out(env, a, rec, f"analysis {rec['analysis_id']}: {rec['state']}"
                  + (f" ({rec['refusal']})" if rec.get("refusal") else ""))
             return 0
@@ -903,7 +907,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             spec = _spec(env, str(rec["workflow"]))
             judge = env.registry.get(a.executor or spec.default_executor) if rec.get("side") == "grader" else None
             out = trl.trial(root, spec, a.proposal, _arm_runner(env), target=a.target, cap_usd=a.cap,
-                            judge_executor=judge)
+                            judge_executor=judge, limits=_file_limits(root))
             from tempergraph.improve.codehost import CodeHostError
 
             made: list[dict[str, Any]] = []
@@ -922,7 +926,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             return 0
         if a.action == "aa":
             spec = _spec(env, a.workflow)
-            out = trl.aa(root, spec, _arm_runner(env), cap_usd=a.cap)
+            out = trl.aa(root, spec, _arm_runner(env), cap_usd=a.cap, limits=_file_limits(root))
             _out(env, a, out, f"A/A {out['trial_id']}: noise floor {out['noise_floor']}")
             return 0
         if a.action == "open":
@@ -1043,9 +1047,22 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
 
 
 def _file_issue_cap(root: Any) -> int | None:
-    """ICAP-B13: `run.loop_issue_cap` from the settings files with no workflow: the `defaults` and the `overrides`
+    """ICAP-B13: `run.loop_issue_cap` from the settings files (see `_file_limit`)."""
+    got = _file_limit(root, "loop_issue_cap")
+    return None if got is None else int(got)
+
+
+def _file_limits(root: Any) -> dict[str, float]:
+    """LLIM-B6: the nine limits that the settings files with no workflow give; a key that is not given is left out."""
+    from tempergraph import settings as rst
+
+    return {k: v for k in rst.LOOP_LIMIT_KEYS if (v := _file_limit(root, k)) is not None}
+
+
+def _file_limit(root: Any, name: str) -> float | None:
+    """`run.<name>` from the settings files with no workflow: the `defaults` and the `overrides`
     entries for workflow `*`, ranked as RST-B22 ranks them; a value the catalog refuses, a files error, or no value
-    gives no cap (None)."""
+    gives no value (None)."""
     from collections.abc import Mapping
 
     from tempergraph import settings as rst
@@ -1055,7 +1072,7 @@ def _file_issue_cap(root: Any) -> int | None:
         files = rst.load_files(root, home_path())
     except Exception:
         return None
-    key = "run.loop_issue_cap"
+    key = f"run.{name}"
     for doc_name, section in (("project", "overrides"), ("user", "overrides"), ("project", "defaults"),
                               ("user", "defaults")):
         doc = getattr(files, doc_name)
@@ -1071,7 +1088,7 @@ def _file_issue_cap(root: Any) -> int | None:
             values.append(doc["defaults"][key])
         if values:
             try:
-                return int(rst.CATALOG["loop_issue_cap"].check(values[-1]))
+                return rst.CATALOG[name].check(values[-1])
             except (rst.SettingError, KeyError, TypeError, ValueError, AttributeError):
                 return None
     return None

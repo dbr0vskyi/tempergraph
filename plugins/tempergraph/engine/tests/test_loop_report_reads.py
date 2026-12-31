@@ -122,10 +122,28 @@ def _golden(name: str, got: str) -> None:
 
 FIXES = {"alpha": 1, "beta": 1, "demo": 2}  # the fix records `build` writes, by workflow
 PARAMS = [("cost.window_days", 30, "release 1 default"), ("proposals.label_value", 5, "PRP-B12"),
-          ("stable.daily_cap_usd", 50, "SIL-B19, SIL-B20"), ("trial.cap_usd", 200, "PRP-B7"),
-          ("trial.monthly_cap_usd", 500, "PRP-B11, release 1 default"), ("reliability.min_labels", 20, "FBK-B11, FBK-B12"),
+          ("daily_cap_usd", None, "SIL-B19, SIL-B20"), ("trial_cap_usd", None, "PRP-B7"),
+          ("monthly_trial_cap_usd", None, "PRP-B11"), ("reliability.min_labels", 20, "FBK-B11, FBK-B12"),
           ("rate.min_runs", 10, "CRV-B7"), ("effect.window_runs", 10, "IMD-B25")]
 AGENT_PARAM = ("defects.agent_may_file", 1, "owner_decision", "PPD-B21")  # the one parameter set by a decision
+
+
+def _why(name: str) -> str:
+    from tempergraph.improve import params
+
+    return params.PARAMS[name].why
+
+
+def _param_json(n: str, v: float | None, s: str) -> dict[str, Any]:
+    if v is None:
+        return {"name": n, "kind": "cap", "why": _why(n), "source": s}
+    return {"name": n, "kind": "threshold", "why": _why(n), "value": v, "provenance": "default_no_data", "source": s}
+
+
+def _param_line(n: str, v: float | None, s: str) -> str:
+    if v is None:
+        return f"  param {n} (cap, {_why(n)})"
+    return f"  param {n} = {v} (threshold, default_no_data, {s})"
 HELD_NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 
 
@@ -166,7 +184,7 @@ def expected_document() -> dict[str, Any]:
                                "not_derived": None},
             "held_after_release": {"value": None, "not_derived": HELD_NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": HELD_NOT_DERIVED},
-            "loop_spend": {"children": spend, "proposer": spend, "trials": spend},
+            "loop_spend": {k: spend for k in ("judges", "reviews", "analyses", "proposals", "trials")},  # LLIM-AC7
             "reviews": 0, "skipped_daily_cap": 0, "proposal_skips": {},  # IMD-AC11
             "proposal_volume": {"causes_seen": 8, "drafted": 0, "refused": {}, "opened": 0, "merged": 0,
                                 "closed_unmerged": 0, "cost_usd": 0.0, "runs": 0, "cost_per_run_usd": None},  # IMD-AC12
@@ -175,9 +193,9 @@ def expected_document() -> dict[str, Any]:
                           "current_rate": _rate(w)} for cid, k in _cluster_ids(w)],
             "label_coverage": {"reliable": 0.0, "unmeasured": 1.0, "unreliable": 0.0} if w == "demo" else None})
     return {"schema_version": 1, "since": None, "workflows": workflows,
-            "params": [{"name": n, "value": v, "provenance": "default_no_data", "source": s} for n, v, s in PARAMS]
-                      + [{"name": AGENT_PARAM[0], "value": AGENT_PARAM[1], "provenance": AGENT_PARAM[2],
-                          "source": AGENT_PARAM[3]}]}
+            "params": [_param_json(n, v, s) for n, v, s in PARAMS]
+                      + [{"name": AGENT_PARAM[0], "kind": "threshold", "why": _why(AGENT_PARAM[0]),
+                          "value": AGENT_PARAM[1], "provenance": AGENT_PARAM[2], "source": AGENT_PARAM[3]}]}
 
 
 def expected_text() -> str:
@@ -188,7 +206,7 @@ def expected_text() -> str:
         lines += [
             f"{w}: findings {THREADS * 10} → clusters {CLUSTERS} → issues 2 (+{THREADS} comments) → proposals 0 (0 by the loop)"
             " → trials 0 → shown better 0 (0 cases unscorable) → not comparable 0 (0 cases unscorable) → opened 0 → merged n/a",
-            f"  spend: children {usd}, proposer {usd}, trials {usd}",
+            f"  spend: judges {usd}, reviews {usd}, analyses {usd}, proposals {usd}, trials {usd}",
             "  label coverage: reliable 0%, unmeasured 100%, unreliable 0%" if w == "demo" else "  label coverage: no gates",
             f"  reviews 0, days capped 0; held after release, saving: not derived ({HELD_NOT_DERIVED})",
             "  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run",
@@ -200,8 +218,8 @@ def expected_text() -> str:
         for cid, k in _cluster_ids(w):
             rate = (f"current 0.1.0: {THREADS} of {THREADS} runs, 100.0%" if w == "demo" else "no current rate")
             lines.append(f"  cluster {cid} workflow draft cause-{k}: {THREADS} runs, {rate}")
-    lines += [f"  param {n} = {v} (default_no_data, {s})" for n, v, s in PARAMS]
-    lines.append(f"  param {AGENT_PARAM[0]} = {AGENT_PARAM[1]} ({AGENT_PARAM[2]}, {AGENT_PARAM[3]})")
+    lines += [_param_line(n, v, s) for n, v, s in PARAMS]
+    lines.append(f"  param {AGENT_PARAM[0]} = {AGENT_PARAM[1]} (threshold, {AGENT_PARAM[2]}, {AGENT_PARAM[3]})")
     return "\n".join(lines) + "\n"
 
 
@@ -226,7 +244,7 @@ def test_imd_ac10_each_record_file_is_opened_once(repo: Path) -> None:  # IMD-AC
         assert seen, "the wrap saw no record file"
 
 
-def test_imd_ac10_the_golden_files_are_what_the_fixture_holds() -> None:  # IMD-AC10: golden built from the fixture
+def test_imd_ac10_the_golden_files_are_what_the_fixture_holds() -> None:  # IMD-AC10: golden built from the fixture; LLIM-AC5 (text: a cap prints no number), LLIM-AC7 (spend by kind), LLIM-AC8 (json: kind, why)
     assert (GOLDEN / "loop_report_reads.txt").read_text(encoding="utf-8") == expected_text()
     assert json.loads((GOLDEN / "loop_report_reads.json").read_text(encoding="utf-8")) == expected_document()
 

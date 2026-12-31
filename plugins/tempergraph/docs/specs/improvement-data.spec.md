@@ -13,6 +13,7 @@ What the self-improvement loop ([SIL](self-improvement.spec.md), [PRP](improveme
 - `improvement-proposals.spec.md`: clusters and the ranked backlog (PRP-B12)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `local-observability-store.spec.md`: the files of a run folder (LOS-B8)
+- `loop-limits.spec.md`: the kinds of the loop's spend and a printed parameter (LLIM-B5, LLIM-B7, LLIM-B8)
 - `loop-own-proposals.spec.md`: the record of a run with no proposal (LOP-B6)
 - `loop-summary-and-review-retries.spec.md`: the loop's summary, one for each pass (SIL-B22)
 - `overview.spec.md`: observability never changes a run (OVR-B4); secrets scrubbed (OVR-B11)
@@ -203,9 +204,9 @@ WHEN `report --loop` runs and a workflow has findings filed inside the window an
 
 ### IMD-B28 Loop spend, saving, label coverage and parameters
 
-WHEN `report --loop` runs THE engine SHALL also print per workflow loop spend (children, proposer and trials, reported and estimated apart, a trial's total shown as estimated), estimated saving (repeat cost per run before and after the merge times runs since, with its run counts, never one headline figure), label coverage (share of gates whose binding is `reliable`, `unmeasured` or `unreliable`) and the parameters with their provenance.
+WHEN `report --loop` runs THE engine SHALL also print per workflow loop spend by the kinds of [LLIM-B7](loop-limits.spec.md), reported and estimated apart (a trial's total is estimated), estimated saving (repeat cost per run before and after the merge times runs since, with its run counts, never one headline figure), label coverage (share of gates whose binding is `reliable`, `unmeasured` or `unreliable`) and the parameters that decide a figure, as LLIM-B5 and LLIM-B8 say.
 
-- GIVEN a trial whose spend is one total of 4.0 WHEN `report --loop --json` runs THEN `loop_spend` shows 4.0 under the trials as estimated and none as reported
+- GIVEN a trial whose spend is one total of 4.0 WHEN `report --loop --json` runs THEN `loop_spend` shows 4.0 under `trials` as estimated and none as reported
 - GIVEN two judged gates graded `reliable` and `unmeasured` WHEN `report --loop --json` runs THEN `label_coverage` is 0.5 for each of the two grades and 0.0 for `unreliable`
 
 ### IMD-B29 The report's JSON keeps its figure members

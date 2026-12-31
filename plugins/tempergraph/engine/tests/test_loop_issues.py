@@ -400,10 +400,12 @@ def test_the_mute_length_is_the_parameter_record(tmp_path: Path, monkeypatch: py
     # ISS-AC3, IMD-AC3; AC 2, AC 3
     host = closed_issue(tmp_path, "not_planned", 10)
     assert again(host, tmp_path)["op"] == "muted"
-    monkeypatch.setitem(params.PARAMS, "mute.days", params.Param(name="mute.days", value=5, source="ISS-B3"))
+    monkeypatch.setitem(params.PARAMS, "mute.days", params.Param(name="mute.days", value=5, source="ISS-B3",
+                                                                  kind="threshold", why="days a muted cause stays quiet"))
     assert again(host, tmp_path)["op"] == "filed"  # a 10-day close is older than a 5-day mute
     host = closed_issue(tmp_path, "not_planned", 30)
-    monkeypatch.setitem(params.PARAMS, "mute.days", params.Param(name="mute.days", value=30, source="ISS-B3"))
+    monkeypatch.setitem(params.PARAMS, "mute.days", params.Param(name="mute.days", value=30, source="ISS-B3",
+                                                                  kind="threshold", why="days a muted cause stays quiet"))
     assert again(host, tmp_path)["op"] == "filed"  # 30 days or more files
 
 

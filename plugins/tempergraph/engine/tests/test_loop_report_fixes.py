@@ -128,7 +128,7 @@ def test_imd_ac7_a_fix_with_too_few_runs_since_waits_and_the_text_gives_counts_n
     assert any("effect" in ln and "waiting 3" in ln for ln in out.splitlines()), lines
     assert any("precision" in ln and "3 filed" in ln for ln in out.splitlines())
     assert any("held after release" in ln and "not derived" in ln for ln in out.splitlines())
-    assert any("effect.window_runs = 10 (default_no_data" in ln for ln in out.splitlines())
+    assert any("effect.window_runs = 10 (threshold, default_no_data" in ln for ln in out.splitlines())
     w = figures(repo)
     assert w["held_after_release"]["value"] is None and w["held_after_release"]["not_derived"]
     assert w["estimated_saving"]["value"] is None and w["estimated_saving"]["not_derived"]

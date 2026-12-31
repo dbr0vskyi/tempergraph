@@ -38,8 +38,8 @@ def test_day_spend_and_room(tmp_path: Path) -> None:
     t = {"workflow": "demo", "mode": "stable", "daily_cap_usd": 50}
     assert autonomy.room(t, tmp_path) == 13.0
     assert autonomy.room({**t, "mode": "dev"}, tmp_path) is None  # dev mode: judges and reviews are not capped
-    assert autonomy.daily_cap("stable", None) == 50 and autonomy.daily_cap("stable", 10) == 10
-    # a limit binds where one is in force: a person's setting in any mode, the default in stable mode (LOP-B1)
+    assert autonomy.daily_cap("stable", None) is None and autonomy.daily_cap("stable", 10) == 10
+    # a limit binds where one is in force: one a person gave, in any mode (LLIM-B4)
     assert autonomy.daily_cap("dev", None) is None and autonomy.daily_cap("dev", 10) == 10
     assert autonomy.day_room(t, tmp_path) == 13.0 and autonomy.day_room({**t, "mode": "dev"}, tmp_path) == 13.0
     assert autonomy.day_room({"workflow": "demo", "mode": "dev"}, tmp_path) is None
@@ -79,7 +79,7 @@ def stable_ticket(repo: Path, task: str, monkeypatch: pytest.MonkeyPatch, **extr
 
 
 def test_daily_cap_skips_the_judges_and_records(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-B19, SIL-B20, SIL-AC10
-    stable_ticket(repo, "A-1", monkeypatch)
+    stable_ticket(repo, "A-1", monkeypatch, daily_cap_usd=50.0)
     root = repo / ".tempergraph"
     ledger(root, {"kind": "loop", "workflow": "demo", "cost": {"reported": 50.0}})
     ex = standin("claude")  # no scripted judge: a judge session would fail the test
@@ -94,7 +94,7 @@ def test_daily_cap_leaves_a_count_met_finding_not_judged(repo: Path, monkeypatch
     # SIL-AC35 (SIL-B35, SIL-B20), AC 6: the pattern count alone files nothing when the cap skipped the judge
     from tempergraph.improve import record
 
-    stable_ticket(repo, "A-4", monkeypatch)
+    stable_ticket(repo, "A-4", monkeypatch, daily_cap_usd=50.0)
     root = repo / ".tempergraph"
     doc = json.loads(tickets()[0].read_text())
     mine = [f for f in record.read_findings(root, "demo", "A-4") if f.get("fingerprint") in doc["fingerprints"]]
@@ -328,7 +328,7 @@ def test_a_failed_trial_comment_never_stops_the_pull_request(repo: Path, monkeyp
         n for n in notes if n.get("step") == "trial_comment").items()
 
 
-def test_report_loop(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IMD-B22, IMD-AC4 shape
+def test_report_loop(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IMD-B22, IMD-AC4 shape; LLIM-AC5
     from tempergraph.improve import loop_report
 
     from .test_cli import cli
@@ -343,10 +343,11 @@ def test_report_loop(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IM
     (w,) = doc["workflows"]
     assert w["funnel"]["findings"] >= 1 and w["funnel"]["clusters"] >= 1 and w["funnel"]["trials"] == 1
     assert w["funnel"]["shown_better"] == 1 and w["funnel"]["merged"] is None
-    assert w["loop_spend"]["trials"]["estimated"] == 4.0 and w["loop_spend"]["children"]["reported"] > 0
+    assert w["loop_spend"]["trials"]["estimated"] == 4.0 and w["loop_spend"]["judges"]["reported"] > 0  # LLIM-AC7
     assert w["issue_precision"]["value"] is None and w["issue_precision"]["not_derived"]
     assert w["label_coverage"] == {"reliable": 0.5, "unmeasured": 0.5, "unreliable": 0.0}
-    assert {p["name"] for p in doc["params"]} >= {"stable.daily_cap_usd"}
+    cap = next(p for p in doc["params"] if p["name"] == "daily_cap_usd")
+    assert cap["kind"] == "cap" and "value" not in cap
     code, out, _ = cli(repo, None, "report", "--loop", "all", "--json")
     assert code == 0 and out["workflows"][0]["workflow"] == "demo"
     code, out, _ = cli(repo, None, "report", "--loop")

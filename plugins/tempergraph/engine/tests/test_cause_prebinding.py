@@ -429,11 +429,19 @@ def test_pbd_ac7_two_candidates_give_a_new_issue_that_lists_their_numbers_and_no
     assert issue_filed["related"] == results[0]["related"]
 
 
-def test_pbd_ac7_at_most_the_five_lowest_numbers_are_listed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pbd_ac7_every_candidate_is_listed_lowest_numbers_first_unless_a_limit_is_given(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # PBD-AC12
     host = MemoryCodeHost()
     for i in range(7):
         _person(host, f"p{i}", "c-fixture")
     results, _ = run_one(tmp_path, monkeypatch, host)
+    assert _refs(results[0]["related"]) == [f"#{n}" for n in range(1, 8)]
+    assert len(_lines(host.issues[-1]["body"])) == 7
+    assert [ln.split(" ")[1] for ln in _lines(host.issues[-1]["body"])] == [f"#{n}" for n in range(1, 8)]
+    host = MemoryCodeHost()
+    for i in range(7):
+        _person(host, f"p{i}", "c-fixture")
+    results, _ = run_one(tmp_path / "limited", monkeypatch, host, ticket={"limits": {"loop_related_max": 5}})
     assert _refs(results[0]["related"]) == [f"#{n}" for n in range(1, 8)]  # all in `related`, five shown
     assert len(_lines(host.issues[-1]["body"])) == 5 and "#6" not in host.issues[-1]["body"]
 

@@ -427,7 +427,7 @@ class Asked:
     changed: bool
 
 
-def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, analysis_id: str, cap: float,
+def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, analysis_id: str, cap: float | None,
         read_roots: tuple[Path, ...]) -> Asked:
     """CAN-B16, CAN-B25, CAN-B27, CAN-B31: at most two sessions; each gets what the cap leaves."""
     from tempergraph.contracts import EventSink, SessionOptions, SessionRequest
@@ -438,8 +438,8 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
     takes_cap = "cost_cap_usd" in executor.capabilities().session_options
     failure: dict[str, Any] | None = None
     for n in (1, 2):
-        left = cap - spend["reported_cost_usd"] - spend["estimated_cost_usd"]
-        if left <= 1e-9:
+        left = None if cap is None else cap - spend["reported_cost_usd"] - spend["estimated_cost_usd"]
+        if left is not None and left <= 1e-9:
             return Asked(None, {"error_class": "cap_reached"}, spend, False)
         sdir = session_root / f"{analysis_id}.{n}"
         sdir.mkdir(parents=True, exist_ok=True)
@@ -454,7 +454,7 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
             kind="step", prompt=prompt if n == 1 else f"{prompt}\n\n{REASK_SUFFIX}", workdir=copy,
             alias=ALIAS, session_key=f"analyse.{analysis_id}.{n}.step", tools=READ_TOOLS, timeout_s=TIMEOUT_S,
             session_dir=sdir, enforce_tools=True, read_roots=read_roots,
-            options=SessionOptions(effort=EFFORT, cost_cap_usd=left if takes_cap else None))  # type: ignore[arg-type]
+            options=SessionOptions(effort=EFFORT, cost_cap_usd=left if takes_cap and left is not None else None))  # type: ignore[arg-type]
         def session(r: SessionRequest = req) -> Any:
             return executor.run_step(r, EventSink())
 
@@ -490,11 +490,10 @@ def _empty_body() -> dict[str, Any]:
 
 
 def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None,
-            *, reads: Any = None) -> dict[str, Any]:
+            *, reads: Any = None, cap_usd: float | None = None) -> dict[str, Any]:
     """CAN-B1 to CAN-B31: one read-only session on one cluster and the checked record, written under `improve/analyses/`.
     No code host is called; nothing outside the record and its session folder is written."""
     from tempergraph.constants import EXECUTOR_NAMES
-    from tempergraph.improve import params
     from tempergraph.improve import proposals as prp
 
     wf = spec.name
@@ -512,9 +511,9 @@ def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source
     if pkg is None or not Path(pkg).is_dir():
         raise AnalysisRefused(f"improve analyse: {wf} has no package folder")
     pkg = Path(pkg)
-    cap = float(params.value("analysis.cap_usd"))
-    if cap <= 0:
-        raise AnalysisRefused("improve analyse: analysis.cap_usd is 0, so no session starts")
+    cap = None if cap_usd is None else float(cap_usd)
+    if cap is not None and cap <= 0:
+        raise AnalysisRefused("improve analyse: analysis_cap_usd is 0, so no session starts")
     listed = next((c for c in prp.clusters(root, wf, reads=reads) if cluster_id in (c["cluster_id"], c.get("twin_of"))), cl)
     fps = {str(x) for x in cl.get("findings") or ()}
     findings = [f for f in prp._findings(root, wf, reads) if str(f.get("fingerprint")) in fps]

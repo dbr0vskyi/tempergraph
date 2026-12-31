@@ -25,6 +25,7 @@ from tempergraph.store.layout import now_iso, run_dir
 
 TOP = 3
 FILED_OPS = frozenset({"filed", "commented"})
+SPEND_KINDS = ("judges", "reviews", "analyses", "proposals", "trials")
 
 
 def _top(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -65,7 +66,8 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
           filing: str | None = None, filing_source: str | None = None,
           issue_cap: int | str | None = None, sent: Sequence[Mapping[str, Any]] = (), waiting: int = 0,
           withheld: int = 0, notice: str | None = None,
-          lens_rows: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+          lens_rows: Sequence[Mapping[str, Any]] = (),
+          spend: Mapping[str, Mapping[str, float]] | None = None) -> dict[str, Any]:
     """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52).
 
     `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's cap or the word `none` for no cap (SIL-B53).
@@ -88,6 +90,11 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
     # rows, and the summary holds no member of its own for it
     if undeclared:  # LRF-B20: the reports withheld for a field the list does not declare, held only when any
         out["undeclared_field"] = undeclared
+    if spend is not None:  # SIL-B66: by kind of work, a kind that cost nothing left out, empty when nothing was spent
+        paid = {k: {"reported": round(float((spend.get(k) or {}).get("reported") or 0), 4),
+                    "estimated": round(float((spend.get(k) or {}).get("estimated") or 0), 4)}
+                for k in SPEND_KINDS}
+        out["spend"] = {k: v for k, v in paid.items() if v["reported"] > 0 or v["estimated"] > 0}
     if notice:
         out["notice"] = notice
     if lens_rows:  # LCR-B8: the cross-run rules' findings of this child, held only when any

@@ -2,13 +2,14 @@
 
 ## Purpose
 
-The second half of the self-improvement loop. [SIL](self-improvement.spec.md) turns runs into findings and issues; this spec turns a cluster of findings into a proposal (a typed, small change to one workflow package), measures it in a trial (the current and the proposed version on the same fixed cases), and hands the result to a person as a draft pull request. The loop never merges, never changes engine code and never changes a step together with the gate that grades it ([ADR `the-loop-proposes-for-each-cause-it-finds-in-every-mode`](../adr/the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md), [ADR `steps-and-their-graders-change-apart`](../adr/steps-and-their-graders-change-apart.adr.md)); trials and the post-release comparison write no code, and only the proposer writes, workflow data on its own branch (OVR-B16). The path is: findings, ranked clusters, a proposer patch on a branch, the class check, a paired trial decided by rule ([ADR `paired-trial-on-a-fixed-case-set`](../adr/paired-trial-on-a-fixed-case-set.adr.md)), a draft pull request, a person's merge, and a post-release watch. The background is [research `self-improving-agent-systems`](../research/self-improving-agent-systems.rsrch.md) and [research `self-improvement-gap-analysis`](../research/self-improvement-gap-analysis.rsrch.md); defaults without data behind them are recorded as parameters with that provenance ([IMD](improvement-data.spec.md)). Workflow owners and the people who review the loop's pull requests depend on it.
+The second half of the self-improvement loop. [SIL](self-improvement.spec.md) turns runs into findings and issues; this spec turns a cluster of findings into a proposal (a typed, small change to one workflow package), measures it in a trial (the current and the proposed version on the same fixed cases), and hands the result to a person as a draft pull request. The loop never merges, never changes engine code and never changes a step together with the gate that grades it ([ADR `the-loop-has-no-built-in-limit-on-its-work`](../adr/the-loop-has-no-built-in-limit-on-its-work.adr.md), [ADR `steps-and-their-graders-change-apart`](../adr/steps-and-their-graders-change-apart.adr.md)); trials and the post-release comparison write no code, and only the proposer writes, workflow data on its own branch (OVR-B16). The path is: findings, ranked clusters, a proposer patch on a branch, the class check, a paired trial decided by rule ([ADR `paired-trial-on-a-fixed-case-set`](../adr/paired-trial-on-a-fixed-case-set.adr.md)), a draft pull request, a person's merge, and a post-release watch. The background is [research `self-improving-agent-systems`](../research/self-improving-agent-systems.rsrch.md) and [research `self-improvement-gap-analysis`](../research/self-improvement-gap-analysis.rsrch.md); defaults without data behind them are recorded as parameters with that provenance ([IMD](improvement-data.spec.md)). Workflow owners and the people who review the loop's pull requests depend on it.
 
 ## Depends on
 
 - `feedback-and-judge-reliability.spec.md`: feedback labels and judge reliability
 - `improvement-data.spec.md`: improvement data requirements
 - `lifecycle-and-evals.spec.md`: live judge scoring (LIF-B15)
+- `loop-limits.spec.md`: the trial caps are run settings with no default (LLIM-B1)
 - `promotion-check.spec.md`: window (PRO-B8)
 - `proposal-case-isolation.spec.md`: the author a patch is recorded under (PCI-B7)
 - `proposal-literal-check.spec.md`: the literals a patch may not add and where a refusal says it hit
@@ -145,9 +146,10 @@ WHEN a trial's target is judge-graded THE engine SHALL refuse the trial before s
 
 ### PRP-B7 Cap stops a trial cleanly
 
-WHEN both arms' estimated spend reaches the trial cap (`trial.cap_usd`, $200, per workflow `improvement.trial_cap_usd`) THE engine SHALL start no further case, let running children finish, decide `aborted` and keep the pairs so far, and refuse a trial before spend with exit 2 once the monthly cap (`trial.monthly_cap_usd`, $500, per workflow `improvement.monthly_trial_cap_usd`) is reached, the backlog showing it.
+WHEN both arms' estimated spend reaches the trial cap (`trial_cap_usd`, [LLIM-B1](loop-limits.spec.md)), where one is given, THE engine SHALL start no further case, let running children finish, decide `aborted` and keep the pairs so far, and refuse a trial before spend with exit 2 once the monthly cap (`monthly_trial_cap_usd`), where one is given, is reached, the backlog showing it; with neither given it SHALL hold no case back and refuse no trial for its cost.
 
-- GIVEN a $200 cap reached WHEN the next case is due THEN it does not start and the decision is `aborted`
+- GIVEN a trial cap of 200 USD reached WHEN the next case is due THEN it does not start and the decision is `aborted`
+- GIVEN no `trial_cap_usd` and no `monthly_trial_cap_usd` and a trial whose estimated spend passes 600 USD WHEN each case is due THEN every case starts and the trial is not refused for its cost
 
 ### PRP-B21 A/A runs
 
@@ -251,7 +253,7 @@ WHEN a thread reaches a final exit ([SIL-B9](self-improvement.spec.md)) THE engi
 - PRP-AC1 (PRP-B1, PRP-B2, PRP-B14): Every scenario of PRP-B1 and PRP-B2 is reproduced by the classifier on fixture patches, including a weakening hidden in a reordered file
 - PRP-AC2 (PRP-B8, PRP-B4): No code path merges a pull request or pushes a default branch; a source test fails if one calls a merge
 - PRP-AC3 (PRP-B6, PRP-B19): Every scenario of PRP-B6 is reproduced by the decision function
-- PRP-AC4 (PRP-B20, PRP-B17, PRP-B7): A trial on a judge-graded target with an unreliable judge, with no reviewed case, or past the monthly cap spends nothing
+- PRP-AC4 (PRP-B20, PRP-B17, PRP-B7): A trial on a judge-graded target with an unreliable judge, with no reviewed case, or past a given monthly cap spends nothing
 - PRP-AC5 (PRP-B19, PRP-B17): In-sample pairs are reported and never counted in the decision
 - PRP-AC6 (PRP-B18): A trial's spend is logged per session like any run and joined to no workflow run's own cost line
 - PRP-AC7 (PRP-B3, PRP-B10, PRP-B11, PRP-B12, PRP-B13, PRP-B15, PRP-B16, PRP-B21, PRP-B22, PRP-B23, PRP-B5, PRP-B9): Fixtures cover each refusal, the autonomy levels, the backlog's ranking and twins, an A/A run, a grader trial, the loop's own proposals and the post-release watch
