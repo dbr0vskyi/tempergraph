@@ -395,6 +395,29 @@
       "audience": "operator",
       "kind": "changed",
       "breaking": false,
+      "surface": "document",
+      "subject": "A check's result carries the count of characters its cut left out, so evidence shaped like the marker shows nothing left out.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: a result stored before the change shows nothing left out"
+      },
+      "proof": [
+        "CEV-AC4",
+        "CEV-AC5",
+        "CEV-AC6",
+        "CEV-AC7",
+        "CEV-AC8"
+      ],
+      "line": "Check evidence that looks like the cut marker is no longer read as cut, because the count is kept with the result.",
+      "group": "Runs",
+      "note": "The count of characters a check's cut left out is carried on the check's result, so evidence shaped like the marker shows nothing left out."
+    },
+    {
+      "id": "E0.14.0-19",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
       "surface": "cli",
       "subject": "A cause analysis whose sub-cause does not pair is recorded, and the sub-cause left out is named.",
       "detect": [],

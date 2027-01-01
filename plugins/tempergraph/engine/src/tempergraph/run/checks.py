@@ -1430,7 +1430,6 @@ def worst_result(res: CheckResult) -> Literal["PASS", "MAYBE", "FAIL"]:
 
 
 EVIDENCE_STORED_LIMIT = 8000  # CEV-B1
-_OMITTED = re.compile(r"⟨… (\d+) chars omitted …⟩")
 
 
 def cut_evidence(text: str) -> str:
@@ -1438,22 +1437,17 @@ def cut_evidence(text: str) -> str:
     return head_tail(text, EVIDENCE_STORED_LIMIT)
 
 
-def evidence_omitted(stored: str) -> int:
-    """CEV-B2: the count of the marker when `stored` has the shape `cut_evidence` writes, otherwise 0."""
-    kept = EVIDENCE_STORED_LIMIT - MARKER_ROOM
-    head = kept // 2
-    m = _OMITTED.match(stored, head)
-    if m is None or len(stored) != kept + m.end() - m.start():
-        return 0
-    return int(m.group(1))
+def stored_count(value: Any) -> int:
+    """CEV-B6: a stored count when it is a whole number of at least 0 (no boolean), otherwise 0: nothing left out."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
-def show_evidence(stored: str, limit: int) -> str:
-    """RDR-B20: `stored` cut to `limit` for a reader, one marker naming what was left out of the whole evidence."""
-    left_out = evidence_omitted(stored)
-    if left_out <= 0:
+def show_evidence(stored: str, limit: int, omitted: int = 0) -> str:
+    """RDR-B20, CEV-B4: `stored` cut to `limit` for a reader, one marker naming what was left out of the whole evidence;
+    `omitted` is the count the stored cut left out, read from the result and never from the text."""
+    if omitted <= 0:
         return head_tail(stored, limit)
-    return head_tail(stored, limit, total=left_out + EVIDENCE_STORED_LIMIT - MARKER_ROOM)  # the stored head and tail plus the rest
+    return head_tail(stored, limit, total=omitted + EVIDENCE_STORED_LIMIT - MARKER_ROOM)  # the stored head and tail plus the rest
 
 
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
@@ -1471,7 +1465,9 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     findings = [CheckFinding(status=f.status, criterion=f.criterion, place=clip(scrub(f.place), 200),
                              fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind)
                 for f in res.findings]
-    out = CheckResult(result=worst, evidence=cut_evidence(scrub(res.evidence)), environmental=res.environmental,
+    scrubbed = scrub(res.evidence)
+    omitted = len(scrubbed) - (EVIDENCE_STORED_LIMIT - MARKER_ROOM) if len(scrubbed) > EVIDENCE_STORED_LIMIT else 0  # CEV-B4
+    out = CheckResult(result=worst, evidence=cut_evidence(scrubbed), evidence_omitted=omitted, environmental=res.environmental,
                       untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
                       reason=clip(scrub(res.reason), 200), back_to=res.back_to,
                       cannot_be_met=_statements(res.cannot_be_met))
@@ -1619,4 +1615,5 @@ def to_json(res: CheckResult) -> dict[str, Any]:
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],
             "facts": res.facts, "runs": res.runs, "reason": res.reason, "back_to": res.back_to,
-            "cannot_be_met": res.cannot_be_met}
+            "cannot_be_met": res.cannot_be_met,
+            **({"evidence_omitted": res.evidence_omitted} if res.evidence_omitted > 0 else {})}
