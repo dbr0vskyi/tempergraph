@@ -234,6 +234,14 @@ def test_agu_ac1_the_recorded_quota_session_reads_as_an_error_result_and_one_unk
     assert isinstance(d["error"], str) and d["error"].startswith("Individual quota reached.")
     assert [u.reason for u in r.unknown] == ["unknown_step"]
     assert r.counts["unknown_step"] == 1 and sum(r.counts.values()) == 1
+    # the same recorded session, given its structured error line (the fixture records no exit code, so the test gives 3),
+    # is a spent usage allowance
+    structured = next(raw[len(b"STDERR structured line:"):].decode("utf-8").strip()
+                      for raw in (FIXTURES / "observed/s15-quota-at-once.jsonl").read_bytes().split(b"\n")
+                      if raw.startswith(b"STDERR structured line:"))
+    o = agy.classify_outcome(r, 3, None, structured_error_line=structured)
+    assert (o.ok, o.usage_limit, o.error_kind, o.infra_cause, o.class_word) == (
+        False, True, "model", None, "allowance_spent")
 
 
 def test_eag_ac11_parse_line_has_the_launchers_form_and_drops_the_records() -> None:

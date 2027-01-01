@@ -22,14 +22,6 @@ What the `antigravity` executor gives when `agy` ends a session because the acco
 
 ## Behaviours
 
-### AGO-B18 A spent usage allowance
-
-WHEN a `result` line of the status ERROR and the finished reason `error` has a text whose first line begins with `Individual quota reached.` and the structured error line has the status `RESOURCE_EXHAUSTED` or the code 429, as `agy` 1.6.7 gives them, THE executor SHALL give `ok` false, `usage_limit` true, `error_kind` `model`, no infra cause and the class `allowance_spent` ([SSN-B11](session-contract.spec.md)), whatever the exit code and the response.
-
-- GIVEN a `result` line of the status ERROR and the finished reason `error` whose text is `Individual quota reached. Try again later.`, with an empty response, and a structured error line of the status `RESOURCE_EXHAUSTED` WHEN the outcome is given THEN `usage_limit` is true, `ok` is false and the class is `allowance_spent`
-- GIVEN the same text with a response of some text, token counts above zero and a structured error line of the code 429 and the status `UNAVAILABLE` WHEN the outcome is given THEN the outcome is the same
-- GIVEN the same text, exit code 1 and a structured error line of the status `INTERNAL` and the code 500 WHEN the outcome is given THEN `usage_limit` is false and the class is `unlisted_error`
-
 ### AGU-B1 The reset of a spent usage allowance
 
 WHEN a session ends on a spent usage allowance (AGO-B18) THE executor SHALL give as the reset instant the instant the process ended plus the duration that the first line of the text of its `result` line gives after `Resets in`, written as whole hours, minutes and seconds, each a number and its unit letter `h`, `m` or `s` in that order and a part of zero possibly left out, or null when that line gives no such duration or no end instant is given.
@@ -37,6 +29,14 @@ WHEN a session ends on a spent usage allowance (AGO-B18) THE executor SHALL give
 - GIVEN a process that ended at 2027-03-05T08:00:00Z and the text `Individual quota reached. Try again later. Resets in 2h5m9s.` WHEN the outcome is given THEN the reset instant is 2027-03-05T10:05:09Z
 - GIVEN the same end and the text `Individual quota reached. Resets in 45m10s.` WHEN the outcome is given THEN the reset instant is 2027-03-05T08:45:10Z
 - GIVEN the same end and the text `Individual quota reached.`, or `Individual quota reached. Resets in a while.` WHEN the outcome is given THEN the reset instant is null and `usage_limit` is true
+
+### AGO-B18 A spent usage allowance
+
+WHEN a `result` line of the status ERROR and the finished reason `error` has a text whose first line begins with `Individual quota reached.` and the structured error line has the status `RESOURCE_EXHAUSTED` or the code 429, as `agy` 1.6.7 gives them, THE executor SHALL give `ok` false, `usage_limit` true, `error_kind` `model`, no infra cause and the class `allowance_spent` ([SSN-B11](session-contract.spec.md)), whatever the exit code and the response.
+
+- GIVEN a `result` line of the status ERROR and the finished reason `error` whose text is `Individual quota reached. Try again later.`, with an empty response, and a structured error line of the status `RESOURCE_EXHAUSTED` WHEN the outcome is given THEN `usage_limit` is true, `ok` is false and the class is `allowance_spent`
+- GIVEN the same text with a response of some text, token counts above zero and a structured error line of the code 429 and the status `UNAVAILABLE` WHEN the outcome is given THEN the outcome is the same
+- GIVEN the same text, exit code 1 and a structured error line of the status `INTERNAL` and the code 500 WHEN the outcome is given THEN `usage_limit` is false and the class is `unlisted_error`
 
 ## Acceptance criteria
 

@@ -1,7 +1,7 @@
 ---
 task: aq1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/executor-antigravity-usage-limit.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md]
 ---
 
