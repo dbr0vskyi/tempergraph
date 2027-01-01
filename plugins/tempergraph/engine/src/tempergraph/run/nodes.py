@@ -761,6 +761,7 @@ class EngineNodes:
             "first": first, "retry": retry,
             "blockers": [dict(b) for b in (judged.get("blockers") or [])] if retry else [],
             "check_evidence": str(((prev.get("check") or {}).get("evidence")) or "") if retry else "",
+            "check_evidence_omitted": checkmod.stored_count((prev.get("check") or {}).get("evidence_omitted")) if retry else 0,
             "previous_report": str(prev.get("text") or "") if retry else "",
             "paths_only": retry and bool(prev.get("cut_off")),
             "notes": [*notes, *(remarks if first or retry else ()), *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
@@ -778,7 +779,8 @@ class EngineNodes:
             blockers=tuple(Blocker(criterion=str(b.get("criterion", "")), place=str(b.get("place", "")),
                                    problem=str(b.get("problem", "")), fix=str(b.get("fix", "")))
                            for b in inputs["blockers"]),
-            check_evidence=str(inputs["check_evidence"]), previous_report=str(inputs["previous_report"]),
+            check_evidence=str(inputs["check_evidence"]),
+            check_evidence_omitted=checkmod.stored_count(inputs.get("check_evidence_omitted")), previous_report=str(inputs["previous_report"]),
             paths_only=bool(inputs["paths_only"]), notes=tuple(str(n) for n in inputs["notes"]),
             visit_reason=str(inputs["visit_reason"]), visit_from=str(inputs["visit_from"]),
             feedback=str(inputs["feedback"]),

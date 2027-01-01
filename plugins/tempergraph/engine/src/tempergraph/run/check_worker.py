@@ -129,7 +129,7 @@ def result_from(doc: dict[str, Any]) -> CheckResult:
                                kind=f.get("kind") if f.get("kind") in ("substance", "output_contract") else None)
                   for f in doc.get("findings") or []],
         facts=dict(doc.get("facts") or {}), runs=list(doc.get("runs") or []),
-        reason=str(doc.get("reason") or ""),
+        reason=str(doc.get("reason") or ""), evidence_omitted=checkmod.stored_count(doc.get("evidence_omitted")),
         back_to=doc["back_to"] if isinstance(doc.get("back_to"), str) else None,
         cannot_be_met=doc.get("cannot_be_met", {}))  # checked by the engine
 

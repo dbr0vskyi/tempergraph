@@ -1437,6 +1437,11 @@ def cut_evidence(text: str) -> str:
     return head_tail(text, EVIDENCE_STORED_LIMIT)
 
 
+def stored_count(value: Any) -> int:
+    """CEV-B6: a stored count when it is a whole number of at least 0 (no boolean), otherwise 0: nothing left out."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
 def show_evidence(stored: str, limit: int, omitted: int = 0) -> str:
     """RDR-B20, CEV-B4: `stored` cut to `limit` for a reader, one marker naming what was left out of the whole evidence;
     `omitted` is the count the stored cut left out, read from the result and never from the text."""
