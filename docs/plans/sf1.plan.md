@@ -1,0 +1,64 @@
+---
+task: sf1
+complexity: complex
+status: planned
+specs: [plugins/temperspec-tgraph/docs/specs/setup-scope-statement.spec.md]
+---
+
+# Plan: the setup fallback check reads the reason under Not covered in any letter case
+
+## 0. Hand-off
+
+- Triage note: `docs/tasks/sf1.triage.md`
+- Hand-off: `docs/tasks/sf1.handoff.md`
+- Specs read: `plugins/temperspec-tgraph/docs/specs/setup-scope-statement.spec.md` (SSS-B1 to SSS-B4, SSS-AC1 to SSS-AC4)
+- Code read: `plugins/temperspec-tgraph/workflow/temperspec/checks.py` (lines 877-976), `plugins/temperspec-tgraph/workflow/temperspec/routing.py` (lines 160-257), `plugins/temperspec-tgraph/workflow/temperspec/specfmt.py` (lines 148-171), `plugins/temperspec-tgraph/tests/test_setup_scope.py` (whole file), `plugins/temperspec-tgraph/changes/0.11.0.json` (first entry and last entry)
+- Extra files opened beyond the hand-off's reading list: `tempergraph.commands.json` (the commands the verification may start with); and searches of `plugins/temperspec-tgraph/tests` and `plugins/tempergraph/engine/tests` for tests that glob the spec folder, read `overview.spec.md` or name `checks.py`. `prompts/setup.md` was not opened: `routing.scope_line` (line 228) already writes the sentence SSS-B1 asks for into the brief, so SSS-B1 holds at the base and no row changes the brief.
+- Why this design: the check keeps its rule (a contiguous substring of the reason after white space is collapsed) and changes only what it reads and how it compares: the lines of the `Not covered` section, folded to one letter case. The fix keeps the section name and the words, so a step that follows it writes a sentence the check accepts. `ts-set-fallback` is the only check of the package whose fix text a step can follow word for word and still fail (the inventory in the hand-off), so no other check changes.
+- Complexity: `complex`. The phases and commands are under the limits, but `checks.py` is 4,911 lines and the files the rows name (`checks.py`, `test_setup_scope.py`, `0.11.0.json`) are far over 200,000 bytes together. The expand step writes the rows.
+
+How the hand-off's lines are settled:
+
+- U3 (the `Not covered` section and a missing one): R1 and R2. The section is read with `fmt.sections` and a lower-cased heading, as `_setup_evidence` reads `Evidence`; lines under a `###` heading inside it stay in the section, as the reader keeps them; a note without the section yields no lines, so `ts-set-fallback` fails (as SSS-B3 says) beside the `ts-set-form` finding that already exists. No row pins the `###` case: it follows from the reader and no spec criterion states it.
+- The match (fold of case, collapse of white space): R1. Case is folded with `casefold` on both sides and white space is collapsed with `" ".join(text.split())`; only white space may stand between the words, so a bullet or quote marker between two wrapped lines hides them, as SSS-B2 states.
+- Criterion 5 and the test of the note with no reason: R2 and R5. That test holds a second assertion that differs at the base: the words written as a capitalised sentence, as the fix says, pass (SSS-AC4).
+- The fix text: R2. It is reworded so that it leads a step to a sentence that starts with the words, keeps the section name `Not covered` and the words `the request names no component folder`, and keeps the message and the severity `warning` (`outcome.json`, unchanged).
+- A repository with one component folder: R3. The scope still carries the words when the request names none and no reading session starts; SSS-B1 to SSS-B3 cover it and no row adds a case, because no criterion of the task asks for one.
+- Tests go in `plugins/temperspec-tgraph/tests/test_setup_scope.py`, each carrying its SSS criterion id in its name or in a comment; the existing `test_ts_set_fallback_…` stays as it is.
+- The release note: R1. One entry in `plugins/temperspec-tgraph/changes/0.11.0.json`, its id read again at the base (the last one seen is `E0.11.0-18`), its line within 25 words, its proof SSS-AC2 to SSS-AC4. The stamp is the operator's at landing, and no row edits it.
+- The inventory of criterion 4 goes into the code report, with the place and the reason of each check left as it is (the hand-off's list, each place read again by the code step).
+
+Tests left out of the verification list, with why: `plugins/temperspec-tgraph/tests/test_file_spec_index.py` holds `glob("*.spec.md")` only inside text it writes into a temporary repository, not a read of this package's spec folder; every other test that reads the package's spec folder or `overview.spec.md` is in the first command.
+
+## 1. Requirements
+
+| Req | Criteria | Statement | Spec ids |
+|---|---|---|---|
+| R1 | AC 1 | `ts-set-fallback` passes a setup note whose `Not covered` section holds the words `the request names no component folder` in any letter case, with any white space, a line break included, between them and other words around them; the package's unreleased change notes carry one line for a user about it | SSS-B2, SSS-AC2 |
+| R2 | AC 2 | `ts-set-fallback` fails a note whose `Not covered` section lacks the words, also when another section holds them, and the fix of its finding names `Not covered` and the words, so that a step which writes a capitalised sentence beginning with them passes | SSS-B3, SSS-B4, SSS-AC3, SSS-AC4 |
+| R3 | AC 3, AC 6 | The owning spec states where the words are written (the brief of the setup step tells it so, SSS-B1) and how the check reads them, each behaviour with an acceptance criterion a test decides; a test through the setup step's brief carries SSS-AC1 and no test only searches a document's text; the spec stays within 400 lines and 30,720 bytes | SSS-B1, SSS-AC1 |
+| R4 | AC 4 | `ts-set-fallback` is the one check of the package whose fix text a step can follow and still fail, and its fix is the one fixed; the code report lists every other check that compares a fixed phrase of a step's note with a case-sensitive or whole-document substring, with its place and the reason it stays | SSS-B4, SSS-AC4 |
+| R5 | AC 5 | The model-free tests are: the words capitalised at the start of a `Not covered` bullet (passes), the words only in another section (fails), the words nowhere (fails, with the second assertion that the fix's words written as a capitalised sentence pass), each failing at the base commit, and no further test because no other check is fixed | SSS-AC2, SSS-AC3, SSS-AC4 |
+
+## 2. Phases
+
+### Phase 1: The fallback check reads Not covered
+
+Goal: `ts-set-fallback` passes when the `Not covered` section holds the words in any letter case and any wrapping, fails when they stand only outside it or nowhere, and gives a fix whose words a step can follow to a passing note, with the tests that prove it and the one that pins the brief.
+Weight: light
+
+### Phase 2: The release note
+
+Goal: the unreleased version's change notes carry one entry, written for a user, saying the setup step's fallback check accepts the reason however the sentence is capitalised.
+Weight: light
+
+## 3. Verification
+
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_setup_scope.py tests/test_gate_criteria.py tests/test_package_neutrality.py tests/test_spec_budget_and_moved_ids.py tests/test_temperspec.py tests/test_code_mode.py tests/test_discovery_preview.py tests/test_discovery_reread.py tests/test_entry_point_prompt.py tests/test_plan_reading.py tests/test_reading_limit.py tests/test_triage_needs.py tests/test_outcome_gate.py tests/test_outcome_pause.py tests/test_side_by_side_runs.py`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_spec_form.py tests/test_spec_budget.py tests/test_release_content.py tests/test_docs.py -n 0`
+
+The proof table is written by the expand step with the rows.
+
+## 4. Docs to update
+
+- None. The owning spec and the overview entry are already written by discovery; the release note is a new entry of a phase-2 row, not a document the change makes false.
