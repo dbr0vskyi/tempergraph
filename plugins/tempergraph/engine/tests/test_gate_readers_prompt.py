@@ -10,8 +10,8 @@ GATE = GateSpec(criteria=(Criterion(text="file written", id="c-file"),))
 HEADING = "Reader results"
 
 
-def prompt(evidence: str = "", readers: tuple[ReaderOutcome, ...] | None = None) -> str:
-    check = CheckResult(result="PASS", evidence=evidence) if evidence else None
+def prompt(evidence: str = "", readers: tuple[ReaderOutcome, ...] | None = None, omitted: int = 0) -> str:
+    check = CheckResult(result="PASS", evidence=evidence, evidence_omitted=omitted) if evidence else None
     extra = {} if readers is None else {"readers": readers}
     return render_judge(JudgeInputs(gate=GATE, stance="", brief="", request="r", check=check, **extra))
 
@@ -69,32 +69,34 @@ def test_check_evidence_cut_is_the_base_cut() -> None:
     assert "omitted" not in prompt("e" * 4000)
 
 
-def stored(n: int, facts: dict[int, str] | None = None) -> str:
-    """Evidence of n characters, with each fact written at its offset, as the check stored it."""
+def stored(n: int, facts: dict[int, str] | None = None) -> tuple[str, int]:
+    """Evidence of n characters, with each fact written at its offset, as the check stored it, and its count."""
     chars = list("." * n)
     for at, fact in (facts or {}).items():
         chars[at : at + len(fact)] = fact
-    return normalise(CheckResult(result="PASS", evidence="".join(chars)))[0].evidence
+    res = normalise(CheckResult(result="PASS", evidence="".join(chars)))[0]
+    return res.evidence, res.evidence_omitted
 
 
 def test_judge_counts_what_was_left_out_of_the_whole_evidence() -> None:
-    """RDR-AC13, AC 2, AC 5: facts at the head and tail are shown, the middle is counted, one marker."""
-    ev = stored(20000, {500: "FACT-HEAD", 10000: "FACT-MIDDLE", 19000: "FACT-TAIL"})
-    text = prompt(ev)
+    """RDR-AC13, CEV-AC5, AC 2, AC 5: facts at the head and tail are shown, the middle is counted, one marker."""
+    ev, omitted = stored(20000, {500: "FACT-HEAD", 10000: "FACT-MIDDLE", 19000: "FACT-TAIL"})
+    text = prompt(ev, omitted=omitted)
     assert "FACT-HEAD" in text
     assert "FACT-TAIL" in text
     assert "FACT-MIDDLE" not in text
     assert "16040 chars omitted" in text
     assert text.count("chars omitted") == 1
-    assert "4041 chars omitted" in prompt(stored(8001))
-    assert prompt(stored(8001)).count("chars omitted") == 1
-    assert "4040 chars omitted" in prompt(stored(8000))
+    assert "4041 chars omitted" in prompt(stored(8001)[0], omitted=stored(8001)[1])
+    assert prompt(stored(8001)[0], omitted=stored(8001)[1]).count("chars omitted") == 1
+    assert "4040 chars omitted" in prompt(stored(8000)[0], omitted=stored(8000)[1])
 
 
 def test_evidence_stored_whole_gets_only_the_judges_marker() -> None:
-    """RDR-AC13, AC 2, AC 5: evidence of 4,001 to 8,000 characters is not cut by the check."""
+    """RDR-AC13, CEV-AC5, AC 2, AC 5: evidence of 4,001 to 8,000 characters is not cut by the check."""
     for n in (4001, 6000, 8000):
-        text = prompt(stored(n))
+        ev, omitted = stored(n)
+        text = prompt(ev, omitted=omitted)
         assert text.count("chars omitted") == 1
         assert f"{n - 3960} chars omitted" in text
 

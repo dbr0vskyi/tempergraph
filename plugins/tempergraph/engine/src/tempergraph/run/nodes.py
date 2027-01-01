@@ -1354,7 +1354,7 @@ class EngineNodes:
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"evidence_omitted": omitted} if (omitted := checkmod.evidence_omitted(cres.evidence)) > 0 else {}),  # CEV-B2
+                           **({"evidence_omitted": cres.evidence_omitted} if cres.evidence_omitted > 0 else {}),  # CEV-B2
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),
                            **({"longer_limits": longer} if longer else {}),
                            **checkmod.command_fields(cres.runs),  # CRR-B5: what each command did
@@ -1873,7 +1873,7 @@ class EngineNodes:
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"evidence_omitted": omitted} if (omitted := checkmod.evidence_omitted(cres.evidence)) > 0 else {}),  # CEV-B2
+                           **({"evidence_omitted": cres.evidence_omitted} if cres.evidence_omitted > 0 else {}),  # CEV-B2
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
                            **({"longer_limits": longer} if longer else {}),
                            **({"cannot_be_met": dict(cres.cannot_be_met)} if cres.cannot_be_met else {}),  # CNM-B8
