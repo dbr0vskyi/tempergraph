@@ -82,8 +82,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 3.1 | test | R6, R7 | `plugins/tempergraph/engine/tests/test_outside_cut_print.py` | OSS-AC5 | New file: on a fixture thread folder whose check folder holds the command's `<n>.out` and a `<n>.outside.note` written by a stand-in source that did not answer, `tempergraph logs <thread> --kind check --session <unit>.<attempt>` prints a line with the source's name, 300, 300 and 301 beside the command's output; with no usual time the line says none is known; a folder with an answered or `not asked` call prints no such line | | |
-| 3.2 | chore | R8 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Append one entry with the next unused id `E0.14.0-<n>`, audience operator, kind `changed`: an outside source is given its usual time or is not called, and a call cut at its bound shows its three numbers in `logs --kind check` | | |
+| 3.1 | test | R6, R7 | `plugins/tempergraph/engine/tests/test_outside_cut_print.py` | OSS-AC5 | New file: on a fixture thread folder whose check folder holds the command's `<n>.out` and a `<n>.outside.note` written by a stand-in source that did not answer, `tempergraph logs <thread> --kind check --session <unit>.<attempt>` prints a line with the source's name, 300, 300 and 301 beside the command's output; with no usual time the line says none is known; a folder with an answered or `not asked` call prints no such line | ✓ 2027-01-02 | |
+| 3.2 | chore | R8 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Append one entry with the next unused id `E0.14.0-<n>`, audience operator, kind `changed`: an outside source is given its usual time or is not called, and a call cut at its bound shows its three numbers in `logs --kind check` | ✓ 2027-01-02 | |
 
 ## 3. Verification
 
