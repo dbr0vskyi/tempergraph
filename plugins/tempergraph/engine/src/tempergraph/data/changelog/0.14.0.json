@@ -389,6 +389,29 @@
       "line": "A check's long evidence is cut once, with the cut marked and the count left out, so the judge sees the true size.",
       "group": "Runs",
       "note": "Check evidence over 8,000 characters is stored cut once at a marker; the judge counts what was left out; status --detail shows evidence_omitted."
+    },
+    {
+      "id": "E0.14.0-18",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "A check's result carries the count of characters its cut left out, so evidence shaped like the marker shows nothing left out.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: a result stored before the change shows nothing left out"
+      },
+      "proof": [
+        "CEV-AC4",
+        "CEV-AC5",
+        "CEV-AC6",
+        "CEV-AC7",
+        "CEV-AC8"
+      ],
+      "line": "The count of characters a check's cut left out is kept on its result, not read from its text.",
+      "group": "Runs",
+      "note": "The count of characters a check's cut left out is carried on the check's result, so evidence shaped like the marker shows nothing left out."
     }
   ],
   "release": {
