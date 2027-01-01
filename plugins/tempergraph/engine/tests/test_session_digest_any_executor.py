@@ -1,5 +1,5 @@
 """The session digest and the review plans read a session on any executor that streams events (SRV-B65 to SRV-B68,
-SRV-AC67 to SRV-AC70; task rd1).
+SRV-AC67 to SRV-AC70).
 
 A session directory is built the way the run writes it: `raw.jsonl` holds the executor's own lines, `activity.jsonl`
 the rows `{"t", "n", "ev", ...data}` of the events the executor's parser mapped from them. The antigravity lines are the
@@ -71,7 +71,7 @@ def calls_of(tool: str, n: int) -> list[dict[str, Any]]:
 
 
 def test_srv_ac67_a_digest_reads_turns_and_calls_from_the_journal_when_the_raw_stream_gives_none(tmp_path: Path
-                                                                                              ) -> None:  # SRV-AC67, AC 1, AC 5
+                                                                                              ) -> None:  # SRV-AC67
     d = digest.build(agy_session(tmp_path, "a.1.step"), rec("a.1.step", executor="antigravity"))
     assert d["capture"] == "full" and d["turns"] >= 1 and d["executor"] == "antigravity"
     (started,) = [ev.data["name"] for ln in agy_lines() for ev in antigravity.parse_line(ln.encode())
@@ -88,7 +88,7 @@ def test_srv_ac67_a_digest_reads_turns_and_calls_from_the_journal_when_the_raw_s
     assert d["turns"] == 0 and d["tools"] == {} and d["capture"] == "full"
 
 
-def test_srv_ac67_and_ac1_a_stream_that_gives_turns_is_read_as_before(tmp_path: Path) -> None:  # SRV-AC67, SRV-AC1, AC 1, AC 5
+def test_srv_ac67_and_ac1_a_stream_that_gives_turns_is_read_as_before(tmp_path: Path) -> None:  # SRV-AC67, SRV-AC1
     both = session(tmp_path, "D-1", "draft.1.step", [bash("make")], texts=("one", "two"))  # raw: 3 turns
     d = digest.build(both, rec("draft.1.step"))
     assert d["turns"] == 3 and d["capture"] == "full"
@@ -106,7 +106,7 @@ def test_srv_ac67_and_ac1_a_stream_that_gives_turns_is_read_as_before(tmp_path: 
 # -- SRV-B13, SRV-B65: a full plan names such a session --------------------------------------------------------------
 
 
-def test_srv_ac68_a_full_plan_lists_a_session_read_from_its_journal(tmp_path: Path) -> None:  # SRV-AC68, AC 2, AC 5
+def test_srv_ac68_a_full_plan_lists_a_session_read_from_its_journal(tmp_path: Path) -> None:  # SRV-AC68
     turns_raw = session(tmp_path, "P-1", "x.1.step", [bash("make")])
     agy = agy_session(tmp_path, "y.1.step")
     digests = [digest.build(turns_raw, rec("x.1.step")), digest.build(agy, rec("y.1.step", executor="antigravity"))]
@@ -124,7 +124,7 @@ def _no_turn(key: str, end: dict[str, Any] | None, executor: str = "b", kind: st
 
 
 def test_srv_ac69_a_session_that_ended_ok_with_no_turn_is_unreadable_and_any_other_is_infra_only(tmp_path: Path
-                                                                                              ) -> None:  # SRV-AC69, AC 3, AC 4, AC 5
+                                                                                              ) -> None:  # SRV-AC69
     ok, stalled, none = (_no_turn("a.1.judge", {"state": "ok"}), _no_turn("b.1.judge", {"state": "stalled"}),
                           _no_turn("c.1.judge", None))
     full = review.plan({"review": "full"}, [ok, stalled, none])
@@ -150,7 +150,7 @@ def test_srv_ac69_a_session_that_ended_ok_with_no_turn_is_unreadable_and_any_oth
 # -- SRV-B68: the review verbs name the executor ----------------------------------------------------------------------
 
 
-def test_srv_ac70_review_show_names_the_executor_of_an_unreadable_stream(repo: Path) -> None:  # SRV-AC70, AC 3, AC 5
+def test_srv_ac70_review_show_names_the_executor_of_an_unreadable_stream(repo: Path) -> None:  # SRV-AC70
     from .test_cli import cli
     from .test_review_recheck import append
 
