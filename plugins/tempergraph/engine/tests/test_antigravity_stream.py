@@ -16,11 +16,11 @@ BEARER = "Bearer " + "abcdefghijklmnop1234567890"
 
 
 def stream_lines(name: str) -> list[bytes]:
-    """The stream lines of a fixture file: its `EXIT=` and `STDERR first line:` lines are not stream lines."""
+    """The stream lines of a fixture file: its `EXIT=`, `STDERR first line:` and `STDERR structured line:` lines are not stream lines."""
     path = FIXTURES / name
     out = []
     for raw in path.read_bytes().split(b"\n"):
-        if raw.startswith((b"EXIT=", b"STDERR first line:")):
+        if raw.startswith((b"EXIT=", b"STDERR first line:", b"STDERR structured line:")):
             continue
         out.append(raw)
     while out and out[-1] == b"":
@@ -222,6 +222,18 @@ def test_ssn_ac9_unreadable_and_unmapped_lines_push_no_event_and_the_result_stil
     by_line = [e for one in stream for e in agy.parse_line(one)]
     assert by_line[-1].kind == "result" and kinds(by_line) == kinds(whole)
     assert kinds(agy.read_stream([init, final]).events) == kinds(whole)
+
+
+def test_agu_ac1_the_recorded_quota_session_reads_as_an_error_result_and_one_unknown_step() -> None:
+    # AGU-AC1, AC 1, AC 6: the at-once quota end of 1.6.7 gives one failed result; the `error_message` step is unknown
+    # and changes no mark (EAG-B28)
+    r = read("observed/s15-quota-at-once.jsonl")
+    assert kinds(r.events) == ["result"]
+    d = r.events[0].data
+    assert d["ok"] is False and d["status"] == "ERROR" and d["finished_reason"] == "error"
+    assert isinstance(d["error"], str) and d["error"].startswith("Individual quota reached.")
+    assert [u.reason for u in r.unknown] == ["unknown_step"]
+    assert r.counts["unknown_step"] == 1 and sum(r.counts.values()) == 1
 
 
 def test_eag_ac11_parse_line_has_the_launchers_form_and_drops_the_records() -> None:

@@ -28,6 +28,7 @@ CLEAN = FIXTURES / "observed" / "s01-init-text.jsonl"
 SOFT_DENIAL = FIXTURES / "observed" / "s05-soft-denial.jsonl"
 ERROR = FIXTURES / "observed" / "s08-error-empty-conversation.jsonl"
 NO_RESULT = FIXTURES / "observed" / "s11-no-result.jsonl"
+QUOTA = FIXTURES / "observed" / "s15-quota-at-once.jsonl"
 
 
 def git(work: Path, *args: str) -> None:
@@ -177,6 +178,25 @@ def test_an_error_result_is_a_model_failure(rig: Rig):
     res, ex = rig.run()
     assert (res.ok, res.error_kind, res.infra_cause) == (False, "model", None)
     assert ex.last_outcome.class_word == "unknown_model"
+
+
+def test_the_standin_prints_the_first_error_line_then_the_structured_line_of_a_fixture(rig: Rig):
+    # AGU-AC1, AC 1, AC 6: the stand-in replays the quota fixture's exit code and both error lines, in that order
+    rig.stream(QUOTA)
+    expected_exit = 0
+    first = structured = None
+    for raw in QUOTA.read_text(encoding="utf-8").split("\n"):
+        if raw.startswith("EXIT="):
+            expected_exit = int(raw[5:])
+        elif raw.startswith("STDERR first line:"):
+            first = raw[len("STDERR first line:"):].strip()
+        elif raw.startswith("STDERR structured line:"):
+            structured = raw[len("STDERR structured line:"):].strip()
+    assert first and structured and structured.startswith("AGY_ERROR:")
+    _, ex = rig.run()
+    assert ex.last_outcome.exit_code == expected_exit
+    lines = (rig.sessions / "k1" / "stderr.log").read_text(encoding="utf-8").splitlines()
+    assert lines[:2] == [first, structured]
 
 
 def test_a_stream_that_breaks_off_is_no_result(rig: Rig):
