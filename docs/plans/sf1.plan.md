@@ -15,7 +15,7 @@ specs: [plugins/temperspec-tgraph/docs/specs/setup-scope-statement.spec.md]
 - Code read: `plugins/temperspec-tgraph/workflow/temperspec/checks.py` (lines 877-976), `plugins/temperspec-tgraph/workflow/temperspec/routing.py` (lines 160-257), `plugins/temperspec-tgraph/workflow/temperspec/specfmt.py` (lines 148-171), `plugins/temperspec-tgraph/tests/test_setup_scope.py` (whole file), `plugins/temperspec-tgraph/changes/0.11.0.json` (first entry and last entry)
 - Extra files opened beyond the hand-off's reading list: `tempergraph.commands.json` (the commands the verification may start with); and searches of `plugins/temperspec-tgraph/tests` and `plugins/tempergraph/engine/tests` for tests that glob the spec folder, read `overview.spec.md` or name `checks.py`. `prompts/setup.md` was not opened: `routing.scope_line` (line 228) already writes the sentence SSS-B1 asks for into the brief, so SSS-B1 holds at the base and no row changes the brief.
 - Why this design: the check keeps its rule (a contiguous substring of the reason after white space is collapsed) and changes only what it reads and how it compares: the lines of the `Not covered` section, folded to one letter case. The fix keeps the section name and the words, so a step that follows it writes a sentence the check accepts. `ts-set-fallback` is the only check of the package whose fix text a step can follow word for word and still fail (the inventory in the hand-off), so no other check changes.
-- Complexity: `complex`. The phases and commands are under the limits, but `checks.py` is 4,911 lines and the files the rows name (`checks.py`, `test_setup_scope.py`, `0.11.0.json`) are far over 200,000 bytes together. The expand step writes the rows.
+- Complexity: `complex`, because phase 1 is marked `Weight: heavy (large-context)`. The phases (2) and the commands (2) are under the limits, and the rows do not exist yet, so their count is not measured here. Phase 1 needs a large reading set: its rows name `checks.py` (4,911 lines, alone far over 200,000 bytes) and `test_setup_scope.py`, and the rows' files together are over the byte limit. The expand step writes the rows.
 
 How the hand-off's lines are settled:
 
@@ -45,7 +45,7 @@ Tests left out of the verification list, with why: `plugins/temperspec-tgraph/te
 ### Phase 1: The fallback check reads Not covered
 
 Goal: `ts-set-fallback` passes when the `Not covered` section holds the words in any letter case and any wrapping, fails when they stand only outside it or nowhere, and gives a fix whose words a step can follow to a passing note, with the tests that prove it and the one that pins the brief.
-Weight: light
+Weight: heavy (large-context)
 
 ### Phase 2: The release note
 
