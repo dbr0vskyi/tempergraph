@@ -108,7 +108,11 @@ def test_dis_ac17_the_prompts_state_the_words_and_forms_their_checks_apply() -> 
         assert checks.PLACEHOLDER.search(word), word
     assert checks.ISSUE_REF.search("#12")
     assert ", ".join(CHANGE_WORDS) in discovery
-    assert ", ".join(VAGUE_WORDS) in discovery
+    # the vague words are listed in the spec rule file the prompt names (DIS-B14 allows it), never in the prompt,
+    # whose own lint flags them
+    assert "`spec.rule.md` lists under behaviours as flagged by the check" in discovery
+    rule = " ".join((ROOT / "rules" / "spec.rule.md").read_text(encoding="utf-8").split()).lower()
+    assert ", ".join(VAGUE_WORDS[:-1]) + " and " + VAGUE_WORDS[-1] in rule
     assert ", ".join(PLACEHOLDERS[:-1]) + " or " + PLACEHOLDERS[-1] in raw
     # the words the check refuses in the name of a new spec
     for verb in WORK_VERBS:
