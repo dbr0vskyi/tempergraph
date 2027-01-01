@@ -1,7 +1,7 @@
 ---
 task: ua2
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/cause-analysis.spec.md, plugins/tempergraph/docs/specs/cause-analysis-diagnosis.spec.md, plugins/tempergraph/docs/specs/proposer-brief.spec.md]
 ---
 
@@ -82,9 +82,9 @@ Weight: heavy (large-context)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 3.1 | test | R4, R7 | `plugins/tempergraph/engine/tests/test_proposer_brief.py` | PBR-AC9 | Add `test_a_recorded_record_that_names_sub_causes_left_out_is_offered_as_any_pbr_ac9` beside the PBR-AC2 no-sub-cause test: `put(..., **recorded_body(sub_causes_left_out=[{"index": 1, "place_class": "path", "remedy_class": None}]))` gives a cause file that holds the record's `sub_causes[]` and nothing of the entry, with one index line and the `CANDIDATE:` instructions as for any recorded cause. | | proposer_brief.py already reads `sub_causes[]` only, so the record offered with the extra field behaves as at the base |
-| 3.2 | docs | R9 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In the paragraph at line 182 say that a sub-cause that reads but does not pair is left out and named in `sub_causes_left_out[]` (index, place class, remedy class, no text; counts toward the limit of three; `improve show` prints it) and that `improve analyses` gives each kind the number `left_out`, beside `recorded` and the reasons; in line 184 say the proposer is offered such a record as any recorded cause, with `sub_causes[]` only. | | |
-| 3.3 | docs | R9 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Add entry `E0.14.0-18` after `E0.14.0-17` (kind `changed`, audience `operator`, surface `cli`, migrate action `none` with a reason that a record without the field counts 0) whose `line` is within 25 words: a cause analysis is recorded when a sub-cause does not pair, and the sub-cause left out is named; `improve analyses` counts them. Proof lists CAD-AC6, CAD-AC7, PBR-AC9; the release summary and highlights stay. | | |
+| 3.1 | test | R4, R7 | `plugins/tempergraph/engine/tests/test_proposer_brief.py` | PBR-AC9 | Add `test_a_recorded_record_that_names_sub_causes_left_out_is_offered_as_any_pbr_ac9` beside the PBR-AC2 no-sub-cause test: `put(..., **recorded_body(sub_causes_left_out=[{"index": 1, "place_class": "path", "remedy_class": None}]))` gives a cause file that holds the record's `sub_causes[]` and nothing of the entry, with one index line and the `CANDIDATE:` instructions as for any recorded cause. | ✓ 2027-01-01 | proposer_brief.py already reads `sub_causes[]` only, so the record offered with the extra field behaves as at the base |
+| 3.2 | docs | R9 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In the paragraph at line 182 say that a sub-cause that reads but does not pair is left out and named in `sub_causes_left_out[]` (index, place class, remedy class, no text; counts toward the limit of three; `improve show` prints it) and that `improve analyses` gives each kind the number `left_out`, beside `recorded` and the reasons; in line 184 say the proposer is offered such a record as any recorded cause, with `sub_causes[]` only. | ✓ 2027-01-01 | |
+| 3.3 | docs | R9 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Add entry `E0.14.0-18` after `E0.14.0-17` (kind `changed`, audience `operator`, surface `cli`, migrate action `none` with a reason that a record without the field counts 0) whose `line` is within 25 words: a cause analysis is recorded when a sub-cause does not pair, and the sub-cause left out is named; `improve analyses` counts them. Proof lists CAD-AC6, CAD-AC7, PBR-AC9; the release summary and highlights stay. | ✓ 2027-01-01 | |
 
 ## 3. Verification
 

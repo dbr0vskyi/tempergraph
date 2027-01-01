@@ -138,6 +138,29 @@ def test_a_record_with_no_sub_causes_says_none_is_recorded_pbr_ac2(repo: Path, p
     assert "no sub-cause is recorded" in text
 
 
+def test_a_recorded_record_that_names_sub_causes_left_out_is_offered_as_any_pbr_ac9(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC9 (AC 4): the entry of a sub-cause left out is not in the cause file; the kept sub-cause is
+    kept = [{"cause": "The lessons file is empty", "place": "lessons/draft.json", "remedy_class": "lessons",
+             "share": 30, "evidence": ["run:W-1"]}]
+    left_out = [{"index": 2, "place_class": "LEFTOUTPLACE", "remedy_class": None}]
+    put(state_root_path(repo), "a9", "2026-12-01T00:00:00Z",
+        **recorded_body(sub_causes=kept, sub_causes_left_out=left_out))
+    seen = run_proposer(repo, pkg, MEMBER)
+    assert len(seen["files"]) == 1
+    (name, text), = seen["files"].items()
+    assert "The lessons file is empty" in text and "Say to read each change first." in text
+    assert "A draft cites its change." in text and "Add a lesson about reading." in text
+    assert "LEFTOUTPLACE" not in text and "left_out" not in text and "no sub-cause is recorded" not in text
+    prompt = seen["prompt"]
+    index = [ln for ln in prompt.splitlines() if "analysis=a9" in ln]
+    assert len(index) == 1 and "2 candidates" in index[0] and name in index[0]
+    assert "CANDIDATE: <n>" in prompt and "CANDIDATE: none: <reason>" in prompt
+    put(state_root_path(repo), "a10", "2026-12-02T00:00:00Z",
+        **recorded_body(sub_causes=[], sub_causes_left_out=left_out))
+    (text,) = run_proposer(repo, pkg, MEMBER)["files"].values()
+    assert "no sub-cause is recorded" in text and "LEFTOUTPLACE" not in text
+
+
 def test_the_twin_of_a_cluster_finds_the_record_under_the_listed_id_pbr_ac2(repo: Path, pkg: Path) -> None:  # noqa: F811
     # Proves PBR-AC2
     put(state_root_path(repo), "a3", "2026-12-01T00:00:00Z", **recorded_body())

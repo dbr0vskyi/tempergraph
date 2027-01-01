@@ -389,6 +389,27 @@
       "line": "A check's long evidence is cut once, with the cut marked and the count left out, so the judge sees the true size.",
       "group": "Runs",
       "note": "Check evidence over 8,000 characters is stored cut once at a marker; the judge counts what was left out; status --detail shows evidence_omitted."
+    },
+    {
+      "id": "E0.14.0-18",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A cause analysis whose sub-cause does not pair is recorded, and the sub-cause left out is named.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: a record written before the change has no sub_causes_left_out and counts 0"
+      },
+      "proof": [
+        "CAD-AC6",
+        "CAD-AC7",
+        "PBR-AC9"
+      ],
+      "line": "A cause analysis is recorded when a sub-cause does not pair, and the sub-cause left out is named; improve analyses counts them.",
+      "group": "Improve",
+      "note": "A reply whose cause pairs is recorded when a sub-cause does not pair: the sub-cause is left out of sub_causes and named by index, place class and remedy class in sub_causes_left_out; improve analyses gives each cause kind a left_out count."
     }
   ],
   "release": {
