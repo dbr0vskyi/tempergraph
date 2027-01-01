@@ -72,8 +72,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 2.1 | test | R3, R6 | `plugins/tempergraph/engine/tests/test_cause_analysis_cli.py` | CAD-AC5 | In `test_analyses_counts_by_cause_kind_cad_ac5` plant a `recorded` record with a non-empty `sub_causes_left_out` (through `_plant(..., sub_causes_left_out=[...])`) and one refused record with the field; each row of `doc["kinds"]` (lines 286-289) gains `left_out` (0 for a record with no key, the count of `recorded` records with an entry otherwise); the text keeps the prefix `a: 6 analyses, 2 recorded` and adds `, N with a sub-cause left out` only when N is above 0. | | |
-| 2.2 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/analysis_counts.py` | | `_empty` gains `"left_out": 0`; `rows` adds 1 to it for each `recorded` record whose `sub_causes_left_out` is a non-empty list (a missing key counts 0); `text` writes `, N with a sub-cause left out` after the recorded count only when N is above 0, before `, unparsed`; `schema_version` stays 1. | | |
+| 2.1 | test | R3, R6 | `plugins/tempergraph/engine/tests/test_cause_analysis_cli.py` | CAD-AC5 | In `test_analyses_counts_by_cause_kind_cad_ac5` plant a `recorded` record with a non-empty `sub_causes_left_out` (through `_plant(..., sub_causes_left_out=[...])`) and one refused record with the field; each row of `doc["kinds"]` (lines 286-289) gains `left_out` (0 for a record with no key, the count of `recorded` records with an entry otherwise); the text keeps the prefix `a: 6 analyses, 2 recorded` and adds `, N with a sub-cause left out` only when N is above 0. | ✓ 2027-01-01 | |
+| 2.2 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/analysis_counts.py` | | `_empty` gains `"left_out": 0`; `rows` adds 1 to it for each `recorded` record whose `sub_causes_left_out` is a non-empty list (a missing key counts 0); `text` writes `, N with a sub-cause left out` after the recorded count only when N is above 0, before `, unparsed`; `schema_version` stays 1. | ✓ 2027-01-01 | |
 
 ### Phase 3: The proposer's offer, the guide and the changelog
 
