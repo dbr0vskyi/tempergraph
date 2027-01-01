@@ -181,14 +181,14 @@ def test_an_error_result_is_a_model_failure(rig: Rig):
 
 
 def test_the_standin_prints_the_first_error_line_then_the_structured_line_of_a_fixture(rig: Rig):
-    # AGU-AC1, AC 1, AC 6: the stand-in replays the quota fixture's exit code and both error lines, in that order
+    # AGU-AC1, AC 1, AC 6: the stand-in replays both error lines of the quota fixture, in that order; the fixture holds
+    # no exit code, so the test gives 3
     rig.stream(QUOTA)
-    expected_exit = 0
+    rig.mp.setenv("STANDIN_AGY_EXIT", "3")
+    expected_exit = 3
     first = structured = None
     for raw in QUOTA.read_text(encoding="utf-8").split("\n"):
-        if raw.startswith("EXIT="):
-            expected_exit = int(raw[5:])
-        elif raw.startswith("STDERR first line:"):
+        if raw.startswith("STDERR first line:"):
             first = raw[len("STDERR first line:"):].strip()
         elif raw.startswith("STDERR structured line:"):
             structured = raw[len("STDERR structured line:"):].strip()

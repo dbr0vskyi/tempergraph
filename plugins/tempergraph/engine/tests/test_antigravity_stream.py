@@ -16,11 +16,11 @@ BEARER = "Bearer " + "abcdefghijklmnop1234567890"
 
 
 def stream_lines(name: str) -> list[bytes]:
-    """The stream lines of a fixture file: its `EXIT=`, `STDERR first line:` and `STDERR structured line:` lines are not stream lines."""
+    """The stream lines of a fixture file: its `EXIT=`, `STDERR first line:`, `STDERR structured line:` and `NOTE:` lines are not stream lines."""
     path = FIXTURES / name
     out = []
     for raw in path.read_bytes().split(b"\n"):
-        if raw.startswith((b"EXIT=", b"STDERR first line:", b"STDERR structured line:")):
+        if raw.startswith((b"EXIT=", b"STDERR first line:", b"STDERR structured line:", b"NOTE:")):
             continue
         out.append(raw)
     while out and out[-1] == b"":

@@ -2,9 +2,11 @@
 
 It is never the real tool and holds no credential. What it does is set by environment names the test gives:
 
-- `STANDIN_AGY_STREAM`: a fixture file whose lines it prints, leaving out the `EXIT=`, `STDERR first line:` and
-  `STDERR structured line:` lines (the last is the tool's `AGY_ERROR:` line, printed to standard error after the
-  first error line); its exit code is the file's `EXIT=` line unless `STANDIN_AGY_EXIT` says another.
+- `STANDIN_AGY_STREAM`: a fixture file whose lines it prints, leaving out the `EXIT=`, `STDERR first line:`,
+  `STDERR structured line:` and `NOTE:` lines (the structured line is the tool's `AGY_ERROR:` line, printed to
+  standard error after the first error line; a `NOTE:` line is a meta line and is printed nowhere); its exit code is
+  the file's `EXIT=` line unless `STANDIN_AGY_EXIT` says another. A fixture such as `s15` that records no `EXIT=`
+  line exits 0 unless `STANDIN_AGY_EXIT` says another (the test gives the code).
 - `STANDIN_AGY_LOG`: a file it writes one JSON record to, holding its argv, working folder, the prompt it read on
   standard input and the names of its environment.
 - `STANDIN_AGY_TOUCH`: a path (relative to its working folder) it writes a file to before it answers.
@@ -35,6 +37,8 @@ def stream_lines(path: Path) -> tuple[list[str], int, str | None, str | None]:
             err = raw[len("STDERR first line:"):].strip()
         elif raw.startswith("STDERR structured line:"):
             structured = raw[len("STDERR structured line:"):].strip()
+        elif raw.startswith("NOTE:"):
+            continue
         elif raw:
             lines.append(raw)
     return lines, code, err, structured
