@@ -299,6 +299,15 @@ def _saturated(t: Mapping[str, Any], unit: str, cause: str, side: str | None) ->
                           t.get("workflow_version")) >= SATURATED
 
 
+def _no_turn(d: Mapping[str, Any]) -> dict[str, Any]:
+    """SRV-B66, SRV-B67: the `skipped[]` row of a session whose digest holds no turn: a session that ended `ok` has a
+    stream no reader reads and names its executor; any other end, or none, is infrastructure only."""
+    key = str(d.get("session_key"))
+    if (d.get("end") or {}).get("state") == "ok":
+        return {"session_key": key, "reason": "unreadable_stream", "executor": d.get("executor")}
+    return {"session_key": key, "reason": "infra_only"}
+
+
 def _signals_plan(out: dict[str, Any], t: Mapping[str, Any], digests: Sequence[Mapping[str, Any]],
                   signals: Sequence[Mapping[str, Any]], clean_exits: int, turns: TurnReader | None,
                   trouble: Iterable[str]) -> None:
@@ -347,7 +356,7 @@ def _signals_plan(out: dict[str, Any], t: Mapping[str, Any], digests: Sequence[M
         if d.get("capture") in ("not_captured", "pruned"):
             out["skipped"].append({"session_key": key, "reason": str(d.get("capture"))})
         elif not d.get("turns"):
-            out["skipped"].append({"session_key": key, "reason": "infra_only"})
+            out["skipped"].append(_no_turn(d))
         else:
             row = named[key]
             keep.append({**row, "slices": row["slices"] if row["slices"] == "all"
@@ -390,7 +399,7 @@ def plan(t: Mapping[str, Any], digests: Sequence[Mapping[str, Any]], *, reason: 
         if d.get("capture") in ("not_captured", "pruned"):
             out["skipped"].append({"session_key": key, "reason": str(d.get("capture"))})
         elif not d.get("turns"):
-            out["skipped"].append({"session_key": key, "reason": "infra_only"})
+            out["skipped"].append(_no_turn(d))
         else:
             out["targets"].append({"session_key": key, "reason": reason, "slices": "all"})
     out["depth"] = "full" if out["targets"] else "none"

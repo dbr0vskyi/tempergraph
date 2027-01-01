@@ -99,13 +99,15 @@ def _text_of(content: Any) -> str:
 
 
 def turns(session_dir: Path) -> tuple[list[Turn], str]:
-    """The session's turns and its capture level: `full` from `raw.jsonl`, else rebuilt from the journal."""
+    """The session's turns and its capture level: `full` with a `raw.jsonl`, whose turns are read from it or, when it
+    gives none, from the events the run mapped into the journal (SRV-B65); else rebuilt from the journal."""
     activity = _jsonl(session_dir / "activity.jsonl")
     started = {str(r.get("call_id")): r for r in activity if r.get("ev") == "tool_started"}
     finished = {str(r.get("call_id")): r for r in activity if r.get("ev") == "tool_finished"}
     raw = _jsonl(session_dir / "raw.jsonl")
     if raw:
-        return _from_raw(raw, started, finished), "full"
+        got = _from_raw(raw, started, finished)
+        return got or _from_activity(activity, finished), "full"
     if activity:
         return _from_activity(activity, finished), "activity_only"
     return [], "pruned" if (session_dir / "meta.json").exists() else "not_captured"
@@ -118,6 +120,8 @@ def _from_raw(raw: Sequence[Mapping[str, Any]], started: Mapping[str, Mapping[st
     for msg in raw:
         kind = msg.get("type")
         body = msg.get("message") or {}
+        if kind in ("assistant", "user") and not isinstance(body, Mapping):
+            continue  # a line of another shape gives no turn
         if kind == "assistant":
             usage = body.get("usage") or {}
             ctx = sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",

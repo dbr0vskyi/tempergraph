@@ -440,6 +440,28 @@
       "kind": "behaviour",
       "breaking": false,
       "surface": "capability",
+      "subject": "The session digest and the full review read a session on any executor that streams events, and a session that ended ok with no turn is skipped as unreadable_stream with its executor shown.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: digests and review records written before the change keep their meaning"
+      },
+      "proof": [
+        "SRV-AC67",
+        "SRV-AC68",
+        "SRV-AC69",
+        "SRV-AC70"
+      ],
+      "line": "The improvement loop now reviews sessions that ran on the Antigravity executor instead of skipping them, and names the executor of any unreadable session.",
+      "group": "Improvement loop",
+      "note": "When a session's raw stream gives no turn, the digest takes its turns and tool calls from the events the run mapped into the activity journal, so the full review names such a session as a target. A session that ended ok with no turn is skipped as unreadable_stream, with its executor on the skipped row and in the line that improve review show and improve review --dry-run print; infra_only is kept for a session that did not end ok."
+    },
+    {
+      "id": "E0.14.0-21",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
       "subject": "A run on Antigravity that reaches its quota waits for the reset.",
       "detect": [],
       "migrate": {
