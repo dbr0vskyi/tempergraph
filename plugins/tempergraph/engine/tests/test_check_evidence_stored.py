@@ -109,9 +109,9 @@ def test_cev_ac6_cev_ac7_a_stored_document_reads_back_with_its_count_or_none_AC3
 
 
 @pytest.mark.parametrize(("first", "numbers_in_retry"), [(LONG, ["13040"]), ("d" * 5000, ["3040"]), ("d" * 2000, [])])
-def test_cev_ac6_the_retry_prompt_counts_what_the_first_check_left_out_AC4_AC6(
+def test_cev_ac8_the_retry_prompt_counts_what_the_first_check_left_out_AC4_AC6(
         repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, first: str, numbers_in_retry: list[str]) -> None:
-    # CEV-AC5, CEV-AC6, AC 4, AC 6
+    # CEV-AC5, CEV-AC6, CEV-AC8, AC 4, AC 6
     texts(tmp_path, monkeypatch, first, "ok")
     ex = standin("claude", steps=[A_DONE, A_DONE], judges=[judge(), judge(), judge()])
     out = go(repo, ex, wf())
@@ -162,8 +162,8 @@ def _calibrated(tmp_path: Path, check: dict[str, Any]) -> list[str]:
     return [c.request.prompt for c in ex.calls if c.kind == "judge"]
 
 
-def test_cev_ac8_a_calibration_case_keeps_the_count_of_its_recorded_check_AC4_AC6(tmp_path: Path) -> None:
-    # CEV-AC8, CEV-AC7, AC 3, AC 4, AC 6
+def test_cev_ac6_cev_ac7_a_calibration_case_keeps_the_count_of_its_recorded_check_AC4_AC6(tmp_path: Path) -> None:
+    # CEV-AC6, CEV-AC7, AC 3, AC 4, AC 6
     cut, _ = normalise(CheckResult(result="FAIL", evidence=LONG))
     with_count = _calibrated(tmp_path / "a", {"result": "FAIL", "evidence": cut.evidence, "evidence_omitted": 7040})
     assert with_count and all(numbers(p) == ["11040"] for p in with_count)
