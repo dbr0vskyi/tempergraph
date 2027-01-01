@@ -5,15 +5,15 @@
   "exit_code": 3,
   "exit_reason": "budget",
   "cost": {
-    "reported": 23.745989,
-    "estimated": 18.222764
+    "reported": 29.44539,
+    "estimated": 22.052801
   },
-  "unit": "phase",
-  "item": "p3",
-  "visit": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
   "attempt": null,
   "last": "finding_recorded",
-  "last_ts": "2027-01-01T08:22:53.897Z",
-  "log_bytes": 267944,
+  "last_ts": "2027-01-01T15:14:21.867Z",
+  "log_bytes": 389919,
   "manual": false
 }
