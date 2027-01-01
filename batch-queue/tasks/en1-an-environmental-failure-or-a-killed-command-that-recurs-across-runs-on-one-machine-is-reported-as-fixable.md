@@ -1,6 +1,6 @@
 # An environmental failure, a killed command or a step time limit that recurs across runs on one machine is reported as fixable
 
-Draft (2027-01-01), stream C (fixes of confirmed loop and engine issues), ENGINE (generic), `plugins/tempergraph`. Every criterion is stated for any workflow and proven with an engine fixture that names none. Small to medium; one run, target 25 USD. A slice of #415: its third row, widened to every finding of class `infra`. The other three rows stay in #415.
+Ready (2027-01-01), stream C (fixes of confirmed loop and engine issues), ENGINE (generic), `plugins/tempergraph`. Every criterion is stated for any workflow and proven with an engine fixture that names none. Small to medium; one run, target 25 USD. A slice of #415: its third row, widened to every finding of class `infra`. The other three rows stay in #415.
 
 Start note (operator, written by an agent). The owner's words quoted:
 - "isn't it an engine issue? our goal is to build self-improved workflows which could be better just by running them" (2026-12-23);
@@ -13,7 +13,7 @@ Evidence:
 - On this machine, from 2026-11-25 to 2027-01-01, the operator answered 28 environmental pauses in 26 runs and 28 time-limit pauses in 16 runs. Several had a fixable cause that came back: tests that read the caller's sign-in, a launch environment's temporary folder, a full disk (#751), an exit-code-only comparison (#591).
 - No environmental issue was filed from this machine. `local` is not among the reason words `improve held` lists.
 - Point 6 of the ADR `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate` says an environment cause "is filed when it can be fixed and recorded when local to one machine".
-- The comment of 2027-01-01 on #415 asks the owner whether recurrence on one machine counts as "can be fixed". If the answer is no, the run stops at plan.
+- The comment of 2027-01-01 on #415 asked the owner whether recurrence on one machine counts as "can be fixed". The owner answered on 2027-01-01, "Go with recommended what is related to analysis": it does. A failing thing that recurs across runs on one machine reaches a person; true machine load stays local.
 
 Known to bear on it, read before the plan:
 - the specs of environment causes (`environment-causes`, ENC), killed commands (`killed-commands`), repeat classes (`repeat-classes`, RPC-B2, RPC-B11), held findings (`loop-held-findings`), check failure findings, command run environment, and improvement data (IMD-B23);

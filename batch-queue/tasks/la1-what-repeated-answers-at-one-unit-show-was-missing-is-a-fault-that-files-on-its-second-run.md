@@ -1,12 +1,13 @@
 # What repeated answers at one unit show was missing is a fault of the workflow that files on its second run, whoever answered
 
-Draft (2027-01-01), stream A (loop and engine), ENGINE (generic), `plugins/tempergraph`. Every criterion is stated for any workflow and proven with an engine fixture that names none. Medium; one run, target 35 USD. **It starts only after the owner has answered the question on issue #784.** The start note then quotes the answer. If the owner chose to replace the filing record instead of standing beside it, criteria 2 and 7 follow that answer.
+Ready (2027-01-01), stream A (loop and engine), ENGINE (generic), `plugins/tempergraph`. Every criterion is stated for any workflow and proven with an engine fixture that names none. Medium; one run, target 35 USD. The owner answered the question of issue #784 on 2027-01-01 (quoted below): the new decision record stands beside the accepted ones.
 
 Start note (operator, written by an agent).
 
 The two rulings:
 - The owner, 2026-12-15: "The loop files only a cause that is seen in more than one run OR has a remedy rule; operator answers and generic budget buckets are never filed; everything else is kept locally and shown by a command." This is the ADR `a-loop-finding-files-on-a-second-run-or-a-remedy-rule`, point 2, HLF-B5.
 - The owner, 2026-12-24: "We should treat orchestration (one which above runs) guidance, comments as feedback, are we doing it already?"
+- The owner, 2027-01-01, on the questions of the analysis behind #784: "Go with recommended what is related to analysis". The recommendations so accepted: a cause that names what repeated answers at one unit show files by the second-run rule, under a new decision record that stands beside the accepted records and replaces none of them; that cause is a fault of the workflow's side even when the caller that started the run gave the answers; the answers' words stay on the machine, only the loop's own sessions read them, and every filing stays free of text.
 
 Evidence:
 - In the 36 `temperspec` threads with an event since 2026-12-28, all 56 answers came from the agent that started the run. This makes every `agent_decided` finding `designed` (FRC-B6, `improve/causes.py:670-678`). The budget and answer findings are `never_filed` (`improve/hold.py:19-21`).
