@@ -136,7 +136,7 @@ def _fallback(root: Path, anomalies: str = "- None", reason: str = "- None") -> 
 
 
 def test_sss_ac1_the_setup_brief_tells_where_to_state_that_the_request_names_no_folder(tmp_path: Path) -> None:
-    # AC 1 (guard: the brief sentence already exists and must not change)
+    # SSS-AC1, AC 3 (guard: the brief sentence already exists and must not change)
     two = {"api/handlers.py": "def get():\n    return 1\n", "web/page.js": "export const p = 1\n"}
     sentence = f"under Not covered, that {routing.NAMES_NONE}"
     out, ex = _run(tmp_path / "none", two, "Answer 400 to a request with no id.")
@@ -153,7 +153,7 @@ def test_sss_ac1_the_setup_brief_tells_where_to_state_that_the_request_names_no_
 
 
 def test_sss_ac2_the_reason_under_not_covered_passes_in_any_letter_case(tmp_path: Path) -> None:
-    # AC 1
+    # SSS-AC2, AC 1
     words = routing.NAMES_NONE
     capital = f"- {words[0].upper()}{words[1:]}, so every component is specified"
     assert _fallback(tmp_path / "a", reason=capital)[0] == "pass"
@@ -164,14 +164,14 @@ def test_sss_ac2_the_reason_under_not_covered_passes_in_any_letter_case(tmp_path
 
 
 def test_sss_ac3_the_reason_outside_not_covered_fails(tmp_path: Path) -> None:
-    # AC 2
+    # SSS-AC3, AC 2
     elsewhere = _fallback(tmp_path / "a", anomalies=f"- {routing.NAMES_NONE}")
     assert elsewhere[0] == "fail"
     assert _fallback(tmp_path / "b")[0] == "fail"
 
 
 def test_sss_ac4_the_fix_names_not_covered_and_the_words_and_following_it_passes(tmp_path: Path) -> None:
-    # AC 2, AC 4 (the one check whose fix a step could follow and still fail)
+    # SSS-AC4, AC 2, AC 4 (the one check whose fix a step could follow and still fail)
     status, fix = _fallback(tmp_path / "a")
     assert status == "fail" and "Not covered" in fix and routing.NAMES_NONE in fix
     words = routing.NAMES_NONE
