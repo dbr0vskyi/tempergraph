@@ -199,6 +199,31 @@ def test_the_standin_prints_the_first_error_line_then_the_structured_line_of_a_f
     assert lines[:2] == [first, structured]
 
 
+def test_a_session_on_the_quota_error_is_a_usage_limit_with_its_reset_AGU_AC4_AC1_AC2(rig: Rig):
+    # AGU-AC4, AGU-B1, AGO-B18; AC 1, AC 2, AC 6: both signs are read from the session's error output, the reset is
+    # counted from the instant the process ended (1h19m46s = 4,786 seconds)
+    import time
+
+    rig.stream(QUOTA)
+    before = time.time()
+    res, ex = rig.run()
+    after = time.time()
+    assert (res.ok, res.usage_limit, res.error_kind, res.infra_cause) == (False, True, "model", None)
+    assert ex.last_outcome.class_word == "allowance_spent"
+    assert res.usage_limit_resets_at is not None
+    assert before + 4786 <= res.usage_limit_resets_at <= after + 4786
+
+
+@pytest.mark.parametrize("code", [1, 3])
+def test_a_quota_result_with_no_error_output_is_not_a_usage_limit_AGU_AC2_AC1(rig: Rig, code: int):
+    # AGU-AC2, AGO-B18; AC 1, AC 4, AC 6: a request with no session folder has no `stderr.log`, so one sign is missing
+    rig.stream(QUOTA)
+    rig.mp.setenv("STANDIN_AGY_EXIT", str(code))
+    res, ex = rig.run(session_dir=None)
+    assert res.usage_limit is False
+    assert ex.last_outcome.class_word == ("unlisted_error" if code == 1 else "unrecognised")
+
+
 def test_a_stream_that_breaks_off_is_no_result(rig: Rig):
     # AGO-AC5
     rig.stream(NO_RESULT)

@@ -47,6 +47,8 @@ def load_fixture(rel: str) -> tuple[list[bytes], int | None, str | None]:
             code = int(raw[5:])
         elif raw.startswith(b"STDERR first line:"):
             err = raw[len(b"STDERR first line:"):].decode("utf-8").strip()
+        elif raw.startswith(b"STDERR structured line:"):
+            continue  # a meta line, read by `load_structured`
         else:
             stream.append(raw)
     while stream and stream[-1] == b"":
@@ -54,19 +56,42 @@ def load_fixture(rel: str) -> tuple[list[bytes], int | None, str | None]:
     return stream, code, err
 
 
+def load_structured(rel: str) -> str | None:
+    """The text after `STDERR structured line:` of a fixture file, or none."""
+    for raw in (FIXTURES / rel).read_bytes().split(b"\n"):
+        if raw.startswith(b"STDERR structured line:"):
+            return raw[len(b"STDERR structured line:"):].decode("utf-8").strip()
+    return None
+
+
 def outcome_of_lines(lines: list[bytes], exit_code: Any, error_line: Any = None, stop: Any = None,
-                     capabilities: Any = None) -> agy.Outcome:
+                     capabilities: Any = None, structured: Any = None, ended_at: Any = None) -> agy.Outcome:
     reading = agy.read_stream(lines)
+    extra: dict[str, Any] = {}
+    if structured is not None:
+        extra["structured_error_line"] = structured
+    if ended_at is not None:
+        extra["ended_at"] = ended_at
     if capabilities is None:  # not given: the four-argument call
-        return agy.classify_outcome(reading, exit_code, error_line, stop)
-    return agy.classify_outcome(reading, exit_code, error_line, stop, capabilities)
+        return agy.classify_outcome(reading, exit_code, error_line, stop, **extra)
+    return agy.classify_outcome(reading, exit_code, error_line, stop, capabilities, **extra)
 
 
 def outcome_of(rel: str, exit_code: Any = KEEP, error_line: Any = KEEP, stop: Any = None,
-               capabilities: Any = None) -> agy.Outcome:
+               capabilities: Any = None, structured: Any = KEEP, ended_at: Any = None) -> agy.Outcome:
     lines, code, err = load_fixture(rel)
     return outcome_of_lines(lines, code if exit_code is KEEP else exit_code, err if error_line is KEEP else error_line,
-                            stop, capabilities)
+                            stop, capabilities, load_structured(rel) if structured is KEEP else structured, ended_at)
+
+
+QUOTA = "observed/s15-quota-at-once.jsonl"
+QUOTA_TEXT = "Individual quota reached. Please upgrade your subscription to increase your limits."
+STRUCTURED_QUOTA = ('AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): x","status":"RESOURCE_EXHAUSTED",'
+                    '"error_code":429,"code_kind":"http","retryable":true,"error_id":"<id>"}')
+
+
+def structured_of(status: Any, code: Any) -> str:
+    return "AGY_ERROR: " + json.dumps({"status": status, "error_code": code})
 
 
 def observed() -> list[str]:
@@ -112,13 +137,13 @@ def test_every_observed_fixture_gets_one_outcome_with_a_class_word_AGO_AC1_AC1()
     assert all(isinstance(why, str) and why for why in agy.CLASSES.values())
     assert {f.name for f in dataclasses.fields(agy.Outcome)} >= OUTCOME_FIELDS
     names = observed()
-    assert len(names) == 14
+    assert len(names) == 15
     for rel in names:
         for line in (KEEP, None):
             o = outcome_of(rel, error_line=line)
             assert isinstance(o, agy.Outcome) and o.class_word in agy.CLASSES, rel
             assert o.error_line is None or len(o.error_line) <= agy.CLIP, rel
-            assert o.usage_limit is False and not o.assumed, rel
+            assert o.usage_limit is (rel == QUOTA) and not o.assumed, rel
 
 
 def test_each_observed_fixture_has_the_class_word_of_its_table_row_AGO_AC1_AC1():
@@ -373,15 +398,12 @@ def test_the_sign_in_and_quota_wordings_are_assumed_and_only_a_failed_session_is
     assert (sign_in.ok, sign_in.error_kind, sign_in.infra_cause, sign_in.class_word, sign_in.assumed) == (
         False, "auth", None, "sign_in_expired", True)
     assert sign_in.usage_limit is False
-    quota = outcome_of_lines([results_line(7)], 1)
-    assert (quota.ok, quota.usage_limit, quota.usage_limit_resets_at, quota.error_kind, quota.class_word,
-            quota.assumed) == (False, True, None, "model", "allowance_spent", True)
     assert outcome_of_lines([results_line(6)], 0).class_word == "unrecognised"
     success = outcome_of("observed/s01-init-text.jsonl", error_line="quota exceeded")
     assert (success.ok, success.usage_limit, success.assumed) == (True, False, False)
     for rel in observed():
         o = outcome_of(rel)
-        assert o.assumed is False and o.usage_limit is False, rel
+        assert o.assumed is False and o.usage_limit is (rel == QUOTA), rel
 
 
 # -- AGO-AC2: every input gets an outcome ---------------------------------------------------------------
@@ -431,7 +453,7 @@ def test_a_changed_workspace_names_the_session_workspace_changed_AGO_AC20_AC4():
     stopped = outcome_of("observed/s11-no-result.jsonl", exit_code=137, stop="timeout")
     kept = agy.workspace_changed(stopped)
     assert (kept.timed_out, kept.partial, kept.class_word, kept.ok) == (True, True, "workspace_changed", False)
-    spent = agy.workspace_changed(outcome_of_lines([results_line(7)], 1))
+    spent = agy.workspace_changed(outcome_of(QUOTA, exit_code=1))
     assert (spent.usage_limit, spent.class_word) == (True, "workspace_changed")
     denied = agy.workspace_changed(outcome_of("observed/s05-soft-denial.jsonl"))
     assert denied.denied == ("run_command",) and denied.class_word == "workspace_changed"
@@ -500,6 +522,89 @@ def test_one_change_note_says_the_outcome_is_named_in_a_test_only_AGO_AC1_AC16()
     assert len(entry["line"].split()) <= 25
     assert entry["group"] in {e["group"] for e in notes["entries"] if e is not entry}
     assert not entry["line"].startswith("The engine reads Antigravity output lines")
+
+
+def quota_lines(response: str = "", tokens: int = 0, text: str | None = None) -> list[bytes]:
+    body = QUOTA_TEXT + " Resets in 1h19m46s." if text is None else text
+    return [error_result(body, response=response, usage={"input_tokens": tokens, "output_tokens": tokens,
+                                                         "total_tokens": 2 * tokens})]
+
+
+@pytest.mark.parametrize("code", [1, 0, 3])
+def test_a_session_on_the_spent_allowance_is_allowance_spent_AGU_AC1_AC1(code: int):
+    # AGU-AC1, AGO-B18; AC 1
+    structured = load_structured(QUOTA)
+    assert structured is not None
+    for lines in (load_fixture(QUOTA)[0], quota_lines("some text", 40)):  # at once, and part-way
+        for given in (structured, structured_of("RESOURCE_EXHAUSTED", None), structured_of("UNAVAILABLE", 429)):
+            o = outcome_of_lines(lines, code, None, structured=given)
+            assert (o.ok, o.usage_limit, o.error_kind, o.infra_cause, o.class_word, o.assumed) == (
+                False, True, "model", None, "allowance_spent", False), (code, given)
+
+
+def test_a_session_with_one_sign_only_keeps_its_class_AGU_AC2_AC4():
+    # AGU-AC2, AGO-B18; AC 4
+    lines = load_fixture(QUOTA)[0]
+    for given in (None, structured_of("INTERNAL", 500)):
+        one = outcome_of_lines(lines, 1, None, structured=given)
+        assert (one.class_word, one.usage_limit) == ("unlisted_error", False), given
+        other = outcome_of_lines(lines, 2, None, structured=given)
+        assert (other.class_word, other.usage_limit) == ("unrecognised", False), given
+    other_text = quota_lines(text="Something else went wrong.")
+    one = outcome_of_lines(other_text, 1, None, structured=load_structured(QUOTA))
+    assert (one.class_word, one.usage_limit) == ("unlisted_error", False)
+    assert outcome_of_lines(other_text, 3, None, structured=load_structured(QUOTA)).class_word == "unrecognised"
+
+
+def test_a_success_result_given_the_quota_line_is_success_AGU_AC3_AC1():
+    # AGU-AC3, AGO-B18; AC 1
+    o = outcome_of("observed/s01-init-text.jsonl", exit_code=0, structured=load_structured(QUOTA))
+    assert (o.class_word, o.ok, o.usage_limit) == ("success", True, False)
+
+
+def test_the_reset_is_counted_from_the_end_of_the_process_AGU_AC4_AC2():
+    # AGU-AC4, AGU-B1; AC 2
+    end = 1_800_000_000.0
+    structured = load_structured(QUOTA)
+    for tail, seconds in (("Resets in 2h5m9s.", 7509), ("Resets in 45m10s.", 2710), ("Resets in 7s.", 7)):
+        o = outcome_of_lines(quota_lines(text=f"{QUOTA_TEXT} {tail}"), 1, None, structured=structured, ended_at=end)
+        assert (o.class_word, o.usage_limit, o.usage_limit_resets_at) == ("allowance_spent", True, end + seconds), tail
+    for text in (QUOTA_TEXT, QUOTA_TEXT + " Resets in a while."):
+        o = outcome_of_lines(quota_lines(text=text), 1, None, structured=structured, ended_at=end)
+        assert (o.usage_limit, o.usage_limit_resets_at) == (True, None), text
+    o = outcome_of_lines(quota_lines(), 1, None, structured=structured)
+    assert (o.usage_limit, o.usage_limit_resets_at) == (True, None)
+
+
+@pytest.mark.parametrize("prefix", ["error: ", "Error: ", "ERROR: ", ""])
+def test_a_first_error_line_is_matched_whatever_the_case_of_its_prefix_AGO_AC21_AC4(prefix: str):
+    # AGO-AC21, AGO-B23; AC 4
+    o = outcome_of("observed/s12-invalid-flag.jsonl", exit_code=2, error_line=prefix + "flags provided but not defined: -x")
+    assert o.class_word == "invalid_invocation"
+    other = outcome_of("observed/s12-invalid-flag.jsonl", exit_code=2, error_line="notice: flags provided but not defined: -x")
+    assert other.class_word == "unrecognised"
+
+
+@pytest.mark.parametrize("structured", ["AGY_ERROR: {not json", "AGY_ERROR: [1, 2]", 'AGY_ERROR: {"status": 5}',
+                                        'AGY_ERROR: {"error_code": "429"}', "AGY_ERROR: " + "x" * 2_000_000, 42, b"\xff"])
+def test_an_unreadable_structured_line_raises_nothing_AGO_B4_AC4(structured: Any):
+    # AGO-AC2, AGO-B4; AC 4
+    o = outcome_of_lines(load_fixture(QUOTA)[0], 1, None, structured=structured)
+    assert (o.class_word, o.usage_limit) == ("unlisted_error", False)
+
+
+def test_the_specs_of_the_usage_limit_hold_their_ids_and_size_AGU_AC1_AC7():
+    # AGU-AC1, AGO-AC21; AC 7
+    names = ("executor-antigravity-usage-limit.spec.md", "executor-antigravity-outcome.spec.md")
+    texts = {n: (SPECS / n).read_text(encoding="utf-8") for n in names}
+    alltext = "\n".join(p.read_text(encoding="utf-8") for p in SPECS.glob("*.spec.md"))
+    for bid in ("AGO-B18", "AGU-B1", "AGO-B23"):
+        assert len(re.findall(rf"^### {bid} ", alltext, re.M)) == 1, bid
+    crit = "\n".join(texts.values())
+    for cid in [f"AGU-AC{n}" for n in range(1, 7)] + ["AGO-AC21"]:
+        assert re.search(rf"^- {cid} \((?:[A-Z]+-B\d+)", crit, re.M), cid
+    for n, t in texts.items():
+        assert len(t.splitlines()) <= 400 and len(t.encode("utf-8")) <= 30_720, n
 
 
 def test_every_test_file_of_the_verification_exists_AGO_AC1_AC17():

@@ -313,7 +313,11 @@ WORDING_UNKNOWN_CONVERSATION = 'conversation "<id>" not found'  # AGO-B8, the te
 WORDING_UNKNOWN_MODEL = ('invalid model selection (--model "<model>" --effort "<level>"): model <model> is not '
                          'recognized as a known model or custom model in settings')  # AGO-B9
 WORDING_SIGN_IN = "authentication required: not signed in"  # AGO-B17, assumed
-WORDING_QUOTA = "quota exceeded"  # AGO-B18, assumed
+WORDING_QUOTA = "Individual quota reached."  # AGO-B18: the first line of the result's text begins with it
+QUOTA_STATUS = "RESOURCE_EXHAUSTED"  # AGO-B18: the `status` of the structured error line
+QUOTA_CODE = 429  # AGO-B18: its `error_code`
+STRUCTURED_PREFIX = "AGY_ERROR:"  # the tool's structured error line on its error output
+RESET = re.compile(r"Resets in (?=\d)(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?(?![0-9A-Za-z])")  # AGU-B1
 NOTICE = ('jetski: no output produced — a tool required the "<permission>" permission that headless mode cannot '
           'prompt for, so it was auto-denied. Add an allow-rule under permissions.allow in settings.json '
           '(e.g. <permission>(<target>)). Alternatively, re-run with --dangerously-skip-permissions to auto-approve '
@@ -330,7 +334,8 @@ CLASSES: dict[str, str] = {
     "unknown_model": "an error result whose text is the tool's wording for a model it does not know (AGO-B9)",
     "unlisted_error": "an error result whose text is none of the listed wordings (AGO-B10)",
     "sign_in_expired": "an error result with the assumed sign-in wording (AGO-B17)",
-    "allowance_spent": "an error result with the assumed quota wording (AGO-B18)",
+    "allowance_spent": "an error result whose text begins with the observed quota wording and a structured error line "
+                       "of the status RESOURCE_EXHAUSTED or the code 429 (AGO-B18)",
     "invalid_invocation": "exit 2, no line and the tool's usage wording: the engine called it wrongly (AGO-B11)",
     "not_stream_output": "exit 0 and every line not JSON: an output format the tool does not know (AGO-B12)",
     "no_result": "an `init` line and no `result` line, the engine having stopped nothing (EAG-B14)",
@@ -342,7 +347,7 @@ CLASSES: dict[str, str] = {
     "workspace_changed": "the workspace of a read-only step differed between the start and the end of the session "
                          "(AGO-B22)",
 }
-ASSUMED_CLASSES = frozenset({"tool_timeout", "tool_stop", "sign_in_expired", "allowance_spent"})  # AGO-B19
+ASSUMED_CLASSES = frozenset({"tool_timeout", "tool_stop", "sign_in_expired"})  # AGO-B19
 
 
 @dataclass(frozen=True)
@@ -375,7 +380,8 @@ SHAPE_ROWS: tuple[ShapeRow, ...] = (
     ShapeRow("exit_killed", 137, None, None, "engine_stop", False),
     ShapeRow("exit_interrupted", 130, None, "INTERRUPTED", "tool_stop", False),
     ShapeRow("exit_sign_in", 1, WORDING_SIGN_IN, "ERROR", "sign_in_expired", False),
-    ShapeRow("exit_quota", 1, WORDING_QUOTA, "ERROR", "allowance_spent", False),
+    ShapeRow("exit_quota", 1, ERROR_PREFIX + WORDING_QUOTA + " Please upgrade your subscription to increase your "
+             "limits. Resets in <duration>.", "ERROR", "allowance_spent", True),
     ShapeRow("exit_unrecognised", None, None, None, "unrecognised", False),
     ShapeRow("exit_workspace_changed", 0, None, "SUCCESS", "workspace_changed", False),
 )
@@ -413,9 +419,9 @@ class Outcome:
 def _make(class_word: str, code: int | None, status: str | None, line: str | None, *, ok: bool = False,
           infra: InfraCause | None = None, kind: ErrorKind | None = None, partial: bool = False,
           timed_out: bool = False, usage_limit: bool = False, denied: tuple[str, ...] = (),
-          failed: tuple[tuple[str, str | None], ...] = ()) -> Outcome:
+          failed: tuple[tuple[str, str | None], ...] = (), resets_at: float | None = None) -> Outcome:
     return Outcome(ok=ok, infra_cause=infra, error_kind=kind, partial=partial, timed_out=timed_out,
-                   usage_limit=usage_limit and not ok, usage_limit_resets_at=None, denied=denied,
+                   usage_limit=usage_limit and not ok, usage_limit_resets_at=resets_at, denied=denied,
                    failed_calls=failed, exit_code=code, status=status, error_line=line, class_word=class_word,
                    assumed=class_word in ASSUMED_CLASSES)
 
@@ -434,20 +440,55 @@ def _first_line(text: Any) -> str:
     return text.split("\n", 1)[0].rstrip("\r") if isinstance(text, str) else ""
 
 
+def _quota_structured(value: Any) -> bool:
+    """Whether the structured error line (`AGY_ERROR: <json>`) has the quota status or code; never raises (AGO-B4)."""
+    try:
+        text = _line_text(value)
+        if text is None or not text.startswith(STRUCTURED_PREFIX):
+            return False
+        body = json.loads(text[len(STRUCTURED_PREFIX):])
+        if not isinstance(body, dict):
+            return False
+        code = body.get("error_code")
+        return body.get("status") == QUOTA_STATUS or (
+            isinstance(code, int) and not isinstance(code, bool) and code == QUOTA_CODE)
+    except Exception:
+        return False
+
+
+def _reset_seconds(first: str) -> int | None:
+    """The duration after `Resets in` of the first line, in seconds, or none (AGU-B1)."""
+    found = RESET.search(first)
+    if found is None or not any(found.groups()):
+        return None
+    hours, minutes, seconds = (int(part) if part else 0 for part in found.groups())
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def _without_prefix(text: str) -> str:
+    """The line without an opening `error: ` of any letter case (AGO-B23)."""
+    return text[len(ERROR_PREFIX):] if text[:len(ERROR_PREFIX)].lower() == ERROR_PREFIX else text
+
+
 def classify_outcome(reading: Reading, exit_code: Any, first_error_line: Any,
-                     stop_reason: str | None = None, capabilities: Iterable[str] | None = None) -> Outcome:
+                     stop_reason: str | None = None, capabilities: Iterable[str] | None = None, *,
+                     structured_error_line: Any = None, ended_at: float | None = None) -> Outcome:
     """The outcome of a session; the error line decides no mark (AGO-B5) and nothing here raises (AGO-B4).
 
     `stop_reason` is the launcher's `KillReason` when the engine stopped the process (AGO-B13). `capabilities` is the
     declared set when known (none: not given, even an empty set is given); only then can a failed call be `rule_denied`
-    (AGO-B20).
+    (AGO-B20). `structured_error_line` is the tool's `AGY_ERROR:` line of the error output, which with the result's
+    text names a spent usage allowance (AGO-B18); `ended_at` is the instant the process ended, from which its reset is
+    counted (AGU-B1; none: a null reset instant). The function reads no clock.
     """
     code = exit_code if isinstance(exit_code, int) and not isinstance(exit_code, bool) else None
     text = _line_text(first_error_line)
     line = clip(text, CLIP) if text is not None else None
     try:
         return _classify(reading, code, text, line, stop_reason if stop_reason in STOP_REASONS else None,
-                         None if capabilities is None else frozenset(capabilities))
+                         None if capabilities is None else frozenset(capabilities),
+                         _quota_structured(structured_error_line),
+                         ended_at if isinstance(ended_at, (int, float)) and not isinstance(ended_at, bool) else None)
     except Exception:  # the last resort: an input the reading above did not foresee is named, not guessed
         return _make("unrecognised", code, None, line, kind="unknown")
 
@@ -471,7 +512,8 @@ def _undeclared(failed: Iterable[tuple[str, str | None]], declared: frozenset[st
 
 
 def _classify(reading: Reading, code: int | None, text: str | None, line: str | None, stop: str | None,
-              declared: frozenset[str] | None = None) -> Outcome:
+              declared: frozenset[str] | None = None, quota_line: bool = False,
+              ended_at: float | None = None) -> Outcome:
     events, unknown = reading.events, reading.unknown
     results = [e for e in events if e.kind == "result"]
     denied = tuple(str(e.data.get("name", "")) for e in events if e.kind == "denied")
@@ -496,7 +538,7 @@ def _classify(reading: Reading, code: int | None, text: str | None, line: str | 
         if stop is not None:  # AGO-B13: the stop itself is carried by `timed_out` and `partial`
             return _make("engine_stop", code, None, line, partial=True, timed_out=stop == "timeout", **carry)
         if not events and not unknown:
-            if code == EXIT_USAGE and text is not None and _INVALID_FLAG.fullmatch(_first_line(text)):
+            if code == EXIT_USAGE and text is not None and _INVALID_FLAG.fullmatch(_without_prefix(_first_line(text))):
                 return _make("invalid_invocation", code, None, line, kind="unknown", **carry)  # AGO-B11
             if code == EXIT_USAGE:
                 return unrecognised()
@@ -511,13 +553,16 @@ def _classify(reading: Reading, code: int | None, text: str | None, line: str | 
     if status in STATUSES_STOPPED:  # AGO-B16
         return _make("tool_stop", code, status, line, partial=True, kind="unknown", **carry)
     if status == STATUS_ERROR:
+        first = _first_line(res.get("error"))
+        if quota_line and res.get("finished_reason") == FINISHED_ERROR and first.startswith(WORDING_QUOTA):
+            seconds = _reset_seconds(first)  # AGO-B18, whatever the exit code; AGU-B1
+            resets = None if seconds is None or ended_at is None else ended_at + seconds
+            return _make("allowance_spent", code, status, line, kind="model", usage_limit=True, resets_at=resets,
+                         **carry)
         if code != EXIT_ERROR or res.get("finished_reason") != FINISHED_ERROR:
             return unrecognised()
-        first = _first_line(res.get("error"))
         if first == WORDING_SIGN_IN:  # AGO-B17: the one kind the error text changes
             return _make("sign_in_expired", code, status, line, kind="auth", **carry)
-        if first == WORDING_QUOTA:  # AGO-B18
-            return _make("allowance_spent", code, status, line, kind="model", usage_limit=True, **carry)
         word = ("unknown_conversation" if _UNKNOWN_CONVERSATION.fullmatch(first)
                 else "unknown_model" if _UNKNOWN_MODEL.fullmatch(first) else "unlisted_error")
         return _make(word, code, status, line, kind="model", **carry)  # AGO-B8, AGO-B9, AGO-B10, EAG-B14
