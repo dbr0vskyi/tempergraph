@@ -227,7 +227,8 @@ def _phase_label(heading: str) -> str:
 def _test_first(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
     """ts-code-order: a phase's source files are not changed before its test files are first written (SRC-B6). A file
     counts for the first phase that names it; a phase is measured only when the record writes a test file of the
-    phase; `docs` and `chore` rows count for no phase; a call that ended with an error is not a change."""
+    phase; `docs` and `chore` rows count for no phase; a call that ended with an error is not a change. A failing
+    finding names the phase and the first source file changed before the phase's first test write."""
     if _quick(ctx) is not None:
         return [_find("n_a", criterion, message="the quick lane has no phases")]
     calls = _record(ctx)
@@ -246,11 +247,12 @@ def _test_first(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
         source = {_norm(r.file) for r in plan.rows if r.phase == phase and r.kind == "code" and r.file
                   and owner.get(_norm(r.file)) == phase} - tests
         written = [i for i, path in changes if path in tests]
-        if written and any(i < min(written) for i, path in changes if path in source):
+        early = [path for i, path in changes if written and path in source and i < min(written)]
+        if early:
             found.append(_find("fail", criterion, _phase_label(phase),
-                               f"{_phase_label(phase)}: a source file of the phase was changed before its test file "
-                               "was first written", "write the phase's tests first, see them fail, then change the "
-                               "source"))
+                               f"{_phase_label(phase)}: the source file `{early[0]}` was changed before the phase's "
+                               "test file was first written", f"write the phase's tests first, see them fail, then "
+                               f"change the source; `{early[0]}` was the first source file changed"))
     return found or [_ok(criterion)]
 
 
@@ -1107,6 +1109,16 @@ def _preview_note(ctx: Any) -> tuple[str | None, str]:
         found = sorted(p for pattern in (f"*/docs/tasks/{name}", f"*/*/docs/tasks/{name}") for p in work.glob(pattern))
         if found:
             own = found[0].relative_to(work).as_posix()
+    return _read_path(ctx, own), own
+
+
+def _preview_report(ctx: Any) -> tuple[str | None, str]:
+    """(text, path) of the code report in a preview (ts-code-previewnamed): the file `<task id>.report.md` that the
+    triage note's folder holds, whether or not the state holds a report path; the note is found as `_preview_note`
+    finds it (so a nested `docs/tasks/` folder serves), and None when that folder holds no report."""
+    _, note = _preview_note(ctx)
+    task = str((ctx.request or {}).get("task_id") or "task")
+    own = (Path(note).parent / f"{task}.report.md").as_posix()
     return _read_path(ctx, own), own
 
 
@@ -2841,22 +2853,36 @@ def _test_spans(text: str, criterion: str) -> list[tuple[str, bool, bool]]:
     return out
 
 
-def _named_test(ctx: Any, note: str, criterion: str) -> bool:
-    """A `path::name` code span of the Note names a test of a workspace file that carries the criterion and is not
-    skipped. What the Note says of how the test enters is no part of this."""
+def _named_test(ctx: Any, note: str, criterion: str) -> str:
+    """The condition of each `path::name` code span of the Note, as a test of a workspace file: "" when a span names a
+    test that carries the criterion and is not skipped (the pass); else the condition of the last span that fails:
+    `file` (file not found), `test` (test not found), `id` (test without the criterion's literal id), `skipped`;
+    `span` when the Note has no `path::name` span. What the Note says of how the test enters is no part of this."""
+    state = "span"
     for span in NAMED_TEST.findall(note):
         path, _, rest = span.partition("::")
         text = _read_path(ctx, path.strip())
         name = rest.split("::")[-1].split("[")[0].strip()
-        if text is not None and any(n == name and carried and not skipped
-                                    for n, carried, skipped in _test_spans(text, criterion)):
-            return True
-    return False
+        if text is None:
+            state = "file"
+            continue
+        held = [(carried, skipped) for n, carried, skipped in _test_spans(text, criterion) if n == name]
+        if not held:
+            state = "test"
+        elif any(carried and not skipped for carried, skipped in held):
+            return ""
+        elif any(carried for carried, _ in held):
+            state = "skipped"
+        else:
+            state = "id"
+    return state
 
 
 def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckFinding]:
     """ts-code-named: each acceptance criterion has a row of the report whose Note names a test that bears it out, or
-    gives a reason (a sentence outside the code spans)."""
+    gives a reason (a sentence of three words or more outside the code spans). A criterion that has neither fails with
+    the message of its own condition: no row, no code span, file or test not found, test without the literal
+    criterion id, test skipped."""
     note = _quick(ctx)
     numbers = list(note.criteria) if note is not None else sorted(
         {n for cell, _, _ in plan.proof for n in fmt.task_criteria(cell)})
@@ -2866,9 +2892,20 @@ def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckF
         cid = f"AC {n}"
         text = notes.get(cid, "")
         reason = CODE_SPAN.sub("", text).strip(" .;-")
-        if _named_test(ctx, text, cid) or len(reason.split()) >= 3:
+        state = _named_test(ctx, text, cid)
+        if state == "" or len(reason.split()) >= 3:
             continue
-        found.append(_find("fail", criterion, cid, f"{cid} names no test that carries it and runs, and gives no reason",
+        if cid not in notes:  # no row at all; a row whose Note is empty or has no code span is the next case
+            why = f"the report has no row for {cid}, and none gives a reason"
+        elif state == "span":
+            why = f"the Note of {cid} has no code span `path::name` of a test and gives no reason"
+        elif state in ("file", "test"):
+            why = f"the test named for {cid} is not found (its file or its name) and no reason is given"
+        elif state == "id":
+            why = f"the test named for {cid} does not carry the literal {cid} in its name or a comment on it"
+        else:
+            why = f"the test named for {cid} is skipped, and no reason is given"
+        found.append(_find("fail", criterion, cid, why,
                            f"name a test as `path::name` in the row of {cid}, or give one sentence of why no test "
                            "enters through a public entry point"))
     return found
@@ -3451,6 +3488,39 @@ def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
     return None if getattr(ctx.resolve(text), "reason", None) else text
 
 
+def _fix_files(ctx: Any, cmd: str, names: list[str]) -> str:
+    """ts-code-fixfiles: `FIX_COMMAND` with the file of each of the at most 5 failing tests `names` (FTC-B3) that begins
+    with the path of a file of the workspace, read from the folder of a leading `cd <folder> &&` or from the repository
+    root, and the plain command that runs that file alone where the repository declares one (RCM-B12) and it fits
+    the bound of a fix, after the call of the check preview once more. A name that begins with no such path lists no file."""
+    work = Path(ctx.workdir)
+    folder = re.match(r"^\s*cd\s+(\S+)\s*&&", cmd)
+    listed: list[tuple[str, str]] = []
+    for name in names[:NAMES_SHOWN]:
+        path = name.split("::", 1)[0]
+        inside = bool(path) and not os.path.isabs(path) and (work / (folder.group(1) if folder else "") / path).is_file()
+        at_root = bool(path) and not os.path.isabs(path) and (work / path).is_file()
+        if not (inside or at_root) or any(bare == f"`{path}`" for bare, _ in listed):
+            continue
+        # RCM-B12: the declared command that runs one test file, the file written from the repository root
+        rooted = f"{folder.group(1).strip('/')}/{path}" if inside and folder else path
+        alone = traceability.test_file_command(work, rooted) if inside or at_root else None
+        listed.append((f"`{path}`", f"`{path}` (`{alone.command}`)" if alone else f"`{path}`"))
+    if not listed:
+        return FIX_COMMAND
+    # the engine clips a finding's fix to 200 characters (CHK-B14) and a clip would cut a command in the middle: the
+    # call of the preview comes first, then each file with its command while the whole fits, else the file alone, and
+    # a file that does not fit is left out
+    text = f"{FIX_COMMAND}; run these alone, then call the check preview once more: "
+    shown: list[str] = []
+    for bare, full in listed:
+        for item in (full, bare):
+            if len(text) + len(", ".join([*shown, item])) <= FIX_LIMIT:
+                shown.append(item)
+                break
+    return text + ", ".join(shown) if shown else FIX_COMMAND
+
+
 def _kept_reading(ctx: Any, cmd: str, run: Any) -> verification.SecondRun | None:
     """VCG-B2: at a later gate, what the second run of the reused gate run `run` read; the code gate runs its own."""
     if ctx.unit == "code" or not run.reused:
@@ -3477,7 +3547,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
             how = "did not start" if second.not_started else "did not finish"
             cause = f"{NO_TIME}; " if _no_time(second) else ""
             return _Named(status="fail", criterion=criterion, place=place, detail=_names_line(cmd, gate),
-                          counts=f"{len(gate)}/0/none", fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
+                          counts=f"{len(gate)}/0/none",
+                          fix=FIX_NO_TIME if _no_time(second) else _fix_files(ctx, cmd, gate),
                           message=f"{head}: {cause}not compared: the second run {how}")
         found = set(traceability.failing_names(second, pattern))
         counted_some = (not _ran_nothing(second.tail) and not _skipped_unproven(second.tail, len(gate))
@@ -3499,8 +3570,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         return _Passed(status="pass", criterion=criterion, place=place, again=again, passed=once,
                        counts=f"{counted}/none", message=_passed_messages(once)[0])
     if not ctx.git.base:
-        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, passed=once,
-                      counts=f"{counted}/none", detail=_names_line(cmd, stays),
+        return _Named(status="fail", criterion=criterion, place=place, fix=_fix_files(ctx, cmd, stays), again=again,
+                      passed=once, counts=f"{counted}/none", detail=_names_line(cmd, stays),
                       message=f"{head}: not compared: the run has no base commit")
     at_base, fresh, unmade, left = [], [], [], False
     for name in stays:
@@ -3523,8 +3594,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         verification.record_second(Path(ctx.workdir), identity, kept._replace(at_base=verdicts))
     counts = f"{counted}/{len(at_base) if at_base or fresh else 'none'}"
     if fresh:
-        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, passed=once,
-                      counts=counts, detail=_names_line(cmd, stays, set(at_base)),
+        return _Named(status="fail", criterion=criterion, place=place, fix=_fix_files(ctx, cmd, fresh), again=again,
+                      passed=once, counts=counts, detail=_names_line(cmd, stays, set(at_base)),
                       message=f"{head}: caused by the change: a failing test does not fail at the base commit")
     if left:
         return _left_to_gate(criterion, place)
@@ -3532,7 +3603,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         how = "did not start" if unmade[0].not_started else "did not finish"
         cause = f"{NO_TIME}; " if any(map(_no_time, unmade)) else ""
         return _Named(status="fail", criterion=criterion, place=place, again=again, passed=once, counts=counts,
-                      fix=FIX_NO_TIME if cause else FIX_COMMAND, detail=_names_line(cmd, stays, set(at_base)),
+                      fix=FIX_NO_TIME if cause else _fix_files(ctx, cmd, stays),
+                      detail=_names_line(cmd, stays, set(at_base)),
                       message=f"{head}: {cause}not compared: a run alone at the base commit {how}")
     return _environmental(
         ctx, cmd, run, criterion, stays,
@@ -3642,7 +3714,7 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     counts = f"{len(gate)}/0/{old}" if gate else ""
     if verdict == "environmental":
         return _environmental(ctx, cmd, run, criterion, gate if by_names else None, message, detail, counts=counts)
-    fix = FIX_NO_TIME if no_time else FIX_EMPTY if empty else FIX_COMMAND
+    fix = FIX_NO_TIME if no_time else FIX_EMPTY if empty else _fix_files(ctx, cmd, gate) if gate else FIX_COMMAND
     return _Named(status="fail", criterion=criterion, place=place, message=message, fix=fix, detail=detail,
                   counts=counts)
 
@@ -3650,6 +3722,7 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
 MESSAGE_LIMIT = 200  # the engine clips a finding's message to 200 characters
 NAME_LIMIT = 120  # a failing name in the evidence (FTC-B3)
 NAMES_SHOWN = 5
+FIX_LIMIT = 200  # the engine's bound on a finding's fix text (CHK-B14)
 
 
 def _new_names(names: list[str], total: int | None = None) -> str:
@@ -4103,7 +4176,9 @@ def code_check(ctx: Any) -> Any:
 
     ts-code-named: the report's Rows table (every lane) has a row for each acceptance criterion whose Note names a
     test (`path::name`) that a test file of the workspace holds, carrying the criterion and not skipped, or gives a
-    reason; what the Note says of how the test enters decides nothing.
+    reason of three words or more outside the code spans; what the Note says of how the test enters decides
+    nothing. A criterion that has neither fails with the message of its own condition: no row, no code span, file or
+    test not found, test without the literal criterion id, test skipped.
 
     After the phases (a commit of the run names the step `phase`) the evidence holds the changed paths as two
     lists counted from the code step's entry (PHC-B19); any other run keeps the one line counted from the base.
@@ -4116,8 +4191,10 @@ def code_check(ctx: Any) -> Any:
     escalates.
 
     In a preview (the session's own call of the check, before its report is handed over and before the commit
-    that follows it) the marks still come first, and the commands run; the report is not read for failures and
-    the uncommitted tree is no failure. What the package does with the session's own run is no finding of this
+    that follows it) the marks still come first, and the commands run; the report's headings and the quick lane's
+    `done` rows are not read for failures, but ts-code-named is decided from the file `<task id>.report.md` that
+    the triage note's folder holds, whether or not the state holds a report path (ts-code-previewnamed), and gives
+    no failure while the folder holds none; the uncommitted tree is no failure. What the package does with the session's own run is no finding of this
     check: the package's tests prove it. A marked removal row whose file is still in the
     workspace is no failure of ts-code-changed in a preview, because the workflow removes the file after the session
     (FRM-B7); the gate fails it. A removal the script refused is an environmental finding (FRM-B6)."""
@@ -4167,8 +4244,9 @@ def code_check(ctx: Any) -> Any:
     leads = _leads(ctx)  # its git runs are asked for with reuse
     lead_found = _lead_findings(leads, "ts-code-leads")
     order_found = _test_first(ctx, plan, "ts-code-order")
-    named_found = (_named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
-                   if report is not None and not ctx.preview else [])
+    named_text, named_path = _preview_report(ctx) if ctx.preview else (report, report_path)
+    named_found = (_named(ctx, plan, named_text, "ts-code-named")[:12] or [_ok("ts-code-named", named_path)]
+                   if named_text is not None else [])
     lane_found = _lane(ctx, "ts-code-lane")
     ruleread_found = _ruleread(ctx, "code", "ts-code-ruleread")
     commit_found = [] if ctx.preview else [_committed(ctx, "ts-code-commit")]
