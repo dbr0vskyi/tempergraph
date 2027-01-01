@@ -7,8 +7,12 @@
   "task_id": "op2",
   "workflow_version": "0.11.0+59f41ce58700",
   "seq": 369,
-  "lease": null,
-  "pushed_at": "2027-01-01T08:23:01.100Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3349555,
+    "since": "2027-01-01T08:24:21.115Z"
+  },
+  "pushed_at": "2027-01-01T08:24:24.665Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "7a15f7fbf919c7c50349d8f306222e5d31cde362187415bfc517fa2cef287f0c",
@@ -79,7 +83,7 @@
     "run/exit.json": "1173a272e01382d33b5289cbac3870bac0ed976e0deeae165e502e062bd9bfc3",
     "run/findings.json": "7467308907e86b39e33110fab55c59f4ec0323d79e84802cf1a6ef42a8dd537e",
     "run/pause-workspace.json": "730cb8d204ba80782b0a1974db0ccbee82a538ca8890d71d2430d56c6c79a30d",
-    "run/process.log": "cffa17f061c4da3cf0363f588c7150dd8f4245aa7e121f7f4e837e036f4f39b0",
+    "run/process.log": "d14fd8a45a0bd902a22164357d06ffa94cea9b81c1dc6ca349d96e49ca44a111",
     "run/run.jsonl": "9691f024ad84d32959127db6397ab31a726a234ebbc972007df479eab8c9c89b",
     "run/sessions/discovery.1.judge/activity.jsonl": "446ba34f1b2de02172ff3589e83a08eda4da862a6f3c4334c82997f356b826d4",
     "run/sessions/discovery.1.judge/digest.json": "e977ad01c8f48d7a1f5c7137c9e34b6cdee4f670e4ecb4b179ab235a409e651b",
@@ -258,7 +262,7 @@
     "run/sessions/triage.1.step/activity.jsonl": "65b9c175f7b67c908c01d789df7ac5a2e337307bf2740a43cdcea8a7d4d56874",
     "run/sessions/triage.1.step/digest.json": "93c31e3c2978e31d506fa5a2c2ff8c75f65fdf48ef9c920f1e9f69dbede7b9e8",
     "run/sessions/triage.1.step/meta.json": "544c1f4b6b04f8805cb4b783a50eed84b691d6f6af4ddcc4f4f23f75a13b71e2",
-    "run/short-record.json": "67f9e8001ba8a20076520cdd206197efa24b9b008be966d93c74169047cb8790",
+    "run/short-record.json": "b1e858b3af8b15798542bcb04d50503e8142e54f33931d43f3db7dcdb58963ac",
     "workspace.json": "7fa77d03c8af912595a0dfa0015ea0854e6809e6913dbb786b3db37613b49837"
   }
 }

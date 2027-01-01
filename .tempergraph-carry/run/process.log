@@ -165,3 +165,264 @@ resume:
 continue with: tempergraph run temperspec <request> --continues temperspec/op2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/op2 --detail --unit ask_owner
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/op2",
+  "message": "temperspec/op2 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "phase",
+    "item": "p3",
+    "reason": "loop_budget",
+    "artifacts": [
+      "phase_note",
+      "phase_note[p1]",
+      "phase_note[p2]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-phs-rows",
+        "text": "Every row of the phase is marked completed with its date",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-phs-changed",
+        "text": "The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-phs-proof",
+        "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-phs-order",
+        "text": "A source file of the phase is not changed before the phase's test files are first written (SRC-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-phs-commit",
+        "text": "Every file the phase changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-phs-change",
+        "text": "Each row of the phase has its change in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-phs-scope",
+        "text": "No file changed since the phase step was entered is a file that no row of the phase or of an earlier phase names, apart from the plan's marks and status (PHC-B9)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "upstream-claim",
+        "problem": "phase 3 needs a test row for `plugins/tempergraph/engine/tests/test_detached_cli.py` (`test_refused_resumes_are_refused_first_DTR_AC3`) and possibly `test_detached_refusal.py`. Those fixtures hold the run lock on a thread paused with a `run_exit` record, so DUR-B25 now makes `resume` wait for them. They must stand in for a thread at a unit by leaving `run_exit` out of the newest segment, as `without_exit` does in my test. Until then the engine suite hangs."
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:expand",
+      "back:plan",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--op2",
+    "resume": "tempergraph resume temperspec op2 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/op2 --detail --unit phase",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/op2",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+59f41ce58700",
+    "registered_version": "0.11.0+59f41ce58700",
+    "exit_code": 3,
+    "exit_reason": "budget",
+    "unit": "phase",
+    "item": "p3",
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "budget",
+      "reason": "loop_budget",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:expand",
+        "back:plan",
+        "stop"
+      ],
+      "blockers": [
+        "1. [upstream-claim]: phase 3 needs a test row for `plugins/tempergraph/engine/tests/test_detached_cli.py` (`test_refused_resumes_are_refused_first_DTR_AC3`) and possibly `test_detached_refusal.py`. Thos\u2026"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 1,
+      "check": null,
+      "judge": {
+        "met": 1,
+        "total": 1,
+        "not_applicable": 0,
+        "unmet": []
+      },
+      "gate": {
+        "verdict": "BACK",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 23.745989,
+      "estimated": 18.222764,
+      "incomplete": false,
+      "sessions": 59
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "phase.loops.plan",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 10.32688,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 5.613809,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 3.698229,
+        "completeness": "complete"
+      },
+      {
+        "name": "expand",
+        "figure": 2.297746,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 1,
+      "last_seq": 369
+    },
+    "events": [
+      "366 2027-01-01T08:21:55.931Z paused at phase[p3] (budget): tempergraph resume temperspec op2 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan\u2026",
+      "365 2027-01-01T08:21:55.930Z gate phase[p3]: BACK -> human",
+      "355 2027-01-01T08:06:00.728Z gate phase[p2]: PROCEED -> phase",
+      "350 2027-01-01T08:05:41.296Z check phase[p2]#1: PASS",
+      "344 2027-01-01T08:03:12.968Z gate phase[p1]: PROCEED -> phase",
+      "339 2027-01-01T08:02:49.207Z check phase[p1]#3: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/op2 --since 338",
+    "resume": [
+      "tempergraph resume temperspec op2 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/op2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 2
+    }
+  }
+}
+temperspec/op2: temperspec/op2 is waiting for a person
+  tempergraph resume temperspec op2 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/op2 (temperspec)
+state: paused
+version: 0.11.0+59f41ce58700 registered: 0.11.0+59f41ce58700
+exit: 3 reason: budget
+stopped at: phase item p3
+pause: budget, reason loop_budget
+decisions: proceed, retry, back:expand, back:plan, stop
+blockers:
+  1. [upstream-claim]: phase 3 needs a test row for `plugins/tempergraph/engine/tests/test_detached_cli.py` (`test_refused_resumes_are_refused_first_DTR_AC3`) and possibly `test_detached_refusal.py`. Thos…
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 1
+no check recorded
+judged: 1 of 1 met, 0 not applicable
+gate: BACK -> human
+budgets:
+  read_gap.retries: used 1 of 2, cause check_fail
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause blockers
+  phase.loops.plan: used 1 of 1, cause upstream_confirmed
+units by cost:
+  discovery: 10.32688 (complete)
+  read_gap: 5.613809 (complete)
+  phase: 3.698229 (complete)
+  expand: 2.297746 (complete)
+cost: reported 23.745989, estimated 18.222764, incomplete False, sessions 59
+run: engine 0.14.0, segment 1, last seq 369
+last records:
+  366 2027-01-01T08:21:55.931Z paused at phase[p3] (budget): tempergraph resume temperspec op2 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan…
+  365 2027-01-01T08:21:55.930Z gate phase[p3]: BACK -> human
+  355 2027-01-01T08:06:00.728Z gate phase[p2]: PROCEED -> phase
+  350 2027-01-01T08:05:41.296Z check phase[p2]#1: PASS
+  344 2027-01-01T08:03:12.968Z gate phase[p1]: PROCEED -> phase
+  339 2027-01-01T08:02:49.207Z check phase[p1]#3: PASS
+read on with: tempergraph events temperspec/op2 --since 338
+resume:
+  tempergraph resume temperspec op2 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/op2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 2
+  next: tempergraph status temperspec/op2 --detail --unit phase
+        tempergraph attention
