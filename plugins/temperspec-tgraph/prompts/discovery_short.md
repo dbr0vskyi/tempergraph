@@ -19,7 +19,7 @@ When this prompt carries the rejection reason of a retry or the reason of the vi
 
 ## What the gate's check applies
 
-The check of this visit requires the hand-off's headings Problem, Gaps closed, Changed documents, Decisions, Open questions and Reading list, in this order, and fails a line under Gaps closed that does not name the behaviour triage cited. A reading list holds at most 10 items, each an existing file in a code span, the line ranges or ids in brackets, a colon and one line on why.
+The check of this visit requires the hand-off's headings Problem, Gaps closed, Changed documents, Decisions, Open questions and Reading list, in this order, and fails when a behaviour triage cited is named in no line under Gaps closed. A reading list holds at most 10 items, each an existing file in a code span, the line ranges or ids in brackets, a colon and one line on why.
 
 ## Procedure
 
