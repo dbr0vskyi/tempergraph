@@ -71,6 +71,32 @@ def test_oss_ac3_the_reason_no_room_is_written_only_when_set_read_back_and_shown
     assert "outside_reason" not in p and "outside_reason" not in a
 
 
+def test_oss_ac4_the_three_numbers_of_a_cut_call_are_written_only_when_set_read_back_and_shown_by_the_entry() -> None:
+    # OSS-AC4 (OSS-B3, OCR-B17), AC 3
+    known = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="unavailable",
+                       commit_asked="b" * 40, bound_s=300.0, usual_s=300.0, used_s=301.0).to_json()
+    unknown = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="unavailable",
+                         commit_asked="b" * 40, bound_s=60.0, usual_s=None, used_s=61.5).to_json()
+    assert (known["bound_s"], known["usual_s"], known["used_s"]) == (300.0, 300.0, 301.0)
+    assert (unknown["bound_s"], unknown["used_s"]) == (60.0, 61.5) and "usual_s" in unknown
+    assert unknown["usual_s"] is None  # null is kept
+    back = checkmod.command_run_from(json.loads(json.dumps(unknown)))
+    assert (back.bound_s, back.usual_s, back.used_s) == (60.0, None, 61.5)
+    assert checkmod.command_run_from(json.loads(json.dumps(known))).usual_s == 300.0
+    answered = _answered().to_json()
+    unasked = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="not asked",
+                         outside_reason="no room").to_json()
+    plain = CommandRun(argv=ARGV, exit_code=1, finished=True).to_json()
+    for doc in (answered, unasked, plain):
+        assert not {"bound_s", "usual_s", "used_s"} & doc.keys()
+    assert (checkmod.command_run_from(plain).bound_s, checkmod.command_run_from(plain).used_s) == (None, None)
+    k, u, a, s, p = checkmod.command_entries([known, unknown, answered, unasked, plain])[0]
+    assert (k["bound_s"], k["usual_s"], k["used_s"]) == (300.0, 300.0, 301.0)
+    assert (u["bound_s"], u["usual_s"], u["used_s"]) == (60.0, None, 61.5)
+    for entry in (a, s, p):
+        assert not {"bound_s", "usual_s", "used_s"} & entry.keys()
+
+
 def test_osoac15_isolation_is_written_only_when_set_read_back_and_shown_by_the_entry() -> None:  # OSO-AC15, AC 7
     started = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="unavailable",
                          commit_asked="b" * 40, isolation="base layout").to_json()

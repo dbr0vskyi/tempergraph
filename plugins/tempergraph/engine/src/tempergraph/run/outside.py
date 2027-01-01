@@ -44,6 +44,9 @@ class Asked:
     isolation: str = ""  # `base layout` exactly when the source's process was started (OSO-B15)
     key: str = ""  # OCR-B10: the reuse key of the tree the answer was tied to (read before and after the source ran)
     reason: str = ""  # OSS-B2: `no room` for a call left `not asked` because the limit cannot hold its seconds
+    bound_s: float | None = None  # OSS-B3: the seconds given, set only for a call that ended at its bound
+    usual_s: float | None = None  # OSS-B3: the usual time, None when none was known
+    used_s: float | None = None  # OSS-B3: the seconds from the start of the call to its end
 
 
 def command_text(cmd: ResolvedCommand) -> str:
@@ -62,6 +65,16 @@ def _no_room(bound: float, left_s: float, min_start_s: float, recorded_s: float 
     the seconds the source would be given."""
     need = max(min_start_s, 1.25 * recorded_s if recorded_s is not None else 0.0)
     return bound <= 0 or left_s - need < bound
+
+
+def _note(out_dir: Path, number: int, name: str, bound: float, usual_s: float | None, used: float) -> None:
+    """OSS-B4: the one line of a call that ended at its bound, in its own file beside the command's `<n>.out`."""
+    known = "usual time not known" if usual_s is None else f"usual time {round(usual_s)} s"
+    line = f"outside source {name} ended at its bound: given {round(bound)} s, {known}, used {round(used)} s\n"
+    try:
+        (out_dir / f"{number}.outside.note").write_text(line, encoding="utf-8")
+    except OSError:  # a source never raises the check (OCR-B13)
+        pass
 
 
 def _last_line(path: Path) -> str | None:
@@ -189,7 +202,11 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
             "TEMPERGRAPH_OUTSIDE_TREE": tree, "TEMPERGRAPH_OUTSIDE_SECONDS": str(int(bound))})
         used = time.monotonic() - started
         iso = "" if run.not_started else ISOLATED  # OSO-B15: set when the source's process was started
-        if run.not_started or run.timed_out or run.exit_code != 0:
+        if run.timed_out and not run.not_started:  # OSS-B3, OSS-B4: the call ended at its bound
+            _note(out_dir, number, source.name, bound, usual_s, used)
+            return Asked("unavailable", commit, seconds_used=used, isolation=iso, bound_s=bound, usual_s=usual_s,
+                         used_s=used)
+        if run.not_started or run.exit_code != 0:
             return Asked("unavailable", commit, seconds_used=used, isolation=iso)
         line = _last_line(own)
         if line is None:

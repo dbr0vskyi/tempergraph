@@ -400,7 +400,8 @@ class CheckContext:
                 answer.declaration_differs = differs
                 return answer
             marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked,
-                     "isolation": got.isolation, "outside_reason": got.reason}
+                     "isolation": got.isolation, "outside_reason": got.reason, "bound_s": got.bound_s,
+                     "usual_s": got.usual_s, "used_s": got.used_s}
             if got.seconds_used:  # OCR-B13: the source's seconds count against the check's limit
                 left = self.deadline_s
                 if left < min_start_s or left <= 0:
@@ -429,6 +430,8 @@ class CheckContext:
                     str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
                 spent.isolation = str(marks.get("isolation") or "")
                 spent.outside_reason = str(marks.get("outside_reason") or "")
+                spent.bound_s, spent.usual_s, spent.used_s = (
+                    marks.get("bound_s"), marks.get("usual_s"), marks.get("used_s"))  # OSS-B3
             spent.declaration_differs = differs
             return spent
         moved = False
@@ -456,6 +459,7 @@ class CheckContext:
                 str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
             r.isolation = str(marks.get("isolation") or "")
             r.outside_reason = str(marks.get("outside_reason") or "")
+            r.bound_s, r.usual_s, r.used_s = marks.get("bound_s"), marks.get("usual_s"), marks.get("used_s")  # OSS-B3
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
@@ -1206,6 +1210,9 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         commit_asked=str(doc.get("commit_asked") or ""), declaration_differs=bool(doc.get("declaration_differs")),
         isolation=str(doc.get("isolation") or ""), outside_reason=str(doc.get("outside_reason") or ""),
         reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None,
+        bound_s=float(doc["bound_s"]) if doc.get("bound_s") is not None else None,
+        usual_s=float(doc["usual_s"]) if doc.get("usual_s") is not None else None,
+        used_s=float(doc["used_s"]) if doc.get("used_s") is not None else None,
         turn=str(doc.get("turn") or ""), tree_moved=bool(doc.get("tree_moved")),
         commits=[str(c) for c in doc.get("commits") or []], before_work=bool(doc.get("before_work")))
 
@@ -1410,6 +1417,8 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
                 entry["outside_reason"] = str(r["outside_reason"])
             if r.get("reported_s") is not None:
                 entry["reported_s"] = r["reported_s"]
+        if r.get("bound_s") is not None:  # OSS-B3: a call that ended at its bound; `usual_s` null when none was known
+            entry["bound_s"], entry["usual_s"], entry["used_s"] = r["bound_s"], r.get("usual_s"), r.get("used_s")
         if r.get("declaration_differs"):  # OSO-B3: its own gate, a call with no source shows it too
             entry["declaration_differs"] = True
         entries.append(entry)
