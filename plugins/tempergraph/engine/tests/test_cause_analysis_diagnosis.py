@@ -181,8 +181,41 @@ def test_a_sub_cause_that_does_not_pair_is_left_out_not_refused_cad_ac7(tmp_path
     assert rec["sub_causes_left_out"] == [{"index": 2, "place_class": "path", "remedy_class": None},
                                           {"index": 3, "place_class": "environment", "remedy_class": "tools"}]
     assert MARKER not in json.dumps(rec) and "Another." not in json.dumps(rec["sub_causes_left_out"])
+    marked = {**BAD_SUB, "share": 40, "place": "environment", "remedy_class": MARKER, "evidence": ["run:r1"]}
+    request_flow = {**BAD_SUB, "share": 20, "place": "request", "remedy_class": "flow", "evidence": ["run:r1"]}
+    rec, ex = _run(tmp_path / "m", "alpha", _block(sub_causes=[kept, marked, request_flow]), _block())
+    assert rec["state"] == "recorded" and rec["spend"]["sessions"] == 1, rec
+    assert rec["sub_causes_left_out"] == [{"index": 2, "place_class": "environment", "remedy_class": None},
+                                          {"index": 3, "place_class": "request", "remedy_class": "flow"}]
+    assert MARKER not in json.dumps(rec)
     rec, ex = _run(tmp_path / "f", "alpha", _block(sub_causes=[unpaired, {**BAD_SUB, "share": 0}]), _block())
     assert rec["state"] == "recorded" and rec["spend"]["sessions"] == 2  # re-asked on field_type, then read
+
+
+def test_improve_show_prints_the_sub_cause_left_out_cad_ac6(world: tuple[Path, Catalog, str]) -> None:
+    """CAD-AC6 (AC 5): `improve analyse` records a reply whose second sub-cause has a file path as place and the remedy
+    class `engine` after one session, and `improve show` prints that one entry; a reply whose sub-causes all pair
+    leaves the list empty."""
+    repo, catalog, cid = world
+    cause = {**GOOD, "place": "prompts/draft.md", "evidence": ["finding:fp1", "run:r1", "file:prompts/draft.md:1"],
+             "candidates": [{"files": ["prompts/draft.md"], "change": "Add a stop rule.", "test": "Check it."}]}
+    sub = {**BAD_SUB, "place": "prompts/draft.md", "evidence": ["run:r1"]}
+    mixed = {**cause, "sub_causes": [{**sub, "share": 30}, {**sub, "share": 40, "remedy_class": "engine"},
+                                     {**sub, "share": 30}]}
+    code, rec, err = cli(repo, _ex(_text(mixed)), "improve", "analyse", "release-notes", cid, "--executor", "claude",
+                         "--json", catalog=catalog)
+    assert code == 0 and rec["state"] == "recorded" and rec["spend"]["sessions"] == 1, err
+    assert [s["share"] for s in rec["sub_causes"]] == [30, 30]
+    entry = {"index": 2, "place_class": "path", "remedy_class": "engine"}
+    assert rec["sub_causes_left_out"] == [entry]
+    code, shown, err = cli(repo, None, "improve", "show", rec["analysis_id"], catalog=catalog)
+    assert code == 0 and shown["sub_causes_left_out"] == [entry], err
+    allpair = {**cause, "sub_causes": [{**sub, "share": 30}, {**sub, "share": 30}]}
+    code, rec, err = cli(repo, _ex(_text(allpair)), "improve", "analyse", "release-notes", cid, "--executor", "claude",
+                         "--json", catalog=catalog)
+    assert code == 0 and rec["state"] == "recorded" and rec["sub_causes_left_out"] == [], err
+    code, shown, err = cli(repo, None, "improve", "show", rec["analysis_id"], catalog=catalog)
+    assert code == 0 and shown["sub_causes_left_out"] == [], err
 
 
 def test_a_cause_pair_fault_with_an_unpaired_sub_cause_is_skipped_cad_ac6(tmp_path: Path) -> None:

@@ -23,5 +23,6 @@
 
 - None from the plan's rows. All rows 1.1-3.3 are marked and the plan's status is `completed`.
 - In the join I changed one word in a file a row names: the docstring of `test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5` now says `AC 7` (it said `AC 8`, from an earlier task), so the test carries this task's AC 7.
+- After the gate's review I extended `tests/test_cause_analysis_diagnosis.py` (a file row 1.1 names): a new test, `test_improve_show_prints_the_sub_cause_left_out_cad_ac6`, runs `improve analyse` then `improve show` and asserts the printed `sub_causes_left_out` entry (and an empty list when all sub-causes pair); the CAD-AC7 test now plants the marker as the remedy class of a left-out sub-cause and asserts `remedy_class` null and the marker in no part of the record, plus the `request`/`flow` entry. That file passed alone (8 tests) and `ruff check src tests` passed.
 - Phase notes said: the new tests were not run against the base commit to see them fail (guard row 3.1 passes at the base by design), and the step-7 search of specs outside the plan's front matter was not done beyond the plan's specs. `contracts.spec.md` was searched by discovery (no document of CON-B14 names `improve analyses`).
 - Step 7 (specs outside the plan's front matter): no spec found made false; `proposer_brief.py` is unchanged and PBR-B12 already holds.
