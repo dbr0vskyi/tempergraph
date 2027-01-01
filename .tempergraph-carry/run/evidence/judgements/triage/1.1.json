@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [],
+  "grades": [
+    {
+      "criterion": "ts-tri-uncertain",
+      "severity": "warning",
+      "status": "PARTIAL",
+      "evidence": "Note line 52 marks U3 'Detail for the plan', but what resume prints and exits with when the wait ends unanswerable decides which resume behaviours are written (task line 21 only requires the spec to say how the wait ends when the process dies). No row covers what a batch stop does with a reason or text (run-control.spec.md:66 has a batch stop behaviour). The other categories have rows U1, U2, U4-…",
+      "place": "docs/tasks/op2.triage.md line 52 (U3)",
+      "fix": "Mark U3 as Shapes, or split out the unanswerable-wait outcome as its own Shapes row; optionally add a row for a batch stop with a reason.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "docs/tasks/op2.triage.md": "1c378a24f53982ae"
+      }
+    }
+  ]
+}
