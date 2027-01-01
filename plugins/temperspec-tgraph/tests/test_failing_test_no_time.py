@@ -340,6 +340,24 @@ def test_ts_code_fixfiles_the_command_that_runs_the_file_alone_is_the_declared_t
     assert "(`pytest tests/test_a.py`)" in fix and "-k" not in fix, fix
 
 
+def test_ts_code_fixfiles_the_fix_fits_the_engines_bound_and_never_cuts_a_command(tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5: the engine clips a fix to 200 characters, so each file is listed whole, with its command
+    # only while that fits, and a file that does not fit is left out
+    folder = "plugins/some-package-with-a-long-name"
+    (tmp_path / folder / "tests").mkdir(parents=True)
+    names = [f"tests/test_a_rather_long_file_name_{i}.py::test_x" for i in range(3)]
+    for n in names:
+        (tmp_path / folder / n.split("::")[0]).write_text("", encoding="utf-8")
+    cmd = f"cd {folder} && pytest"
+    declared = {"schema_version": 1, "commands": ["pytest"], "test_file_commands": [cmd]}
+    (tmp_path / "tempergraph.commands.json").write_text(json.dumps(declared), encoding="utf-8")
+    fix = checks._fix_files(SimpleNamespace(workdir=tmp_path), cmd, names)
+    assert len(fix) <= 200 and "…" not in fix and fix.startswith(checks.FIX_COMMAND), fix
+    assert "`tests/test_a_rather_long_file_name_0.py`" in fix and "preview once more" in fix, fix
+    assert fix.count("pytest tests/") == fix.count("(`cd "), fix  # no command is cut: each one given is whole
+    assert "test_a_rather_long_file_name_2.py" not in fix, fix
+
+
 def test_ts_code_fixfiles_a_name_with_no_path_lists_no_file_and_other_fixes_stay(tmp_path: Path) -> None:
     # ts-code-fixfiles, AC 5
     (tmp_path / "tests").mkdir()

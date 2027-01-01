@@ -3491,26 +3491,34 @@ def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
 def _fix_files(ctx: Any, cmd: str, names: list[str]) -> str:
     """ts-code-fixfiles: `FIX_COMMAND` with the file of each of the at most 5 failing tests `names` (FTC-B3) that begins
     with the path of a file of the workspace, read from the folder of a leading `cd <folder> &&` or from the repository
-    root, and the plain command that runs that file alone where the repository declares one (RCM-B12), after the call
-    of the check preview once more. A name that begins with no such path lists no file."""
+    root, and the plain command that runs that file alone where the repository declares one (RCM-B12) and it fits
+    the bound of a fix, after the call of the check preview once more. A name that begins with no such path lists no file."""
     work = Path(ctx.workdir)
     folder = re.match(r"^\s*cd\s+(\S+)\s*&&", cmd)
-    listed: list[str] = []
+    listed: list[tuple[str, str]] = []
     for name in names[:NAMES_SHOWN]:
         path = name.split("::", 1)[0]
         inside = bool(path) and not os.path.isabs(path) and (work / (folder.group(1) if folder else "") / path).is_file()
         at_root = bool(path) and not os.path.isabs(path) and (work / path).is_file()
-        if not (inside or at_root) or any(item.startswith(f"`{path}`") for item in listed):
+        if not (inside or at_root) or any(bare == f"`{path}`" for bare, _ in listed):
             continue
         # RCM-B12: the declared command that runs one test file, the file written from the repository root
         rooted = f"{folder.group(1).strip('/')}/{path}" if inside and folder else path
         alone = traceability.test_file_command(work, rooted) if inside or at_root else None
-        listed.append(f"`{path}`" + (f" (`{alone.command}`)" if alone else ""))
+        listed.append((f"`{path}`", f"`{path}` (`{alone.command}`)" if alone else f"`{path}`"))
     if not listed:
         return FIX_COMMAND
-    # the engine bounds a finding's fix to 200 characters (CHK-B14): the call of the preview comes before the files, so
-    # a clip drops only the last files
-    return f"{FIX_COMMAND}; run these alone, then call the check preview once more: {', '.join(listed)}"
+    # the engine clips a finding's fix to 200 characters (CHK-B14) and a clip would cut a command in the middle: the
+    # call of the preview comes first, then each file with its command while the whole fits, else the file alone, and
+    # a file that does not fit is left out
+    text = f"{FIX_COMMAND}; run these alone, then call the check preview once more: "
+    shown: list[str] = []
+    for bare, full in listed:
+        for item in (full, bare):
+            if len(text) + len(", ".join([*shown, item])) <= FIX_LIMIT:
+                shown.append(item)
+                break
+    return text + ", ".join(shown) if shown else FIX_COMMAND
 
 
 def _kept_reading(ctx: Any, cmd: str, run: Any) -> verification.SecondRun | None:
@@ -3714,6 +3722,7 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
 MESSAGE_LIMIT = 200  # the engine clips a finding's message to 200 characters
 NAME_LIMIT = 120  # a failing name in the evidence (FTC-B3)
 NAMES_SHOWN = 5
+FIX_LIMIT = 200  # the engine's bound on a finding's fix text (CHK-B14)
 
 
 def _new_names(names: list[str], total: int | None = None) -> str:
