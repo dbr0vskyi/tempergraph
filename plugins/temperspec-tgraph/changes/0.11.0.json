@@ -410,6 +410,29 @@
       "line": "The setup step's fallback check now accepts the reason under Not covered however the sentence is capitalised.",
       "group": "Setup",
       "note": "The check reads only the Not covered section, ignores letter case and line breaks, and its fix tells the step to start a sentence with the words. The message and severity are unchanged."
+    },
+    {
+      "id": "E0.11.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a repair visit of the code step checks its repair the way the gate reads it, and the findings of the code check say which part failed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one prompt, one check and specs of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "ts-code-repair",
+        "ts-code-previewnamed",
+        "ts-code-fixfiles",
+        "CRT-AC21",
+        "SRC-AC21"
+      ],
+      "line": "A code repair visit now checks its repair as the gate reads it, and each finding names the file or test that failed.",
+      "group": "Code gate and outcome gate",
+      "note": "The code prompt gives a repair visit four rules for mending a finding. The code check's order finding names the first source file, a naming finding states the condition each named test misses, and a failing command's fix lists the test files to run."
     }
   ],
   "release": {

@@ -393,6 +393,50 @@
     {
       "id": "E0.14.0-18",
       "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "A check's result carries the count of characters its cut left out, so evidence shaped like the marker shows nothing left out.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: a result stored before the change shows nothing left out"
+      },
+      "proof": [
+        "CEV-AC4",
+        "CEV-AC5",
+        "CEV-AC6",
+        "CEV-AC7",
+        "CEV-AC8"
+      ],
+      "line": "Check evidence that looks like the cut marker is no longer read as cut, because the count is kept with the result.",
+      "group": "Runs",
+      "note": "The count of characters a check's cut left out is carried on the check's result, so evidence shaped like the marker shows nothing left out."
+    },
+    {
+      "id": "E0.14.0-19",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A cause analysis whose sub-cause does not pair is recorded, and the sub-cause left out is named.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: a record written before the change has no sub_causes_left_out and counts 0"
+      },
+      "proof": [
+        "CAD-AC6",
+        "CAD-AC7",
+        "PBR-AC9"
+      ],
+      "line": "A cause analysis is recorded when a sub-cause does not pair, and the sub-cause left out is named; improve analyses counts them.",
+      "group": "Improve",
+      "note": "A reply whose cause pairs is recorded when a sub-cause does not pair: the sub-cause is left out of sub_causes and named by index, place class and remedy class in sub_causes_left_out; improve analyses gives each cause kind a left_out count."
+    },
+    {
+      "id": "E0.14.0-20",
+      "audience": "operator",
       "kind": "behaviour",
       "breaking": false,
       "surface": "capability",

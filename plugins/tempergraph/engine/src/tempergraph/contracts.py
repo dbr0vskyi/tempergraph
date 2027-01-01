@@ -923,6 +923,7 @@ class CheckResult:
     reason: str = ""
     back_to: str | None = None
     cannot_be_met: dict[str, Any] = field(default_factory=dict)
+    evidence_omitted: int = 0  # CEV-B4: the characters the engine's cut left out of the evidence; `normalise` sets it (a check's own value is replaced), stored results and calibration cases read it back
 
 
 # ---------------------------------------------------------------------------------------------

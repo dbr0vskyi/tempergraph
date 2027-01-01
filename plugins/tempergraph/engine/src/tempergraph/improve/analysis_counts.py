@@ -22,7 +22,7 @@ def kind_of(cause: Any) -> str:
 
 
 def _empty(kind: str) -> dict[str, Any]:
-    return {"kind": kind, "analyses": 0, "recorded": 0, "unparsed": {r: 0 for r in (*analysis.REASONS, NONE)}}
+    return {"kind": kind, "analyses": 0, "recorded": 0, "left_out": 0, "unparsed": {r: 0 for r in (*analysis.REASONS, NONE)}}
 
 
 def rows(records: Sequence[Mapping[str, Any]], listed: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -40,6 +40,9 @@ def rows(records: Sequence[Mapping[str, Any]], listed: Sequence[Mapping[str, Any
         row["analyses"] += 1
         if rec.get("state") == "recorded":
             row["recorded"] += 1
+            left = rec.get("sub_causes_left_out")
+            if isinstance(left, list) and left:
+                row["left_out"] += 1
         elif rec.get("refusal") == "unparsed":
             reason = rec.get("reason")
             row["unparsed"][reason if reason in analysis.REASONS else NONE] += 1
@@ -54,6 +57,7 @@ def text(rs: Sequence[Mapping[str, Any]]) -> str:
     out = []
     for r in rs:
         un = ", ".join(f"{k} {v}" for k, v in r["unparsed"].items() if v)
-        out.append(f"{r['kind']}: {r['analyses']} analyses, {r['recorded']} recorded, unparsed "
+        left = f", {r['left_out']} with a sub-cause left out" if r.get("left_out") else ""
+        out.append(f"{r['kind']}: {r['analyses']} analyses, {r['recorded']} recorded{left}, unparsed "
                    + (un or "0"))
     return "".join(line + "\n" for line in out)

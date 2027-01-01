@@ -47,6 +47,7 @@ class AttemptContext:
     retry: bool = False
     blockers: tuple[Blocker, ...] = ()
     check_evidence: str = ""
+    check_evidence_omitted: int = 0  # CEV-B5: the characters the stored cut of `check_evidence` left out
     previous_report: str = ""
     changed_paths: tuple[str, ...] = ()
     paths_only: bool = False  # after a timeout, infra failure or cut-off (PRM-B6)
@@ -194,7 +195,7 @@ def _retry_block(ctx: AttemptContext) -> str:
                 row += f" Fix: {b.fix}"
             lines.append(row)
         if ctx.check_evidence:
-            lines.append("Check evidence:\n" + show_evidence(ctx.check_evidence, 2000))
+            lines.append("Check evidence:\n" + show_evidence(ctx.check_evidence, 2000, ctx.check_evidence_omitted))
         if ctx.previous_report:
             lines.append("What the previous attempt reported (a claim, not a fact):\n"
                          + head_tail(ctx.previous_report, PREVIOUS_REPORT_LIMIT))

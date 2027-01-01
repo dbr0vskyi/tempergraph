@@ -279,6 +279,102 @@ def test_ts_code_notime_a_second_run_not_made_for_lack_of_time_keeps_the_fix_tha
     assert "the cause is not known because no time was left" in evidence, evidence
 
 
+def _fresh(stand: _Stand, names: list[str]) -> tuple[list[Any], str]:
+    """A command whose failing tests all pass at the base: the change caused them (fix FIX_COMMAND)."""
+    script = {(CMD, False): stand.run(names), (f"{CMD} {' '.join(names)}", False): stand.run(names)}
+    for n in names:
+        script[(f"{CMD} {n}", True)] = stand.run([], 0, at_base=True)
+    found, evidence, _ = judge(stand, script)
+    return found, evidence
+
+
+def _gate_fix(root: Path, names: list[str], entry: dict[str, Any] | None = None, file_command: str = "pytest") -> str:
+    """The fix the code gate (`run_check` of the code unit's gate) gives for a plan command `pytest` that fails
+    with the tests `names` at the gate and passes alone at the base: the engine's own verification criterion.
+    `entry` is the `test_file_failures` entry of `file_command`, the declared command that runs one test file."""
+    repo, base = tcb._repo(root / "repo", "pytest")
+    (repo / "tests").mkdir(exist_ok=True)
+    for f in ("test_a.py", "test_b.py"):
+        (repo / "tests" / f).write_text("", encoding="utf-8")
+    declared = {"schema_version": 1, "commands": ["pytest"], "test_file_commands": [file_command],
+                "test_file_failures": {file_command: entry or DECLARED}}
+    (repo / "tempergraph.commands.json").write_text(json.dumps(declared), encoding="utf-8")
+    tcb._git(repo, "add", "-A")
+    tcb._git(repo, "commit", "-q", "-m", "tests and declaration")
+    out = root / "out.txt"
+    tail = "".join(f"FAILED {n}\n" for n in names) + f"{len(names)} failed"
+    out.write_text(tail, encoding="utf-8")
+    gate_run = CommandRun(argv=("pytest",), exit_code=1, finished=True, at_base=False, tail=tail,
+                          output_path=str(out), duration_s=1.0)
+    script = {("pytest", False): gate_run, (f"pytest {' '.join(names)}", False): gate_run}
+    for n in names:
+        script[(f"pytest {n}", True)] = tcb._run(f"pytest {n}", 0, at_base=True)
+    script[("pytest", True)] = tcb._run("pytest", 0, at_base=True)  # no run by name: the whole command is compared
+    res, _ = run_check(tcb.GATE, tcb._ctx(repo, base, script=script))
+    found = tcb._verify_finding(res)
+    assert found.status == "fail", found
+    return str(found.fix)
+
+
+def test_ts_code_fixfiles_the_fix_of_a_failing_command_lists_the_files_of_the_failing_tests(tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5: through the code gate's own check (`run_check`), which reads the names and builds the fix
+    fix = _gate_fix(tmp_path / "one", ["tests/test_a.py::test_x", "tests/test_b.py::test_y", "tests/test_a.py::test_z"])
+    assert fix.startswith(checks.FIX_COMMAND), fix
+    assert "`tests/test_a.py`" in fix and "`tests/test_b.py`" in fix and fix.count("`tests/test_a.py`") == 1, fix
+    assert "pytest tests/test_a.py" in fix and "pytest tests/test_b.py" in fix, fix
+    assert "preview once more" in fix, fix
+    # at most 5 tests are read: the sixth test's file is not listed
+    fix = _gate_fix(tmp_path / "two", [f"tests/test_a.py::t{i}" for i in range(5)] + ["tests/test_b.py::t9"])
+    assert "test_b.py" not in fix and "`tests/test_a.py`" in fix, fix
+
+
+def test_ts_code_fixfiles_the_command_that_runs_the_file_alone_is_the_declared_test_file_command(
+        tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5: RCM-B12's command, not the run by name: no `run_named` is declared, and where one is
+    # declared as a name filter the fix still gives the command of the file
+    names = ["tests/test_a.py::test_x", "tests/test_b.py::test_y"]
+    plain = {k: v for k, v in DECLARED.items() if k != "run_named"}
+    fix = _gate_fix(tmp_path / "plain", names, plain)
+    assert "(`pytest tests/test_a.py`)" in fix and "(`pytest tests/test_b.py`)" in fix, fix
+    fix = _gate_fix(tmp_path / "filter", names, {**DECLARED, "run_named": "{command} -k {names}"})
+    assert "(`pytest tests/test_a.py`)" in fix and "-k" not in fix, fix
+
+
+def test_ts_code_fixfiles_the_fix_fits_the_engines_bound_and_never_cuts_a_command(tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5: the engine clips a fix to 200 characters, so each file is listed whole, with its command
+    # only while that fits, and a file that does not fit is left out
+    folder = "plugins/some-package-with-a-long-name"
+    (tmp_path / folder / "tests").mkdir(parents=True)
+    names = [f"tests/test_a_rather_long_file_name_{i}.py::test_x" for i in range(3)]
+    for n in names:
+        (tmp_path / folder / n.split("::")[0]).write_text("", encoding="utf-8")
+    cmd = f"cd {folder} && pytest"
+    declared = {"schema_version": 1, "commands": ["pytest"], "test_file_commands": [cmd]}
+    (tmp_path / "tempergraph.commands.json").write_text(json.dumps(declared), encoding="utf-8")
+    fix = checks._fix_files(SimpleNamespace(workdir=tmp_path), cmd, names)
+    assert len(fix) <= 200 and "…" not in fix and fix.startswith(checks.FIX_COMMAND), fix
+    assert "`tests/test_a_rather_long_file_name_0.py`" in fix and "preview once more" in fix, fix
+    assert fix.count("pytest tests/") == fix.count("(`cd "), fix  # no command is cut: each one given is whole
+    assert "test_a_rather_long_file_name_2.py" not in fix, fix
+
+
+def test_ts_code_fixfiles_a_name_with_no_path_lists_no_file_and_other_fixes_stay(tmp_path: Path) -> None:
+    # ts-code-fixfiles, AC 5
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_a.py").write_text("", encoding="utf-8")
+    found, _ = _fresh(_Stand(tmp_path, DECLARED), ["alpha", "tests/missing.py::t"])
+    assert fails(found)[0].fix == checks.FIX_COMMAND, fails(found)[0].fix
+    stand = _Stand(tmp_path / "x", DECLARED) if (tmp_path / "x").mkdir() is None else None
+    assert stand is not None
+    (tmp_path / "x" / "tests").mkdir()
+    (tmp_path / "x" / "tests" / "test_a.py").write_text("", encoding="utf-8")
+    found, _, _ = judge(stand, {(CMD, False): stand.run(["tests/test_a.py::t"], -9, timed_out=True)})
+    assert fails(found)[0].fix == checks.FIX_HANG
+    found, _, _ = judge(stand, {(CMD, False): stand.run(["tests/test_a.py::t"]),
+                                (f"{CMD} tests/test_a.py::t", False): _no_time_left(stand)})
+    assert fails(found)[0].fix == checks.FIX_NO_TIME
+
+
 def test_ts_code_hang_the_two_cases_get_different_words_and_fixes(tmp_path: Path) -> None:
     # ts-code-hang, ts-code-notime, AC 5: a gate run killed at its limit and a second run not made are told apart
     stand = _Stand(tmp_path, DECLARED)

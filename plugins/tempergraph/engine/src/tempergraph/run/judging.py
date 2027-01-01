@@ -227,7 +227,7 @@ def render_judge(inp: JudgeInputs) -> str:
     if inp.check is not None and (inp.check.evidence or inp.check.findings):
         subj.append(f"Check result: {inp.check.result}")
         if inp.check.evidence:
-            subj.append(CHECK_EVIDENCE + "\n" + show_evidence(inp.check.evidence, EVIDENCE_LIMIT))
+            subj.append(CHECK_EVIDENCE + "\n" + show_evidence(inp.check.evidence, EVIDENCE_LIMIT, inp.check.evidence_omitted))
         for f in inp.check.findings:
             subj.append(f"- finding {f.status} {f.criterion or ''} {f.place} {f.message} {f.fix}".rstrip())
     if subj:

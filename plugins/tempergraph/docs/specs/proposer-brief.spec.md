@@ -7,6 +7,7 @@ What the proposer's session is told and offered when it works on a cluster: the 
 ## Depends on
 
 - `cause-analysis.spec.md`: the newest analysis record of a cluster (CAN-B24); the sub-causes of a record (CAN-B32)
+- `cause-analysis-diagnosis.spec.md`: the entry that names a sub-cause left out (CAD-B12)
 - `gate-design-rules.spec.md`: the rendering of the rules (GDR-B6); the set's version (GDR-B2)
 - `gate-judgement-files.spec.md`: the data mark and the statement about it (GJF-B4, GJF-B9)
 - `improvement-proposals.spec.md`: the cluster's facts (PRP-B12); the proposal record (PRP-B13)
@@ -103,6 +104,13 @@ WHEN the engine says in the proposer's prompt that no cause is recorded (PBR-B4)
 - GIVEN a cluster whose newest analysis is `no_cause_found` WHEN the proposer starts THEN its prompt says that no cause is recorded and that a change is for the cluster's cause and for no other, or none
 - GIVEN a cluster with no cause WHEN the proposer starts and no cause is recorded THEN its prompt says that no cause is recorded and holds no statement of an own cause
 
+### PBR-B12 A cause record with sub-causes left out is offered as any recorded cause
+
+WHEN the newest analysis record of a cluster is `recorded` and names sub-causes left out ([CAD-B12](cause-analysis-diagnosis.spec.md)) THE engine SHALL offer it to the proposer as it offers any `recorded` record (PBR-B2, PBR-B3, PBR-B5), the cause file holding the record's `sub_causes[]` and nothing of those left out.
+
+- GIVEN a recorded analysis with one sub-cause in `sub_causes[]`, one named as left out and two candidates WHEN the proposer starts THEN its reading folder holds one cause file that names the sub-cause and both candidates and nothing of the one left out, the prompt holds one index line naming the analysis and two candidates, and it asks for the `CANDIDATE:` line in both forms
+- GIVEN a recorded analysis whose every sub-cause was left out WHEN the proposer starts THEN its cause file says that no sub-cause is recorded
+
 ## Acceptance criteria
 
 - PBR-AC1 (PBR-B1): The prompt a scripted proposer receives for a fixture cluster states its cause, side, unit, number of runs, number of distinct requests and repeat cost
@@ -113,3 +121,4 @@ WHEN the engine says in the proposer's prompt that no cause is recorded (PBR-B4)
 - PBR-AC6 (PBR-B9): The prompt that a scripted proposer receives for a fixture cluster of the producer side and for one of the grader side each holds the rendering of the set in force: its version and the id and sentence of each rule
 - PBR-AC7 (PBR-B10): A proposal recorded from a scripted proposer's reply and one recorded from a person's patch each hold `rules_version` equal to the version in force, and the first equals the version that its prompt stated
 - PBR-AC8 (PBR-B11): For a fixture cluster of the cause `a:1` whose newest analysis is `refused`, with a member run that kept a review note at the cluster's unit and one at another unit, the prompt a scripted proposer receives says that no cause is recorded, names `a:1`, says that a change is for it and for no other cause, or none, and holds the first note as data and no text of the second; a cluster with no analysis record and one whose newest record is `no_cause_found` get the same statement
+- PBR-AC9 (PBR-B12): For a fixture cluster whose newest analysis record is `recorded` with one sub-cause in `sub_causes[]`, one named as left out and two candidates, the proposer's reading folder holds one cause file that names the sub-cause and both candidates numbered and nothing of the one left out, the prompt holds one index line naming the analysis id and two candidates and asks for the `CANDIDATE:` line in both forms; a record whose every sub-cause was left out gives a file that says none is recorded
