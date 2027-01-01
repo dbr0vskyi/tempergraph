@@ -33,14 +33,14 @@ One short paragraph: what the capability is for.
 
 ### SES-B1 Idle sessions end
 
-WHEN a session has been idle for 30 minutes THE service SHALL end the session.
+WHEN a session has been idle for longer than the idle limit (the setting `session.idle_limit`, default 30 minutes) THE service SHALL end the session.
 
-- GIVEN a session idle for 31 minutes WHEN a request arrives THEN the request is refused as signed out
-- GIVEN a session idle for 29 minutes WHEN a request arrives THEN the request is served
+- GIVEN a session idle for longer than the idle limit WHEN a request arrives THEN the request is refused as signed out
+- GIVEN a session idle for shorter than the idle limit WHEN a request arrives THEN the request is served
 
 ## Acceptance criteria
 
-- SES-AC1 (SES-B1): A request on a session idle for 31 minutes is refused as signed out
+- SES-AC1 (SES-B1): For every value of the idle limit, a request on a session idle for longer than the idle limit is refused as signed out and a request on a session idle for shorter than it is served
 ```
 
 `## Depends on` and `## Does not own` are written only when they have a row. An `## Open questions` section may follow the criteria, only while a question is open. Remove it when the last question is answered. No other section exists: no interface section, no contract tables, no status, no history, no `Responsibilities` (the behaviour headings are the list of what the capability does), no `Used by` and no `Out of scope`.
@@ -79,6 +79,7 @@ A spec outlives the task that changed it. A reader who never saw the task must f
 - Name the rule, not the defect. Not "A retry is not refused", but "A retry runs in worktrees of its own".
 - A capability that other software uses names none of its users. A spec outside a workflow package names no workflow, and never describes a workflow's units or its shape ("a planning step followed by a map"). Placeholders stand in: `a`, `b`, "a step", "an earlier unit".
 - A scenario is an example that makes the rule concrete, at most three per behaviour, set on the rule's boundary: where the rule has one, one case on each side of it. It is not a test: no issue numbers, session keys, branch names or other values copied from a test fixture.
+- A value stands where its kind says. A value the capability itself defines stands once, in the behaviour that owns it, and every other line names that behaviour or the value's name. A value a person can change is named as the setting, with its default. A value another spec, a rule file or an outside party owns is named by that owner and is not restated. A value that only illustrates a rule stands only in a scenario. A list of an algorithm's tuning values is not an observable rule: the behaviour states what the algorithm guarantees.
 - A task that changes no behaviour changes no spec. No behaviour is written only so that a criterion or a check has something to name.
 - A reason, a trade-off or who wanted it goes in a decision record, linked by id, never inside the behaviour.
 - One rule lives in one place. When the same rule holds for several capabilities, state it once in the spec that owns the mechanism they share, and link it from the others. Moving a rule there is a change to a behaviour, not collateral.
@@ -88,6 +89,8 @@ A spec outlives the task that changed it. A reader who never saw the task must f
 - One list item each: `- <PREFIX>-AC<n> (<behaviour ids>): <what an observer can verify>`.
 - Every criterion names at least one behaviour of this spec in its brackets. Every behaviour is named by at least one criterion.
 - A criterion is one checkable statement. It does not use "works", "correctly", "properly" or "as expected".
+- A criterion states the property a test decides, in the terms of its behaviour. It is not a copy of one of the behaviour's scenarios.
+- The test holds the numbers it uses and takes the rule's value from the value's owner, for example by reading the setting. A measuring tolerance belongs in the criterion that a test decides with and not in the behaviour sentence.
 - A test that proves a criterion carries the criterion's id in its name or in a comment.
 
 ## Ids and links

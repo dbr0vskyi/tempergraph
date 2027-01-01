@@ -6,7 +6,7 @@ Source and a one-line summary.
 
 ## Acceptance criteria
 
-1. A request on a session idle for more than 30 minutes is refused
+1. A request on a session idle for longer than the idle limit is refused
 2. ...
 
 ## Intent

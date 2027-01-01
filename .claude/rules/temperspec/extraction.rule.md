@@ -39,6 +39,8 @@ Only `tested` and `read` become behaviours. A `stated` rule is unconfirmed: it g
 
 Keep a rule that someone outside can observe and would notice if it changed. Drop an accident of the implementation: call order, internal caching, log wording that nobody parses. The test: would this wording change if the implementation changed and nobody outside noticed? Then it is not a behaviour.
 
+Write a limit, a default or a threshold that you read in code with its owner, as the spec rule states for the value's kind: a setting by its name with its default, a value another part or an outside party owns by that owner, a value only the capability defines once in the behaviour that owns it. A value that only a test's fixture holds is never written as a rule. Write a tuning value only when someone outside the capability would notice a change to it.
+
 ## One rule, written once
 
 One behaviour per rule, not one per branch or per caller. A rule several capabilities share is written once, in the one that owns it, and linked from the others. Scenarios illustrate what a test means; they never copy its fixture names or values. Nothing comes from commit messages or from comments about history.
@@ -57,4 +59,4 @@ Sample and expand: entry points first, then one level down each path; stop at an
 
 ## Where the evidence goes
 
-The evidence goes with the note of the step that extracted the rules, never into the spec: the setup note's `Evidence` and `Anomalies` sections (`task-notes.rule.md`), the hand-off's `Inferred behaviours` for discovery, and an evidence note beside the spec for the `extract` skill. A spec states the rule only.
+The evidence goes with the note of the step that extracted the rules, never into the spec: the setup note's `Evidence` and `Anomalies` sections (`task-notes.rule.md`), the hand-off's `Inferred behaviours` for discovery, and an evidence note beside the spec for the `extract` skill. The evidence names where the owner of each limit, default or threshold was read (file and lines), in each of these places. A spec states the rule only.

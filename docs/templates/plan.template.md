@@ -17,7 +17,7 @@ specs: [docs/specs/session-expiry.spec.md]
 
 | Req | Criteria | Statement | Spec ids |
 |---|---|---|---|
-| R1 | AC 1 | Idle sessions end after 30 minutes | SES-B1, SES-AC1 |
+| R1 | AC 1 | Idle sessions end after the idle limit | SES-B1, SES-AC1 |
 
 ## 2. Phases
 
@@ -28,8 +28,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 1.1 | test | R1 | `tests/test_session.py` | SES-AC1 | A request after 31 idle minutes is refused | | |
-| 1.2 | code | R1 | `src/auth/session.py` | | End a session idle for 30 minutes | | |
+| 1.1 | test | R1 | `tests/test_session.py` | SES-AC1 | A request on a session idle for longer than the idle limit is refused | | |
+| 1.2 | code | R1 | `src/auth/session.py` | | End a session idle for longer than the idle limit | | |
 
 ## 3. Verification
 

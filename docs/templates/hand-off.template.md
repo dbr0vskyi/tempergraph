@@ -24,6 +24,10 @@ Two or three sentences.
 
 - SES-B2: read in `src/auth/session.py` (lines 40-52); the task asks only for SES-B1
 
+## Values
+
+- idle limit: setting; owner found in `config/session.toml` (lines 3-4)
+
 ## Open questions
 
 - None
