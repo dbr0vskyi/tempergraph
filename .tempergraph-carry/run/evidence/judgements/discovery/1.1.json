@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: (a) The collision rule is written in two specs. worktree-request-file.spec.md:38 WRF-B3 has the code `request_file_collision` and also 'and `run --check` SHALL refuse it the same way (CLI-B1)'. engine-cli.spec.md:82 (a CLI-B1 scenario) and :278 (CLI-AC21) state the same refusal again. Both sets of acceptance criteria decide the same rule, and no `Does not own` row says which spec owns it. …",
+      "fix": "Keep the collision rule in one spec (WRF-B3) and reduce the CLI-B1 scenario and CLI-AC21 to a pointer. Remove the 'so that … no loop' purpose wording from SHL-B26 and SHL-AC15. Use neutral example texts in the RCT-B13 and RCT-B14 scenarios.",
+      "status": "UNMET",
+      "place": "worktree-request-file.spec.md:38,40 vs engine-cli.spec.md:82,278; plugin-shell.spec.md:172,179,219; run-control.spec.md:118,124; reruns-and-feedback.spec.md:83",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-wording",
+      "severity": "warning",
+      "status": "PARTIAL",
+      "evidence": "Check lead, confirmed. durability-and-resume.spec.md:45 DUR-B9 is about 900 characters, against a limit of 500. The step edited it and added the clause 'unless its process is in its exit pass, which `resume` waits out (DUR-B25)', so it is longer than at the base. stop-document.spec.md:46 STD-B1 is 541 characters; the step edited it but made it 11 characters shorter. The step's reason for not spli…",
+      "place": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md:45 (DUR-B9); plugins/tempergraph/docs/specs/stop-document.spec.md:46 (STD-B1)",
+      "fix": "Do not lengthen DUR-B9: drop the added exit-pass clause, since DUR-B10 and DUR-B25 carry it. Optionally move detail out of the two long sentences.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/durability-and-resume.spec.md": "d932ab7105a6f37f",
+        "plugins/tempergraph/docs/specs/stop-document.spec.md": "fd0c0d8d102640a1"
+      }
+    },
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "(a) The collision rule is written in two specs. worktree-request-file.spec.md:38 WRF-B3 has the code `request_file_collision` and also 'and `run --check` SHALL refuse it the same way (CLI-B1)'. engine-cli.spec.md:82 (a CLI-B1 scenario) and :278 (CLI-AC21) state the same refusal again. Both sets of acceptance criteria decide the same rule, and no `Does not own` row says which spec owns it. (b) plu…",
+      "place": "worktree-request-file.spec.md:38,40 vs engine-cli.spec.md:82,278; plugin-shell.spec.md:172,179,219; run-control.spec.md:118,124; reruns-and-feedback.spec.md:83",
+      "fix": "Keep the collision rule in one spec (WRF-B3) and reduce the CLI-B1 scenario and CLI-AC21 to a pointer. Remove the 'so that … no loop' purpose wording from SHL-B26 and SHL-AC15. Use neutral example texts in the RCT-B13 and RCT-B14 scenarios.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}

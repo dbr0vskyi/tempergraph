@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [],
+  "grades": [
+    {
+      "criterion": "ts-dis-wording",
+      "severity": "warning",
+      "status": "PARTIAL",
+      "evidence": "durability-and-resume.spec.md:45 DUR-B9 is a 900-character behaviour sentence that the step lengthened with the exit-pass clause; stop-document.spec.md:46 STD-B1 is 541 characters and was over 500 before the run. No vague word or placeholder was found on the added lines; the only hit, 'correctly' at durability-and-resume.spec.md:178, is existing text.",
+      "place": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md:45 (DUR-B9); stop-document.spec.md:46 (STD-B1)",
+      "fix": "Move the exit-pass exception out of the DUR-B9 sentence into DUR-B25 (or split the sentence) so the step leaves it no longer.",
+      "marks": {},
+      "clipped": false,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/durability-and-resume.spec.md": "8df767c215b516e5"
+      }
+    }
+  ]
+}

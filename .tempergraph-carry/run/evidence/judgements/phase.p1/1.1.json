@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p1",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: 1.1-1.3 (test_stop_reason.py:58,93,120 are the RCT-AC17/18/19 tests), 1.5 (control.py:35-36 `reason`/`feedback` keyword-only on request_stop; :74-75 TakenStop fields), 1.6 (main.py:317-322 options; :1632-1633 `reason_missing` for an agent; :1636 passes both to request_stop), 1.7 (runner.py:353-354 stop_requested keys; :632-633 run_segment keys; :656 `stop_text=stop_taken.feedback`), 1.8 …",
+      "fix": "Add the batch-stop clause to the RCT-AC20 test, or amend row 1.4 if the verb has no batch path",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_stop_reason.py:137 (row 1.4)",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-change",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "1.1-1.3 (test_stop_reason.py:58,93,120 are the RCT-AC17/18/19 tests), 1.5 (control.py:35-36 `reason`/`feedback` keyword-only on request_stop; :74-75 TakenStop fields), 1.6 (main.py:317-322 options; :1632-1633 `reason_missing` for an agent; :1636 passes both to request_stop), 1.7 (runner.py:353-354 stop_requested keys; :632-633 run_segment keys; :656 `stop_text=stop_taken.feedback`), 1.8 (record.p…",
+      "place": "plugins/tempergraph/engine/tests/test_stop_reason.py:137 (row 1.4)",
+      "fix": "Add the batch-stop clause to the RCT-AC20 test, or amend row 1.4 if the verb has no batch path",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_stop_reason.py": "f2e088f58d04f5c6"
+      }
+    }
+  ]
+}
