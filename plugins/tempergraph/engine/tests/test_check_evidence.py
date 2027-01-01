@@ -99,8 +99,19 @@ def test_the_retry_prompt_counts_what_was_left_out_of_the_whole() -> None:
     # CEV-AC1, RDR-B20: the stored copy is cut again for the retry prompt, and its one marker names the whole
     from tempergraph.render.prompt import AttemptContext, _retry_block
 
+    def block_of(evidence: str) -> str:
+        res, _ = normalise(CheckResult(result="PASS", evidence=evidence))
+        return _retry_block(AttemptContext(template="t", fields={}, retry=True, check_evidence=res.evidence,
+                                           check_evidence_omitted=res.evidence_omitted))
+
     text = "a" * 100 + "FACT-MIDDLE" + "b" * 19_889
-    block = _retry_block(AttemptContext(template="t", fields={}, retry=True, check_evidence=_stored(text)))
-    assert MARKER.findall(block) == [str(len(text) - 1960)]
-    whole = _retry_block(AttemptContext(template="t", fields={}, retry=True, check_evidence=_stored("c" * 5000)))
-    assert MARKER.findall(whole) == ["3040"]
+    assert MARKER.findall(block_of(text)) == [str(len(text) - 1960)]
+    assert MARKER.findall(block_of("c" * 5000)) == ["3040"]
+
+
+def test_normalise_sets_the_count_only_over_the_limit() -> None:
+    # CEV-AC5, AC 1: the count is the scrubbed length minus the kept 7,960, and only when over 8,000
+    for n in (0, 7999, 8000):
+        assert normalise(CheckResult(result="PASS", evidence="d" * n))[0].evidence_omitted == 0
+    for n in (8001, 20_000):
+        assert normalise(CheckResult(result="PASS", evidence="d" * n))[0].evidence_omitted == n - 7960

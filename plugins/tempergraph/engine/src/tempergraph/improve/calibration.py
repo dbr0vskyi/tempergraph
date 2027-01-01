@@ -45,6 +45,7 @@ from tempergraph.docs import append_jsonl, write_json
 from tempergraph.model import flow
 from tempergraph.package import installed
 from tempergraph.package.held import registered_root
+from tempergraph.run.checks import stored_count
 from tempergraph.store.layout import now_iso
 
 if TYPE_CHECKING:
@@ -535,7 +536,8 @@ def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, lev
     check = None
     if s.check:
         check = CheckResult(result=s.check.get("result") or "PASS", evidence=str(s.check.get("evidence") or ""),
-                            findings=[CheckFinding(**f) for f in s.check.get("findings") or []])
+                            findings=[CheckFinding(**f) for f in s.check.get("findings") or []],
+                            evidence_omitted=stored_count(s.check.get("evidence_omitted")))
     prompt = render_judge(JudgeInputs(gate=shown, stance=stance, brief=brief, request=s.request,
                                       references=dict(s.references), subject=dict(s.subject),
                                       out_of_reach=list(s.out_of_reach) + [d.capability for d in views.deferred],

@@ -101,7 +101,7 @@ WHEN readers have ended and at least one result stands THE engine SHALL put in t
 
 ### RDR-B11 Evidence in the judge's prompt is cut to 4,000 characters
 
-WHEN the check's evidence or a reader's result that a gate gives its judge is longer than 4,000 characters THE engine SHALL show the judge its head and its tail around a marker that names the number of characters left out, in at most 4,000 characters in all, and show one of 4,000 characters or fewer whole.
+WHEN the check's evidence or a reader's result that a gate gives its judge is longer than 4,000 characters THE engine SHALL show the judge its head and its tail around a marker that names the number of characters left out (for check evidence cut at the stored limit, the number RDR-B20 gives), in at most 4,000 characters in all, and show one of 4,000 characters or fewer whole.
 
 - GIVEN a result of 4,000 characters WHEN the prompt is rendered THEN it holds all 4,000
 - GIVEN a result of 6,000 characters WHEN the prompt is rendered THEN it holds the head and the tail around a marker that names 2,040 characters left out, in no more than 4,000 characters
