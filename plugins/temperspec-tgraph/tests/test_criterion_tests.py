@@ -57,9 +57,14 @@ def _quick(work: Path, tests: str | None = None, report: str | None = None, sour
     return run_check(SPEC.units["code"].gate, ctx)[0]
 
 
-def _planned(work: Path, report: str | None = None) -> Any:
-    """The code gate's result on a copy of the plan built in phases."""
+def _planned(work: Path, report: str | None = None, third: bool = False) -> Any:
+    """The code gate's result on a copy of the plan built in phases; `third` adds `AC 3` to its proof table."""
     _copy(CASES / "1-done", work)
+    if third:
+        plan = work / "phases.md"
+        row = "| AC 2 | `tests/test_config.py` | `git --version` |\n"
+        plan.write_text(plan.read_text(encoding="utf-8").replace(
+            row, row + "| AC 3 | `tests/test_config.py` | `git --version` |\n"), encoding="utf-8")
     if report is not None:
         (work / "code_report.md").write_text(report, encoding="utf-8")
     artifacts = {OWNER[p.stem]: {p.stem: p.name} for p in work.glob("*.md") if p.stem in OWNER}
@@ -159,8 +164,17 @@ def test_crt_ac21_the_naming_finding_says_which_condition_failed(tmp_path: Path)
              '@pytest.mark.skip\ndef test_off():  # AC 2\n    assert True\n')
     words = {"no row": "no row", "no span": "code span", "not found": "not found", "no id": "literal",
              "skipped": "skipped"}
-    cases = {"no row": "",
-             "no span": "Written.",
+    # a task with criteria 1 to 3 and a report whose rows are AC 1 and AC 2: the finding for AC 3 says no row
+    res = _planned(tmp_path / "no-row", third=True, report=_report([
+        ("AC 1", "done", "No test can enter here because it is hardware."),
+        ("AC 2", "done", "The exit code is set by the operating system, so no test of ours reaches it.")]))
+    named = _by(res, "ts-code-named")
+    assert len(named) == 1 and "AC 3" in named[0].message, [f.message for f in res.findings]
+    text = named[0].message.lower()
+    assert words["no row"] in text and not [w for k, w in words.items() if k != "no row" and w in text], text
+    # a row that exists with an empty Note, or a Note with no code span, says so and never says "no row"
+    cases = {"no span": "Written.",
+             "empty note": "",
              "not found": f"`{TEST}::test_nowhere`",
              "no id": f"`{TEST}::test_other`",
              "skipped": f"`{TEST}::test_off`"}
@@ -170,8 +184,9 @@ def test_crt_ac21_the_naming_finding_says_which_condition_failed(tmp_path: Path)
         named = _by(res, "ts-code-named")
         assert len(named) == 1 and "AC 2" in named[0].message, (label, [f.message for f in res.findings])
         text = named[0].message.lower()
-        assert words[label] in text, (label, text)
-        assert not [w for k, w in words.items() if k != label and w in text], (label, text)
+        key = "no span" if label == "empty note" else label
+        assert words[key] in text, (label, text)
+        assert not [w for k, w in words.items() if k != key and w in text], (label, text)
     # a file that is not there is also "not found"
     res = _quick(tmp_path / "nofile", tests=tests, report=_report([
         ("AC 1", "done", f"`{TEST}::test_one`"), ("AC 2", "done", "`tests/test_gone.py::test_two`")]))
@@ -182,18 +197,21 @@ def test_crt_ac21_the_naming_finding_says_which_condition_failed(tmp_path: Path)
     assert not _by(res, "ts-code-named")
 
 
-def _preview_named(work: Path, report: str | None) -> Any:
-    """The code gate's preview on the quick-lane case: the state holds the triage note (in `docs/tasks/`) and no
-    code report path; the report, when given, is the file `T.report.md` that the note's folder holds."""
+def _preview_named(work: Path, report: str | None, folder: str = "docs/tasks", in_state: bool = True) -> Any:
+    """The code gate's preview on the quick-lane case: the triage note sits in `folder` (named by the state when
+    `in_state`) and the state holds no code report path; the report, when given, is the file `T.report.md` that the
+    note's folder holds."""
     _copy(CASES / "3-quick", work)
-    (work / "docs/tasks").mkdir(parents=True, exist_ok=True)
-    (work / "docs/tasks/T.triage.md").write_text((work / "triage_note.md").read_text(encoding="utf-8"), encoding="utf-8")
+    (work / folder).mkdir(parents=True, exist_ok=True)
+    (work / folder / "T.triage.md").write_text((work / "triage_note.md").read_text(encoding="utf-8"), encoding="utf-8")
     (work / "code_report.md").unlink()
+    (work / "triage_note.md").unlink()
     (work / TEST).write_text(GOOD, encoding="utf-8")
     if report is not None:
-        (work / "docs/tasks/T.report.md").write_text(report, encoding="utf-8")
+        (work / folder / "T.report.md").write_text(report, encoding="utf-8")
+    state = {"triage": {"triage_note": f"{folder}/T.triage.md"}} if in_state else {}
     ctx = CheckContext(unit="code", workdir=work, request={"task_id": "T"},
-                       artifacts={"triage": {"triage_note": "docs/tasks/T.triage.md"}},
+                       artifacts=state,
                        values={"triage": {"route": "quick", "gaps": "none"}}, git=GitFacts(changed_paths=CHANGED),
                        allow=SPEC.allow_commands, out_dir=work.parent / f"{work.name}.out",
                        deadline_at=time.monotonic() + 60, preview=True)
@@ -211,6 +229,38 @@ def test_ts_code_previewnamed_the_preview_reads_the_report_found_by_task_id(tmp_
     # with no report in the folder: no failure for the criterion and none for the report's absence
     res = _preview_named(tmp_path / "none", None)
     assert not _by(res, "ts-code-named") and not _by(res, "ts-code-rows"), [f.message for f in res.findings]
+    # a nested `docs/tasks/` folder (the package's own) serves, with the note named by the state ...
+    res = _preview_named(tmp_path / "nested-state", miss, folder="pkg/docs/tasks")
+    named = _by(res, "ts-code-named")
+    assert len(named) == 1 and "AC 1" in named[0].message, [f.message for f in res.findings]
+    res = _preview_named(tmp_path / "nested-state-hit", NAMED, folder="pkg/docs/tasks")
+    assert [f.status for f in res.findings if f.criterion == "ts-code-named"] == ["pass"]
+    # ... or, when the state names no triage note, found by task id the way the preview finds the note
+    for label, report, failing in (("nested-found", miss, True), ("nested-found-hit", NAMED, False)):
+        res = _preview_planned(tmp_path / label, report)
+        named = _by(res, "ts-code-named")
+        assert bool(named) is failing and (not failing or "AC 1" in named[0].message), (label, res.findings)
+    res = _preview_planned(tmp_path / "nested-found-none", None)
+    assert not _by(res, "ts-code-named") and not _by(res, "ts-code-rows"), [f.message for f in res.findings]
+
+
+def _preview_planned(work: Path, report: str | None) -> Any:
+    """The code gate's preview on the plan built in phases: the state holds the plan and no triage note and no code
+    report path; the note and the report sit in a nested `pkg/docs/tasks/` folder."""
+    _copy(CASES / "1-done", work)
+    folder = work / "pkg/docs/tasks"
+    folder.mkdir(parents=True)
+    (folder / "T.triage.md").write_text((CASES / "3-quick" / "triage_note.md").read_text(encoding="utf-8"), encoding="utf-8")
+    (work / "code_report.md").unlink()
+    (work / TEST).parent.mkdir(parents=True, exist_ok=True)
+    (work / TEST).write_text(GOOD, encoding="utf-8")
+    if report is not None:
+        (folder / "T.report.md").write_text(report, encoding="utf-8")
+    ctx = CheckContext(unit="code", workdir=work, request={"task_id": "T"},
+                       artifacts={"expand": {"phases": "phases.md"}}, values={"triage": {"route": "plan"}},
+                       git=GitFacts(changed_paths=("src/tool/config.py", TEST, "README.md")), allow=SPEC.allow_commands,
+                       out_dir=work.parent / f"{work.name}.out", deadline_at=time.monotonic() + 60, preview=True)
+    return run_check(SPEC.units["code"].gate, ctx)[0]
 
 
 def test_crt_ac18_a_test_counts_for_a_task_criterion_only_by_its_own_id(tmp_path: Path) -> None:  # CRT-AC18, AC 2

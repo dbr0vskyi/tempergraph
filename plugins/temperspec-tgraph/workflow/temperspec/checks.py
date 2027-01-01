@@ -1111,12 +1111,11 @@ def _preview_note(ctx: Any) -> tuple[str | None, str]:
 
 def _preview_report(ctx: Any) -> tuple[str | None, str]:
     """(text, path) of the code report in a preview (ts-code-previewnamed): the file `<task id>.report.md` that the
-    triage note's folder holds (`docs/tasks/` when the state holds no triage note), whether or not the state holds a
-    report path; None when the folder holds none."""
-    note = checks.artifact_path(ctx, "triage_note")
-    folder = str(Path(note).parent) if note else "docs/tasks"
+    triage note's folder holds, whether or not the state holds a report path; the note is found as `_preview_note`
+    finds it (so a nested `docs/tasks/` folder serves), and None when that folder holds no report."""
+    _, note = _preview_note(ctx)
     task = str((ctx.request or {}).get("task_id") or "task")
-    own = (Path(folder) / f"{task}.report.md").as_posix()
+    own = (Path(note).parent / f"{task}.report.md").as_posix()
     return _read_path(ctx, own), own
 
 
@@ -2893,8 +2892,8 @@ def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckF
         state = _named_test(ctx, text, cid)
         if state == "" or len(reason.split()) >= 3:
             continue
-        if not text.strip():
-            why = f"{cid} has no row in the report, or its Note is empty, and gives no reason"
+        if cid not in notes:  # no row at all; a row whose Note is empty or has no code span is the next case
+            why = f"the report has no row for {cid}, and none gives a reason"
         elif state == "span":
             why = f"the Note of {cid} has no code span `path::name` of a test and gives no reason"
         elif state in ("file", "test"):

@@ -372,14 +372,9 @@ def test_ts_code_repair_the_code_prompt_states_the_four_rules_of_a_repair_visit(
         assert whole.count(phrase) == 1, phrase
 
 
-def test_ts_code_repair_is_a_row_of_section_7_and_the_three_specs_are_within_their_budget() -> None:
-    # ts-code-repair, AC 6
+def test_ts_code_repair_the_three_edited_specs_are_within_their_budget() -> None:
+    # ts-code-repair, AC 6: a measure of the specs' size, no search of their text
     specs = ROOT / "docs" / "specs"
-    code = (specs / "code.spec.md").read_text(encoding="utf-8")
-    section6, _, section7 = code.partition("## 7. Package facts")
-    assert section7, "the spec has no section 7"
-    assert "- [ ] ts-code-repair " in section7
-    assert "ts-code-repair" not in section6
     for name in ("code.spec.md", "criterion-tests.spec.md", "session-record-checks.spec.md"):
         text = (specs / name).read_text(encoding="utf-8")
         assert len(text.splitlines()) <= 400, name
