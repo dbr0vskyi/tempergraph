@@ -3,17 +3,17 @@
   "thread_id": "temperspec/op2",
   "state": "paused",
   "exit_code": 3,
-  "exit_reason": "budget",
+  "exit_reason": "escalation",
   "cost": {
-    "reported": 29.44539,
-    "estimated": 22.052801
+    "reported": 32.295075,
+    "estimated": 24.294188
   },
   "unit": "code",
   "item": null,
   "visit": 1,
   "attempt": null,
   "last": "finding_recorded",
-  "last_ts": "2027-01-01T15:14:21.867Z",
-  "log_bytes": 389919,
+  "last_ts": "2027-01-01T22:13:58.410Z",
+  "log_bytes": 489736,
   "manual": false
 }

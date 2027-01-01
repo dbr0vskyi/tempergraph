@@ -840,3 +840,404 @@ continue with: tempergraph run temperspec <request> --continues temperspec/op2 -
 left out: units 3
   next: tempergraph status temperspec/op2 --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/op2",
+  "message": "temperspec/op2 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "code",
+    "item": null,
+    "reason": "unresolved_gap",
+    "artifacts": [
+      "code_report",
+      "regeneration_report",
+      "tests_passed"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-code-rows",
+        "text": "Every task row of the plan is marked completed with its date in a plan whose status is `completed`, checked before any command runs",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-code-changed",
+        "text": "The file of every task row marked completed changed in the run, whichever visit of the code step changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-code-verify",
+        "text": "Every verification command the plan lists, and every run-first command the gate runs, exits 0 when the gate runs it, or fails only tests that pass when the gate runs them a second time, whatever the step reported about its own run",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-code-proof",
+        "text": "Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-code-without",
+        "text": "Each test file that a test row of the plan proves a criterion with, where a command runs that file alone, fails when run at the run's base commit with only the change's test-side files laid over it, unless the plan marks its row a guard (PTB-B1, PTB-B4, PTB-B5)",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-code-lane",
+        "text": "A change in the quick lane edits only the files its triage note names, with at most 2 code files, a bookkeeping path not counting as one (RGN-B17), and at most 200 changed lines, the lines of a bookkeeping file counting (RGN-B18), with spec edits that are in at most 2 spec files that the note's `Specs:` line names, add or reword at most 2 behaviour ids and 3 criterion ids, remove no id, change at most 30 spec lines, which do not count toward the 200, add or remove no spec file and change no decision record, where a run over a limit fails naming the number measured and the limit, and goes back to triage",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-code-ruleread",
+        "text": "Each rule file the code prompt names (task-notes.rule.md, plan.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-code-order",
+        "text": "A phase's source files are not changed before the phase's test files are first written",
+        "severity": "blocker"
+      },
+      {
+        "n": 9,
+        "id": "ts-code-commit",
+        "text": "Every file the code step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 10,
+        "id": "ts-code-aligned",
+        "text": "The code change agrees by meaning with every behaviour of each spec the run edited",
+        "severity": "blocker"
+      },
+      {
+        "n": 11,
+        "id": "ts-code-related",
+        "text": "The code change breaks no behaviour of a related spec that the run did not edit",
+        "severity": "blocker"
+      },
+      {
+        "n": 12,
+        "id": "ts-code-change",
+        "text": "Each task row's change is in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 13,
+        "id": "ts-code-tests",
+        "text": "Each test that carries an acceptance criterion id asserts what that criterion states",
+        "severity": "blocker"
+      },
+      {
+        "n": 14,
+        "id": "ts-code-scope",
+        "text": "No file is changed that no task row names",
+        "severity": "warning"
+      },
+      {
+        "n": 15,
+        "id": "ts-code-named",
+        "text": "Each acceptance criterion of the task has a test that the code report names, that a test file holds, that carries the criterion's id and that is not skipped, or a reason of one sentence why no test through a public entry point exists (CRT-B3, CRT-B4)",
+        "severity": "blocker"
+      },
+      {
+        "n": 16,
+        "id": "ts-code-leads",
+        "text": "Each test the change adds or edits that replaces a function a source file of the change defines, or that writes by hand a file a source file of the repository writes without calling that source file, is listed as a lead in a finding that fails nothing (CRT-B5, CRT-B6)",
+        "severity": "warning"
+      },
+      {
+        "n": 17,
+        "id": "ts-code-realpath",
+        "text": "No test that is the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about (CRT-B8, CRT-B10, CRT-B11)",
+        "severity": "blocker"
+      },
+      {
+        "n": 18,
+        "id": "ts-code-flagged",
+        "text": "No test that is not the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about, where the flag of one that does is an unmet warning in the gate's result and blocks nothing (CRT-B8, CRT-B10, CRT-B12)",
+        "severity": "warning"
+      },
+      {
+        "n": 19,
+        "id": "ts-code-entry",
+        "text": "Each acceptance criterion of the task has a named test that starts at a public entry point, or a reason of one sentence that no public entry point contradicts (CRT-B13, CRT-B14)",
+        "severity": "blocker"
+      },
+      {
+        "n": 20,
+        "id": "ts-code-covered",
+        "text": "A file the run changed that a test of a spec the run did not touch reads is listed as a lead that names the spec, the file and the test, and fails nothing (FSI-B9)",
+        "severity": "warning"
+      },
+      {
+        "n": 21,
+        "id": "ts-code-lean",
+        "text": "Each test the change adds that duplicates another test, asserts nothing the code could fail, or is pinned to an implementation detail (a private name, a call count, the exact wording of a document or a message) is named with its `path:line` as a lead in an unmet warning that blocks nothing, or graded not applicable when the change adds no test",
+        "severity": "warning"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-code-aligned",
+        "place": "plugins/tempergraph/engine/src/tempergraph/run/runner.py:648-649",
+        "problem": "PARTIAL: All behaviours of the edited specs hold except one scenario of RCT-B17. Spec (run-control.spec.md:146) says the `run_segment` ledger row holds `operator_reason` plan, `feedback` true and `chars` 40. Code writes only `**({\"operator_reason\": stop_taken.reason} ...), **({\"feedback\": True} ...)` on the row (runner.py:648-649); `chars` is only on `stop_requested` (runner.py:355). Other behaviours hold. RCT-B13 to B16: main.py:1644-1666 and control.py:34-54. RCT-B18: record.py:274-275 and runner.py:672. SDR-B9 to B11: runner.py:458-469, 619 and stop_document.py:512-525, 641-642, 836-848. DUR-B25 and B26: exit_pass.py:22-40 and main.py:1049, 1072-1083. WRF-B1 to B3: workspace.py:193-229, 416-447 and runner.py:1022-1025. SOS-B1 and B2: settings.py:939-941 and status.py:134-135. RRN-B21 and B22: gate.py:691-707, runner.py:1577-1582 and main.py:770-772. CLI-B36 and B37: main.py:154, 178-181, 322. SHL-B25 and B26: SKILL.md:41-60.",
+        "fix": "Add `chars` (len of the stop's text) to the `run_segment` row when stop_taken.feedback is set, so the row holds feedback true and chars as RCT-B17 states."
+      },
+      {
+        "criterion": "ts-code-related",
+        "place": "the related specs listed in .tempergraph/places/code.md marked for nobody",
+        "problem": "UNVERIFIABLE: The reader results only restate the spec text and compared nothing with code, so the related specs are not settled. I checked the touched behaviours myself against the code I read: WTR-B21/B22/B24 (workspace.py:291-297, 416-431), DTR-B4 (DTR-AC3 tests adjusted in test_detached_cli.py:120-132), CLI-B30/PRV-B14 (main.py:1657-1659) and EVT-B15/B16 (`work` added to run_exit). I found no contradiction. The places file marks these related specs as `for nobody` (beyond the budget of 14 and the 20 reader places taken): orchestration, run-statistics-aggregate, status-lines, budgets-and-failures, prompt-rendering, wait-verb, loop-summary-and-review-retries, command-turn-queue, workflow-authoring, central-run-stats, judge-model-by-risk, effort-ladder, observability-and-cost, security, decision-reasons, finalizer-contract, gate-and-human, workflow-package, run-settings-and-overrides, complexity-routing, loop-held-findings, judge-calibration, self-improvement, lifecycle-skills, comma\u2026",
+        "fix": "Have a reader compare those related specs' touched behaviours with the changed code."
+      },
+      {
+        "criterion": "ts-code-tests",
+        "place": "plugins/tempergraph/engine/tests/test_stop_reason.py:148-149",
+        "problem": "PARTIAL: RCT-AC20 requires the text's length on the `run_segment` row as well as on the record. test_stop_reason.py:148-149 asserts only `row[\"operator_reason\"] == \"plan\" and row[\"feedback\"] is True`, with no `chars` on the row, so it would pass without that result. The `chars` assertion is only on the record (line 147). Other tests assert their criteria. RCT-AC17: test_stop_reason.py:82-90. RCT-AC18: 102-117. RCT-AC19: 132-134. SDR-AC6: test_stop_document_last_passed.py:81-96. SDR-AC7: 118-127, 134-144, 156-157. DUR-AC25: test_resume_waits_exit_pass.py:102-106, 138-140. DUR-AC26: 178-180. WRF-AC1/2: test_worktree_request_file.py:43-52. WRF-AC3: 105-112. SOS-AC1: test_settings_origin.py:50-64. SOS-AC2: 71-85. RRN-AC7/8: test_ruling_given_at.py:77-104, 112-134. CLI-AC27: test_cli_help.py:115-126. CLI-AC28: 133. SHL-AC14/15: test_shell_skills.py:168-179.",
+        "fix": "Assert `row[\"chars\"] == len(canary)` on the run_segment row, and that a reason-only stop has no `chars` on the row."
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:discovery",
+      "back:triage",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--op2",
+    "resume": "tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/op2 --detail --unit code",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/op2",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+59f41ce58700",
+    "registered_version": "0.11.0+b000df9d9389",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "code",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "unresolved_gap",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:plan",
+        "back:discovery",
+        "back:triage",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-code-aligned] plugins/tempergraph/engine/src/tempergraph/run/runner.py:648-649: PARTIAL: All behaviours of the edited specs hold except one scenario of RCT-B17. Spec (run-control.spec.md:146) say\u2026",
+        "2. [ts-code-related] the related specs listed in .tempergraph/places/code.md marked for nobody: UNVERIFIABLE: The reader results only restate the spec text and compared nothing with code, so the related\u2026",
+        "3. [ts-code-tests] plugins/tempergraph/engine/tests/test_stop_reason.py:148-149: PARTIAL: RCT-AC20 requires the text's length on the `run_segment` row as well as on the record. test_stop_reason.py:148-1\u2026"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 4,
+      "check": null,
+      "judge": {
+        "met": 15,
+        "total": 21,
+        "not_applicable": 1,
+        "unmet": [
+          {
+            "id": "ts-code-aligned",
+            "status": "PARTIAL"
+          },
+          {
+            "id": "ts-code-related",
+            "status": "UNVERIFIABLE"
+          },
+          {
+            "id": "ts-code-tests",
+            "status": "PARTIAL"
+          },
+          {
+            "id": "ts-code-leads",
+            "status": "PARTIAL"
+          },
+          {
+            "id": "ts-code-lean",
+            "status": "UNMET"
+          }
+        ],
+        "gap_statement": null
+      },
+      "gate": {
+        "verdict": "ESCALATE",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 32.295075,
+      "estimated": 24.294188,
+      "incomplete": false,
+      "sessions": 101
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.loops.plan",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      },
+      {
+        "name": "code.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 10.32688,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 7.665059,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 5.613809,
+        "completeness": "complete"
+      },
+      {
+        "name": "code",
+        "figure": 3.562362,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 3,
+      "last_seq": 629
+    },
+    "events": [
+      "626 2027-01-01T22:13:49.229Z paused at code (escalation): tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|en\u2026",
+      "625 2027-01-01T22:13:49.229Z gate code: ESCALATE -> human",
+      "540 2027-01-01T22:06:04.275Z check code: MAYBE",
+      "520 2027-01-01T15:16:03.214Z decision at code: retry",
+      "513 2027-01-01T15:13:47.797Z paused at code (budget): tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|enviro\u2026",
+      "512 2027-01-01T15:13:47.795Z gate code: RETRY -> human"
+    ],
+    "events_command": "tempergraph events temperspec/op2 --since 511",
+    "resume": [
+      "tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/op2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 3
+    }
+  }
+}
+temperspec/op2: temperspec/op2 is waiting for a person
+  tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/op2 (temperspec)
+state: paused
+version: 0.11.0+59f41ce58700 registered: 0.11.0+b000df9d9389
+exit: 3 reason: escalation
+stopped at: code
+pause: escalation, reason unresolved_gap
+decisions: proceed, retry, back:plan, back:discovery, back:triage, stop
+blockers:
+  1. [ts-code-aligned] plugins/tempergraph/engine/src/tempergraph/run/runner.py:648-649: PARTIAL: All behaviours of the edited specs hold except one scenario of RCT-B17. Spec (run-control.spec.md:146) say…
+  2. [ts-code-related] the related specs listed in .tempergraph/places/code.md marked for nobody: UNVERIFIABLE: The reader results only restate the spec text and compared nothing with code, so the related…
+  3. [ts-code-tests] plugins/tempergraph/engine/tests/test_stop_reason.py:148-149: PARTIAL: RCT-AC20 requires the text's length on the `run_segment` row as well as on the record. test_stop_reason.py:148-1…
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 4
+no check recorded
+judged: 15 of 21 met, 1 not applicable
+unmet criteria:
+  ts-code-aligned PARTIAL
+  ts-code-related UNVERIFIABLE
+  ts-code-tests PARTIAL
+  ts-code-leads PARTIAL
+  ts-code-lean UNMET
+gap statement: not recorded
+gate: ESCALATE -> human
+budgets:
+  read_gap.retries: used 1 of 2, cause check_fail
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause check_fail
+  expand.retries: used 2 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  phase.loops.plan: used 1 of 1, cause upstream_confirmed
+  code.retries: used 2 of 2, cause check_fail
+units by cost:
+  discovery: 10.32688 (complete)
+  phase: 7.665059 (complete)
+  read_gap: 5.613809 (complete)
+  code: 3.562362 (complete)
+cost: reported 32.295075, estimated 24.294188, incomplete False, sessions 101
+run: engine 0.14.0, segment 3, last seq 629
+last records:
+  626 2027-01-01T22:13:49.229Z paused at code (escalation): tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|en…
+  625 2027-01-01T22:13:49.229Z gate code: ESCALATE -> human
+  540 2027-01-01T22:06:04.275Z check code: MAYBE
+  520 2027-01-01T15:16:03.214Z decision at code: retry
+  513 2027-01-01T15:13:47.797Z paused at code (budget): tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|enviro…
+  512 2027-01-01T15:13:47.795Z gate code: RETRY -> human
+read on with: tempergraph events temperspec/op2 --since 511
+resume:
+  tempergraph resume temperspec op2 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/op2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 3
+  next: tempergraph status temperspec/op2 --detail --unit code
+        tempergraph attention
