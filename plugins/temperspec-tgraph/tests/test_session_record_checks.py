@@ -479,6 +479,7 @@ def _code(work: Path, session: list[dict[str, Any]] | None, edit: dict[str, str]
 RULES_READ = reads(*checks._rule_names("code"))
 OWN_FILES = {"| 2.1 | test | R1 | `tests/test_config.py`": "| 2.1 | test | R1 | `tests/test_b.py`",
              "| 2.2 | code | R1 | `src/tool/config.py`": "| 2.2 | code | R1 | `src/b.py`"}
+OWN_FILES_TEST_KEY = "| 2.1 | test | R1 | `tests/test_config.py`"
 TEST_1, CODE_1 = "tests/test_config.py", "src/tool/config.py"
 
 
@@ -495,6 +496,28 @@ def test_a_phase_whose_source_is_changed_before_its_test_is_written_fails_naming
     # AC 5: the finding names the first source file changed before the test file
     assert "src/b.py" in found[0].message or "src/b.py" in found[0].fix
     assert "phase 2" in found[0].message
+
+
+def test_the_order_finding_names_the_first_of_two_source_files_changed_before_the_test(tmp_path: Path) -> None:
+    # AC 5, SRC-AC8 (SRC-B6 scenario 3): a phase whose code rows name `src/b.py` and `src/c.py`
+    row = "| {} | code | R1 | `{}` | | The phase's change | ✓ 2026-11-21 |"
+    two_sources = {OWN_FILES_TEST_KEY: OWN_FILES[OWN_FILES_TEST_KEY],
+                   row.format("2.2", CODE_1): row.format("2.2", "src/b.py") + "\n" + row.format("2.3", "src/c.py")}
+
+    def named(order: list[str], work: str) -> tuple[str, str]:
+        session = [*RULES_READ, *(call("edit", path) for path in order), call("write", "tests/test_b.py")]
+        res, found = _code(tmp_path / work, session, two_sources)
+        assert [(f.status, f.place) for f in found] == [("fail", "phase 2")] and res.result == "FAIL"
+        return found[0].message, found[0].fix
+
+    # the later-named file first, then the other, then the test: the first one changed is named, and only it
+    message, fix = named(["src/c.py", "src/b.py"], "a")
+    assert "src/c.py" in message and "src/c.py" in fix
+    assert "src/b.py" not in message and "src/b.py" not in fix
+    # the reverse order names the other file, so naming the last or a fixed file of the phase fails one case
+    message, fix = named(["src/b.py", "src/c.py"], "b")
+    assert "src/b.py" in message and "src/b.py" in fix
+    assert "src/c.py" not in message and "src/c.py" not in fix
 
 
 def test_a_retry_attempt_that_edits_the_test_before_the_source_passes(tmp_path: Path) -> None:
