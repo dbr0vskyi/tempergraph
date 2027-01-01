@@ -1,0 +1,47 @@
+{"t": 2.723, "n": 1, "ev": "session_started", "session_id": "eefcca74-7305-42a7-9126-a81c8429b238", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.358", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 3.856, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_0173EqagGsdYKQmwGJMvooAL", "capability": "read", "subagent": false, "input_summary": "docs/plans/op2.plan.md"}
+{"t": 3.937, "n": 3, "ev": "tool_finished", "call_id": "toolu_0173EqagGsdYKQmwGJMvooAL", "ok": true, "duration_s": 0.081}
+{"t": 4.182, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01F8QaNsPavSZ6LRYC7PGyHT", "capability": "read", "subagent": false, "input_summary": "docs/tasks/op2.triage.md"}
+{"t": 4.234, "n": 5, "ev": "tool_finished", "call_id": "toolu_01F8QaNsPavSZ6LRYC7PGyHT", "ok": true, "duration_s": 0.051}
+{"t": 7.054, "n": 6, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01A5tWrgsBLmmxHCZ3MbiKVa", "capability": "search", "subagent": false, "input_summary": "DTR_AC3|RunLock|^def |^import|^from"}
+{"t": 7.103, "n": 7, "ev": "tool_finished", "call_id": "toolu_01A5tWrgsBLmmxHCZ3MbiKVa", "ok": true, "duration_s": 0.048}
+{"t": 7.918, "n": 8, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01S8XwHzsECr5SepE6AFsSgU", "capability": "search", "subagent": false, "input_summary": "DTR_AC3|RunLock|^def |^import|^from|leave_exit_out|without_exit"}
+{"t": 7.955, "n": 9, "ev": "tool_finished", "call_id": "toolu_01S8XwHzsECr5SepE6AFsSgU", "ok": true, "duration_s": 0.037}
+{"t": 8.786, "n": 10, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01YZE1nSyKGMhqrQ8bk7j7g3", "capability": "search", "subagent": false, "input_summary": "def without_exit"}
+{"t": 8.854, "n": 11, "ev": "tool_finished", "call_id": "toolu_01YZE1nSyKGMhqrQ8bk7j7g3", "ok": true, "duration_s": 0.068}
+{"n": 13, "ev": "resources", "t": 72458.297, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181264}
+{"t": 10.447, "n": 13, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CEjhuYA3QrBsZY6XJf42sz", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detached_cli.py"}
+{"t": 10.486, "n": 14, "ev": "tool_finished", "call_id": "toolu_01CEjhuYA3QrBsZY6XJf42sz", "ok": true, "duration_s": 0.039}
+{"t": 11.247, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01C2DMkF4jKtdpzZLyvmAKDG", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detached_refusal.py"}
+{"t": 11.287, "n": 16, "ev": "tool_finished", "call_id": "toolu_01C2DMkF4jKtdpzZLyvmAKDG", "ok": true, "duration_s": 0.04}
+{"t": 16.356, "n": 17, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01DqC4HV1onqQaGhYfKPQK7E", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detached_cli.py"}
+{"t": 16.409, "n": 18, "ev": "tool_finished", "call_id": "toolu_01DqC4HV1onqQaGhYfKPQK7E", "ok": true, "duration_s": 0.053}
+{"t": 18.0, "n": 19, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01KuiCVaEXptD8y1AHGyQvvP", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detached_refusal.py"}
+{"t": 18.099, "n": 20, "ev": "tool_finished", "call_id": "toolu_01KuiCVaEXptD8y1AHGyQvvP", "ok": true, "duration_s": 0.099}
+{"t": 18.949, "n": 21, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Qjaq4Rxxsmev72yCDRzcEh", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detached_refusal.py"}
+{"t": 19.289, "n": 22, "ev": "tool_finished", "call_id": "toolu_01Qjaq4Rxxsmev72yCDRzcEh", "ok": true, "duration_s": 0.341}
+{"n": 24, "ev": "resources", "t": 72468.322, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 191584}
+{"t": 20.835, "n": 24, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01RcB1fPvjsKAyJ7oxDxWrUd", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_detached_cli.py tests/test_detached_refusal.py tests/test_resume_waits_exit_pass.py -n 0 -q"}
+{"n": 26, "ev": "resources", "t": 72478.345, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 191584}
+{"n": 27, "ev": "resources", "t": 72488.366, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 191584}
+{"n": 28, "ev": "resources", "t": 72498.384, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 191584}
+{"n": 29, "ev": "resources", "t": 72508.432, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 191584}
+{"n": 30, "ev": "resources", "t": 72518.446, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 193200}
+{"n": 31, "ev": "resources", "t": 72528.475, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 193200}
+{"n": 32, "ev": "resources", "t": 72538.496, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193200}
+{"n": 33, "ev": "resources", "t": 72548.527, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193200}
+{"n": 34, "ev": "resources", "t": 72558.551, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193200}
+{"n": 35, "ev": "resources", "t": 72568.564, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193200}
+{"n": 36, "ev": "resources", "t": 72578.596, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193200}
+{"t": 139.372, "n": 36, "ev": "tool_finished", "call_id": "toolu_01RcB1fPvjsKAyJ7oxDxWrUd", "ok": true, "duration_s": 118.537}
+{"t": 140.229, "n": 37, "ev": "text", "last_line": "Passing. I'm marking rows 3.5 and 3.6 in the plan now."}
+{"n": 39, "ev": "resources", "t": 72588.625, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193200}
+{"t": 140.362, "n": 39, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Gfkw5SKGC3dGui8TFkEA1S", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"t": 141.525, "n": 40, "ev": "tool_finished", "call_id": "toolu_01Gfkw5SKGC3dGui8TFkEA1S", "ok": true, "duration_s": 1.163}
+{"t": 143.464, "n": 41, "ev": "tool_started", "name": "Edit", "call_id": "toolu_016e2pUApmnzF6fsg8xsECzs", "capability": "edit", "subagent": false, "input_summary": "docs/plans/op2.plan.md"}
+{"t": 143.486, "n": 42, "ev": "tool_finished", "call_id": "toolu_016e2pUApmnzF6fsg8xsECzs", "ok": true, "duration_s": 0.022}
+{"t": 144.599, "n": 43, "ev": "tool_started", "name": "Edit", "call_id": "toolu_018eXRckC3PdX9xpQUn91mAY", "capability": "edit", "subagent": false, "input_summary": "docs/plans/op2.plan.md"}
+{"t": 144.653, "n": 44, "ev": "tool_finished", "call_id": "toolu_018eXRckC3PdX9xpQUn91mAY", "ok": true, "duration_s": 0.054}
+{"t": 148.89, "n": 45, "ev": "text", "last_line": "ARTIFACT phase_note: Built rows 3.5 and 3.6 (3.1-3.4 were already marked by an earlier visit). Added leave_exit_out helper in tests/test_detached_cli.py, called before the lock in test_refused_resume…"}
+{"t": 149.712, "n": 46, "ev": "result", "ok": true, "text": "Phase 3 is done. Rows 3.1 to 3.4 already carried marks from an earlier visit, so I built only 3.5 and 3.6 and marked them.\n\n- **Row 3.5:** in `tests/test_detached_cli.py` I added `leave_exit_out(repo)`. It rewrites `demo/T-1`'s `run.jsonl` without its `run_exit` records. `test_refused_resumes_are_refused_first_DTR_AC3` calls it before taking the lock, so the fixture stands for a thread at a unit. The assertions are unchanged, and the test now carries `AC 3`.\n- **Row 3.6:** in `tests/test_detached_refusal.py`, `test_probe_resume_refuses_a_running_thread_DTR_AC3` imports that helper and calls it before taking the lock. Its assertions are unchanged, and it also carries `AC 3`.\n\nI ran `tests/test_detached_cli.py`, `tests/test_detached_refusal.py` and `tests/test_resume_waits_exit_pass.py` with `-n 0`. All 60 passed.\n\nThe only files changed are the two test files and the plan's Completed cells. I did not run the step 7 search of unnamed specs. Deviations from the plan: none.\n\nARTIFACT phase_note: Built rows 3.5 and 3.6 (3.1-3.4 were already marked by an earlier visit). Added leave_exit_out helper in tests/test_detached_cli.py, called before the lock in test_refused_resumes_are_refused_first_DTR_AC3, and imported it in tests/test_detached_refusal.py for test_probe_resume_refuses_a_running_thread_DTR_AC3; both carry AC 3. Ran tests/test_detached_cli.py, tests/test_detached_refusal.py and tests/test_resume_waits_exit_pass.py with -n 0: 60 passed. The step 7 search of unnamed specs was not run. Deviations: none.", "subtype": "success", "is_error": false, "session_id": "eefcca74-7305-42a7-9126-a81c8429b238"}
+{"n": 47, "ev": "resources", "t": 72598.65, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193776}
