@@ -433,6 +433,27 @@
       "line": "A cause analysis is recorded when a sub-cause does not pair, and the sub-cause left out is named; improve analyses counts them.",
       "group": "Improve",
       "note": "A reply whose cause pairs is recorded when a sub-cause does not pair: the sub-cause is left out of sub_causes and named by index, place class and remedy class in sub_causes_left_out; improve analyses gives each cause kind a left_out count."
+    },
+    {
+      "id": "E0.14.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A run on Antigravity that reaches its quota waits for the reset.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: the pause names the reset and resumes with no decision"
+      },
+      "proof": [
+        "AGU-AC1",
+        "AGU-AC4",
+        "AGU-AC5"
+      ],
+      "line": "A run on Antigravity that reaches its quota now waits for the reset instead of spending its retries.",
+      "group": "Runs",
+      "note": "The quota end is read from the tool's error line and the wording of its result; the reset is counted from the session's end, and the pause takes no decision."
     }
   ],
   "release": {
