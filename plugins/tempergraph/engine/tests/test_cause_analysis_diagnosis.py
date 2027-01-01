@@ -200,7 +200,7 @@ def test_a_cause_pair_fault_with_an_unpaired_sub_cause_is_skipped_cad_ac6(tmp_pa
 
 
 def test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5() -> None:
-    """AC 8: each of CAD-AC1..7 is carried by a test of the tests folder, none skipped; three specs fit their budget."""
+    """AC 7: each of CAD-AC1..7 is carried by a test of the tests folder, none skipped; three specs fit their budget."""
     import ast
 
     from .conftest import ENGINE_ROOT, REPO_ROOT
