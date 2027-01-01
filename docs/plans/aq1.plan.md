@@ -97,10 +97,11 @@ Weight: light
 
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_antigravity_classify.py tests/test_antigravity_shapes.py tests/test_antigravity_stream.py tests/test_antigravity_gate.py tests/test_antigravity_executor.py tests/test_antigravity_records.py tests/test_antigravity_run.py tests/test_usage_limit.py -n 0`
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_repository_forms.py tests/test_spec_form.py tests/test_spec_budget.py tests/test_version_places.py tests/test_release_content.py tests/test_engine_workflow_boundary.py -n 0`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_antigravity_optin.py tests/test_cause_bindings_documents.py tests/test_check_back_target_documents.py tests/test_contract_tables.py tests/test_engine_names_no_workflow_setting.py tests/test_improvement_aims.py tests/test_loop_own_proposals.py tests/test_prompt_audit_name_sets.py -n 0`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
-The other antigravity test files (`test_antigravity_admission.py`, `test_antigravity_command.py`, `test_antigravity_containment.py`, `test_antigravity_decision_log.py`, `test_antigravity_detail.py`, `test_antigravity_gatekeeper.py`, `test_antigravity_models.py`, `test_antigravity_optin.py`, `test_antigravity_tools.py`) carry no id of the two specs and name none of the files a row changes, and are run by the whole suite, not here.
+The other antigravity test files (`test_antigravity_admission.py`, `test_antigravity_command.py`, `test_antigravity_containment.py`, `test_antigravity_decision_log.py`, `test_antigravity_detail.py`, `test_antigravity_gatekeeper.py`, `test_antigravity_models.py`, `test_antigravity_tools.py`) carry no id of the two specs and name none of the files a row changes, and are run by the whole suite, not here.
 
 | Criterion | Test | Command |
 |---|---|---|
