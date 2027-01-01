@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Split from [session review](session-review.spec.md) by capability, keeping its ids: which change a judge's counts are taken over (the paths its digest counts as changed, SRV-B11), meaning the commit they are counted from, the paths left out, and what is recorded when no commit can be used; which judgements stand for the judge of a map's item; and the model-free finding for a judge that graded a change after reading too little of it. The digest that holds the counts and the cause `judge_unread_pass` stay in session review (SRV-B11, SRV-B12); the field a gate declares to leave paths out is stated in [workflow model](workflow-model.spec.md) (WFM-B14).
+Split from [session review](session-review.spec.md) by capability, keeping its ids: which change a judge's counts are taken over (the paths its digest counts as changed, SRV-B11), meaning the commit they are counted from, the paths left out, and what is recorded when no commit can be used; which judgements stand for the judge of a map's item; and the model-free finding for a judge that graded a change after reading too little of it. The digest that holds the counts and the cause `judge_unread_pass` are in [session digest](session-digest.spec.md) (SRV-B11, SRV-B12); the field a gate declares to leave paths out is stated in [workflow model](workflow-model.spec.md) (WFM-B14).
 
 ## Depends on
 

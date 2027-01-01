@@ -30,7 +30,7 @@ WHEN a segment exits THE recorder SHALL write, after `run_exit` and before findi
 
 ### SRV-B65 Turns and tool calls of a session on any executor that streams events
 
-WHEN a digest is built for a session on an executor that declares `streams_events` ([SSN-B4](session-contract.spec.md)) THE recorder SHALL take the session's turns and tool calls from its raw stream and, when that stream gives no turn, from the events the run mapped from it into the activity journal ([SSN-B7](session-contract.spec.md)).
+WHEN a digest is built for a session whose raw stream is kept, whichever executor ran it ([SSN-B4](session-contract.spec.md)), THE recorder SHALL take the session's turns and tool calls from its raw stream and, when that stream gives no turn, from the events the run mapped from it into the activity journal ([SSN-B7](session-contract.spec.md)).
 
 - GIVEN a session whose raw stream gives three turns and whose journal holds two text events WHEN digested THEN `turns` is 3
 - GIVEN a session whose raw stream holds lines that give no turn and whose journal holds a text event and two calls of one tool WHEN digested THEN `tools{}` holds that tool with 2 calls, `turns` is at least 1 and `capture` is `full`
