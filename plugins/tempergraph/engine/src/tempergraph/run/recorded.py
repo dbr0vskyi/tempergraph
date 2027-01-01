@@ -93,6 +93,24 @@ def recorded_duration(runs_root: Path | None, argv: Sequence[str], cwd: str | No
     return best
 
 
+def usual_time(runs_root: Path | None, source: str, argv: Sequence[str], cwd: str | None) -> float | None:
+    """OSS-B1: 1.25 times the longest `reported_s` above 0 among the answered rows of the source for the same argument
+    list and folder, over every thread under `runs_root`. None when no such row reported seconds above 0."""
+    wanted = list(argv)
+    best = 0.0
+    for run in thread_rows(runs_root):
+        if run.get("source") != source or run.get("outside_result") != "answered":
+            continue
+        if list(run.get("argv") or []) != wanted or (run.get("cwd") or None) != (cwd or None):
+            continue
+        try:
+            seconds = float(run.get("reported_s") or 0)
+        except (TypeError, ValueError):
+            continue
+        best = max(best, seconds)
+    return 1.25 * best if best > 0 else None
+
+
 # the file path -> (size, modification time in nanoseconds, the (unit, run document) pairs of its rows)
 _UNIT_CACHE: dict[Path, tuple[int, int, list[tuple[str | None, dict[str, Any]]]]] = {}
 

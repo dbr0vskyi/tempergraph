@@ -56,6 +56,21 @@ def test_ocr_ac11_the_check_entry_holds_the_fields_of_a_call_left_to_a_source() 
     assert "tail" not in json.dumps(entries) and "output" not in json.dumps(entries)
 
 
+def test_oss_ac3_the_reason_no_room_is_written_only_when_set_read_back_and_shown_by_the_entry() -> None:
+    # OSS-AC3 (OSS-B2, OCR-B17)
+    cut = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="not asked",
+                     outside_reason="no room").to_json()
+    assert cut["outside_reason"] == "no room"
+    assert checkmod.command_run_from(json.loads(json.dumps(cut))).outside_reason == "no room"
+    plain = CommandRun(argv=ARGV, exit_code=1, finished=True).to_json()
+    answered = _answered().to_json()
+    assert "outside_reason" not in plain and "outside_reason" not in answered
+    assert checkmod.command_run_from(plain).outside_reason == ""
+    c, p, a = checkmod.command_entries([cut, plain, answered])[0]
+    assert (c["outside_result"], c["outside_reason"]) == ("not asked", "no room") and "commit_asked" not in c
+    assert "outside_reason" not in p and "outside_reason" not in a
+
+
 def test_osoac15_isolation_is_written_only_when_set_read_back_and_shown_by_the_entry() -> None:  # OSO-AC15, AC 7
     started = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="unavailable",
                          commit_asked="b" * 40, isolation="base layout").to_json()

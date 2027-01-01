@@ -145,11 +145,16 @@ def test_ocr_ac3_a_call_the_source_is_not_asked_for_says_not_asked_with_no_commi
 
 
 def test_ocr_ac3_no_seconds_above_the_need_is_not_asked(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
-    # OCR-AC3 (OCR-B7)
+    # OCR-AC3 (OCR-B7), OSS-AC3 (OSS-B2)
     ctx = repo.ctx()
     monkeypatch.setattr(ctx, "recorded_s", lambda cmd: 100.0)  # needs 125 s of the 120 s left
-    _check_machine(repo, ctx, ctx.run(COMMAND, reuse=True), "not asked", False)
+    run = ctx.run(COMMAND, reuse=True)
+    _check_machine(repo, ctx, run, "not asked", False)
     assert repo.starts() == 0
+    assert run.outside_reason == "no room"
+    assert [x["run"].get("outside_reason") for x in repo.rows()][-1] == "no room"
+    entry = checkmod.command_entries([run.to_json()])[0][0]
+    assert entry["outside_reason"] == "no room"
 
 
 def test_ocr_ac3_no_git_and_no_commit_are_not_asked(repo: Repo, tmp_path: Path) -> None:

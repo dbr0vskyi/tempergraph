@@ -179,6 +179,12 @@ class CheckContext:
             return None
         return recorded.recorded_duration(self.runs_root, [scrub(a) for a in cmd.argv], cmd.cwd)
 
+    def usual_s(self, cmd: ResolvedCommand, source: str) -> float | None:
+        """OSS-B1: the usual time of the source for the command; None when none is known."""
+        if self.runs_root is None:
+            return None
+        return recorded.usual_time(self.runs_root, source, [scrub(a) for a in cmd.argv], cmd.cwd)
+
     def _given(self, cmd: ResolvedCommand, base_limit: float, timeout_s: float | None) -> tuple[float, float | None]:
         """CLRD-B1, CLRD-B3: the seconds a command is given, and the recorded duration they were read from (None when
         the seconds are `base_limit`). The smaller of 1.25 times the recorded duration and the ceiling times the gate's
@@ -372,19 +378,17 @@ class CheckContext:
         if source is not None and org is not None:
             announced = [False]
 
-            def key_asked() -> str | None:
-                """ORD-B1: `ask` reads the key just before it starts the source, after every `not asked` return."""
-                if not announced[0]:
-                    announced[0] = True
-                    self._outside({"state": "asked", "source": source.name, "prefix": cmd.prefix,
-                                   "bound_s": float(source.bound_s)})
-                return key_now()
+            def announce(given_s: float) -> None:
+                """ORD-B1: `ask` says the seconds given just before it starts the source, after every `not asked`."""
+                announced[0] = True
+                self._outside({"state": "asked", "source": source.name, "prefix": cmd.prefix, "bound_s": given_s})
 
+            usual = self.usual_s(cmd, source.name)
             got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
                               recorded_s=self.recorded_s(cmd),
                               out_dir=out_dir, number=len(self.runs) + 1, resolve=org.resolve, python_path=pp,
                               lay_out=self._layout_for(self.git.base if self.git is not None else ""),
-                              key_of=key_asked)
+                              key_of=key_now, usual_s=usual, announce=announce)
             if announced[0]:
                 self._outside({"state": "ended", "outside_result": got.word})
             if got.run is not None:
@@ -396,7 +400,7 @@ class CheckContext:
                 answer.declaration_differs = differs
                 return answer
             marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked,
-                     "isolation": got.isolation}
+                     "isolation": got.isolation, "outside_reason": got.reason}
             if got.seconds_used:  # OCR-B13: the source's seconds count against the check's limit
                 left = self.deadline_s
                 if left < min_start_s or left <= 0:
@@ -424,6 +428,7 @@ class CheckContext:
                 spent.source, spent.outside_result, spent.commit_asked = (
                     str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
                 spent.isolation = str(marks.get("isolation") or "")
+                spent.outside_reason = str(marks.get("outside_reason") or "")
             spent.declaration_differs = differs
             return spent
         moved = False
@@ -450,6 +455,7 @@ class CheckContext:
             r.source, r.outside_result, r.commit_asked = (
                 str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
             r.isolation = str(marks.get("isolation") or "")
+            r.outside_reason = str(marks.get("outside_reason") or "")
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
@@ -1198,7 +1204,7 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""),
         source=str(doc["source"]) if doc.get("source") else None, outside_result=str(doc.get("outside_result") or ""),
         commit_asked=str(doc.get("commit_asked") or ""), declaration_differs=bool(doc.get("declaration_differs")),
-        isolation=str(doc.get("isolation") or ""),
+        isolation=str(doc.get("isolation") or ""), outside_reason=str(doc.get("outside_reason") or ""),
         reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None,
         turn=str(doc.get("turn") or ""), tree_moved=bool(doc.get("tree_moved")),
         commits=[str(c) for c in doc.get("commits") or []], before_work=bool(doc.get("before_work")))
@@ -1400,6 +1406,8 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
                 entry["commit_asked"] = str(r["commit_asked"])
             if r.get("isolation"):  # OSO-B15: a closed word, no path
                 entry["isolation"] = str(r["isolation"])
+            if r.get("outside_reason"):  # OSS-B2
+                entry["outside_reason"] = str(r["outside_reason"])
             if r.get("reported_s") is not None:
                 entry["reported_s"] = r["reported_s"]
         if r.get("declaration_differs"):  # OSO-B3: its own gate, a call with no source shows it too
