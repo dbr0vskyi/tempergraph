@@ -232,7 +232,7 @@ def test_a_cause_pair_fault_with_an_unpaired_sub_cause_is_skipped_cad_ac6(tmp_pa
     assert rec["state"] == "recorded" and rec["spend"]["sessions"] == 2 and len(ex.calls) == 2
 
 
-def test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5() -> None:
+def test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac7() -> None:
     """AC 7: each of CAD-AC1..7 is carried by a test of the tests folder, none skipped; three specs fit their budget."""
     import ast
 
@@ -244,7 +244,7 @@ def test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5() -> None:
         for node in ast.walk(ast.parse(src)):
             if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
                 continue
-            if node.name == "test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5":
+            if node.name == "test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac7":
                 continue  # this test names the criteria, it does not carry them
             own = f"{node.name}\n{ast.get_docstring(node) or ''}"
             skipped = any("skip" in ast.unparse(d) for d in node.decorator_list)

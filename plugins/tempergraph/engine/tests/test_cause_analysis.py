@@ -259,10 +259,10 @@ def test_a_sub_cause_that_does_not_pair_is_left_out_and_named_can_ac15_can_ac16(
     """CAN-AC15, CAN-AC16 (AC 1, AC 2, CAD-AC6): a sub-cause that reads and does not pair is left out and named by
     index, place class and remedy class; the kept ones stay in order; a left-out one takes part in no check."""
     kept_a, kept_b = _sub(30, ["run:r1"]), _sub(20, ["run:r2"], place="engine", remedy_class="engine")
-    bogus = _sub(remedy_class="bogus", evidence=[])  # no `run:` id, and a file-less share: not checked at all
+    bogus = _sub(remedy_class="bogus", evidence=[])  # cites no `run:` id: left out, so never refused `uncited`
     unpaired_request = _sub(place="request", remedy_class="prompt", cause="See ABC-123.", evidence=["finding:nope"],
                             share=100)
-    got = _judge(tmp_path, sub_causes=[kept_a, bogus, kept_b, ])
+    got = _judge(tmp_path, sub_causes=[kept_a, bogus, kept_b])
     assert got["state"] == "recorded" and got["refusal"] is None
     assert [s["place"] for s in got["sub_causes"]] == ["prompts/a.md", "engine"]
     assert got["sub_causes_left_out"] == [{"index": 2, "place_class": "path", "remedy_class": None}]
