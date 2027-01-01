@@ -389,6 +389,27 @@
       "line": "The plan step now sizes the plan before it reads code and reads by search and range, so planning replays less context.",
       "group": "Plan",
       "note": "The criteria, the judge briefs and the plan checks are unchanged."
+    },
+    {
+      "id": "E0.11.0-19",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the setup step's fallback check reads the reason under Not covered in any letter case and across line breaks, and its fix names the words to write",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one check and its fix text change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "SSS-AC2",
+        "SSS-AC3",
+        "SSS-AC4"
+      ],
+      "line": "The setup step's fallback check now accepts the reason under Not covered however the sentence is capitalised.",
+      "group": "Setup",
+      "note": "The check reads only the Not covered section, ignores letter case and line breaks, and its fix tells the step to start a sentence with the words. The message and severity are unchanged."
     }
   ],
   "release": {
