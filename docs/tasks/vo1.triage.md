@@ -52,7 +52,7 @@
 - `plugins/temperspec-tgraph/docs/specs/discovery-short.spec.md`: only package criteria, no behaviours; says nothing about coverage by a named owner
 - `plugins/temperspec-tgraph/docs/specs/project-note.spec.md`: what prepare installs of the rule files and templates (PNR-B3, PNR-B7); does not cover their content
 - `plugins/temperspec-tgraph/docs/specs/package-neutrality.spec.md`: architectural, PNT-B1
-- `plugins/temperspec-tgraph/rules/spec.rule.md`, `rules/extraction.rule.md`, `rules/task-notes.rule.md`: read; the spec rule's example SES-B1 holds the number in the SHALL sentence, SES-AC1 copies the scenario, and the triage template holds a number
+- `plugins/temperspec-tgraph/rules/spec.rule.md`, `rules/extraction.rule.md`, `rules/task-notes.rule.md`: read; the spec rule's example holds the number in its behaviour sentence, its criterion copies the first scenario, and the triage template holds a number
 
 ## Architectural behaviours
 

@@ -10,6 +10,7 @@ Part of the [overview](overview.spec.md). With any value of the conversation set
 
 - `parallel-reading.spec.md`: the rows to read, how many the reading step takes, and how the triage check and the brief of the step hold a note to that number (PRL-B16 to PRL-B20)
 - `capability-list.spec.md`: the list the triage session searches for the spec that owns a rule (CAPL-B1)
+- `rule-files.spec.md`: the kinds of value that the limits category asks about (RLF-B1 to RLF-B5)
 
 ## Does not own
 
@@ -40,11 +41,11 @@ WHEN the triage step is prompted THE workflow SHALL have the prompt tell the ses
 
 ### TRI-B4 The prompt tells the session to decide coverage from the specs it opened
 
-WHEN the triage step is prompted THE workflow SHALL have the prompt tell the session to decide, for each need, whether a spec it opened covers the need with the limits, defaults and cases of the criterion the need comes from.
+WHEN the triage step is prompted THE workflow SHALL have the prompt tell the session to decide, for each need, whether a spec it opened covers the need with the limits, defaults and cases of the criterion the need comes from, a limit or a default counting as stated when the spec states the value or names the setting or the owner that holds it.
 
 - GIVEN the triage prompt WHEN it is read THEN it tells the session to decide for each need whether a spec the session opened covers it
 - GIVEN the same prompt WHEN it is read THEN it says that a need is covered only when a behaviour and an acceptance criterion of the spec state it
-- GIVEN the same prompt WHEN it is read THEN it names the criterion's own limits, defaults and cases as what the spec must state for the need
+- GIVEN the same prompt WHEN it is read THEN it names the criterion's own limits, defaults and cases as what the spec must state for the need, and says that a limit or a default that the spec names by its setting or its owner is stated
 
 ### TRI-B5 The prompt tells the session that a gap row names only searches it ran
 
@@ -52,13 +53,22 @@ WHEN the triage step is prompted THE workflow SHALL have the prompt tell the ses
 
 - GIVEN the triage prompt WHEN it is read THEN it says that a gap row names only a search the session ran
 
+### TRI-B6 The prompt tells the session to ask the kind of each number in the limits category
+
+WHEN the triage step is prompted THE workflow SHALL have the prompt, or the task-notes rule it names, tell the session to ask, in the `limits` category, for each number that an acceptance criterion states, which kind of value the number is ([RLF-B1](rule-files.spec.md) to [RLF-B5](rule-files.spec.md)).
+
+- GIVEN a criterion whose number may be a rule, a setting or an example and whose wording does not say which WHEN the session scans the `limits` category THEN the session lists an uncertainty row that asks which kind it is
+- GIVEN a criterion whose wording says that a person may change its number WHEN the session scans the `limits` category THEN the session lists no uncertainty row for the kind, because the criterion answers it
+- GIVEN a criterion whose number the session asks about WHEN the session writes the note THEN the criterion stands in the note word for word as the task states it
+
 ## 3. Acceptance criteria of the behaviours
 
 - TRI-AC1 (TRI-B1): The triage prompt tells the session to take the acceptance criteria one at a time and to name what each needs of the system, and names a rule, a limit, a default, a name and a case, each stated or implied by the criterion, as the kinds of need
 - TRI-AC2 (TRI-B2): The triage prompt tells the session to search the capability list and the folders of specs, decision records, research notes and plans for each need, and says that the search is for each need and not only for the words of the task
 - TRI-AC3 (TRI-B3): The triage prompt tells the session to open with the read tool each document it lists under `Existing documents`, and says that a line a search printed shows a heading and not what the document states
-- TRI-AC4 (TRI-B4): The triage prompt tells the session to decide for each need whether a spec the session opened covers it, says that a need is covered only when a behaviour and an acceptance criterion of the spec state it, and names the criterion's own limits, defaults and cases as what the spec must state for the need
+- TRI-AC4 (TRI-B4): The triage prompt tells the session to decide for each need whether a spec the session opened covers it, says that a need is covered only when a behaviour and an acceptance criterion of the spec state it, names the criterion's own limits, defaults and cases as what the spec must state for the need, and says that a limit or a default the spec names by its setting or its owner is stated
 - TRI-AC5 (TRI-B5): The triage prompt says that a gap row names only a search the session ran
+- TRI-AC6 (TRI-B6): The triage prompt, or the task-notes rule it names, tells the session to ask, in the `limits` category, for each number a criterion states, which kind of value it is, and the prompt tells the session to copy each criterion as the task states it
 
 ## 6. Acceptance criteria
 

@@ -6,6 +6,23 @@ A task whose every gap a spec already answers gets a hand-off and a reading list
 
 Part of the [overview](overview.spec.md). The route after triage chooses it when the triage check has verified every `Covered by` mark; every return to discovery from a later gate goes to the full [discovery](discovery.spec.md) ([decision 0003](../adr/short-discovery-visit.adr.md)).
 
+## Depends on
+
+- `triage.spec.md`: what counts as a spec covering a need, the same test the short visit applies to a cited behaviour (TRI-B4)
+
+## 2. Behaviours
+
+### DSH-B1 The prompt tells the session that a named setting or owner answers a limit
+
+WHEN the short discovery visit is prompted THE workflow SHALL have the prompt tell the session that a cited behaviour answers a limit that the acceptance criteria name when the behaviour states the limit or names the setting or the owner that holds it, as triage counts coverage ([TRI-B4](triage.spec.md)).
+
+- GIVEN a cited behaviour that names the setting holding a limit the criteria name, with its default WHEN the session decides whether the behaviour answers the gap THEN the limit is answered and the gap is not marked `Not covered` for it
+- GIVEN a cited behaviour that neither states a limit the criteria name nor names the setting or the owner that holds it WHEN the session decides whether the behaviour answers the gap THEN the gap is marked `Not covered` and names the limit the behaviour leaves out
+
+## 3. Acceptance criteria of the behaviours
+
+- DSH-AC1 (DSH-B1): The short visit's prompt tells the session that a limit the acceptance criteria name is answered when the cited behaviour states it or names the setting or the owner that holds it
+
 ## 6. Acceptance criteria
 
 - [ ] ts-dsh-form The short visit's hand-off has each section the task-notes rule requires
