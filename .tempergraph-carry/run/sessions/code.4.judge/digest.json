@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "session_key": "code.4.judge",
+  "kind": "judge",
+  "unit": "code",
+  "attempt": 4,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 88,
+  "peak_context": 216417,
+  "turns_over_200k": 17,
+  "tokens_before_first_write": null,
+  "files_reread": 12,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 41,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.522
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.01
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 21,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.314
+    }
+  },
+  "declared_unused": [],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Read",
+      "target": "49fe860a5cbdbc4a",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 21,
+      "last_turn": 23
+    },
+    {
+      "tool": "Read",
+      "target": "33c54e9a4e895744",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 29,
+      "last_turn": 33
+    },
+    {
+      "tool": "Read",
+      "target": "86ceb55935ba1cc7",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 46,
+      "last_turn": 48
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "reads": [
+    "0388a636894242a0",
+    "0bf1c1b7ad53b4b3",
+    "123360fe7835b5f9",
+    "28b3dc85f633f504",
+    "2e62b01cdd3d727c",
+    "2eb05b3162fa25b9",
+    "366895b17ea9352f",
+    "4442ef8323afd74b",
+    "587305b0576d9261",
+    "5a4895e6d2545a93",
+    "69d3a9859307acef",
+    "6bc9ed616b75b3b9",
+    "6c781a6ab0c2805f",
+    "71dc53e6e7a084fc",
+    "72b804184c45a2c0",
+    "7c12c670cb9197b7",
+    "7dcc6c90ef439980",
+    "89a79dae5d9214fe",
+    "89dfecb870c960dc",
+    "96d6f2e5be2d501a",
+    "a2571772b6333293",
+    "a776bad7a3b113a8",
+    "b0080874e68596be",
+    "ba369e522d5b9797",
+    "c9ed82c64e964c13",
+    "d7f9d543870c8d6d",
+    "e22a93515bb904c0",
+    "e6db50dd754fc824",
+    "f3576e5961e3eb90"
+  ],
+  "changed_total": 7,
+  "changed_read": 3,
+  "_commands": [],
+  "_wrote": []
+}

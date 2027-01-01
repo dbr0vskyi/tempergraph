@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: All behaviours of the edited specs hold except one scenario of RCT-B17. Spec (run-control.spec.md:146) says the `run_segment` ledger row holds `operator_reason` plan, `feedback` true and `chars` 40. Code writes only `**({\"operator_reason\": stop_taken.reason} ...), **({\"feedback\": True} ...)` on the row (runner.py:648-649); `chars` is only on `stop_requested` (runner.py:355). Other behavi…",
+      "fix": "Add `chars` (len of the stop's text) to the `run_segment` row when stop_taken.feedback is set, so the row holds feedback true and chars as RCT-B17 states.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/run/runner.py:648-649",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-related",
+      "evidence": "UNVERIFIABLE: The reader results only restate the spec text and compared nothing with code, so the related specs are not settled. I checked the touched behaviours myself against the code I read: WTR-B21/B22/B24 (workspace.py:291-297, 416-431), DTR-B4 (DTR-AC3 tests adjusted in test_detached_cli.py:120-132), CLI-B30/PRV-B14 (main.py:1657-1659) and EVT-B15/B16 (`work` added to run_exit). I found no…",
+      "fix": "Have a reader compare those related specs' touched behaviours with the changed code.",
+      "status": "UNVERIFIABLE",
+      "place": "the related specs listed in .tempergraph/places/code.md marked for nobody",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: RCT-AC20 requires the text's length on the `run_segment` row as well as on the record. test_stop_reason.py:148-149 asserts only `row[\"operator_reason\"] == \"plan\" and row[\"feedback\"] is True`, with no `chars` on the row, so it would pass without that result. The `chars` assertion is only on the record (line 147). Other tests assert their criteria. RCT-AC17: test_stop_reason.py:82-90. RCT-…",
+      "fix": "Assert `row[\"chars\"] == len(canary)` on the run_segment row, and that a reason-only stop has no `chars` on the row.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_stop_reason.py:148-149",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-code-aligned",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "All behaviours of the edited specs hold except one scenario of RCT-B17. Spec (run-control.spec.md:146) says the `run_segment` ledger row holds `operator_reason` plan, `feedback` true and `chars` 40. Code writes only `**({\"operator_reason\": stop_taken.reason} ...), **({\"feedback\": True} ...)` on the row (runner.py:648-649); `chars` is only on `stop_requested` (runner.py:355). Other behaviours hold…",
+      "place": "plugins/tempergraph/engine/src/tempergraph/run/runner.py:648-649",
+      "fix": "Add `chars` (len of the stop's text) to the `run_segment` row when stop_taken.feedback is set, so the row holds feedback true and chars as RCT-B17 states.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/src/tempergraph/run/runner.py": "76e9dcf66ceab631"
+      }
+    },
+    {
+      "criterion": "ts-code-related",
+      "severity": "blocker",
+      "status": "UNVERIFIABLE",
+      "evidence": "The reader results only restate the spec text and compared nothing with code, so the related specs are not settled. I checked the touched behaviours myself against the code I read: WTR-B21/B22/B24 (workspace.py:291-297, 416-431), DTR-B4 (DTR-AC3 tests adjusted in test_detached_cli.py:120-132), CLI-B30/PRV-B14 (main.py:1657-1659) and EVT-B15/B16 (`work` added to run_exit). I found no contradiction…",
+      "place": "the related specs listed in .tempergraph/places/code.md marked for nobody",
+      "fix": "Have a reader compare those related specs' touched behaviours with the changed code.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        ".tempergraph/places/code.md": "183b904dee498232"
+      }
+    },
+    {
+      "criterion": "ts-code-tests",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "RCT-AC20 requires the text's length on the `run_segment` row as well as on the record. test_stop_reason.py:148-149 asserts only `row[\"operator_reason\"] == \"plan\" and row[\"feedback\"] is True`, with no `chars` on the row, so it would pass without that result. The `chars` assertion is only on the record (line 147). Other tests assert their criteria. RCT-AC17: test_stop_reason.py:82-90. RCT-AC18: 102…",
+      "place": "plugins/tempergraph/engine/tests/test_stop_reason.py:148-149",
+      "fix": "Assert `row[\"chars\"] == len(canary)` on the run_segment row, and that a reason-only stop has no `chars` on the row.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_stop_reason.py": "f2e088f58d04f5c6"
+      }
+    },
+    {
+      "criterion": "ts-code-leads",
+      "severity": "warning",
+      "status": "PARTIAL",
+      "evidence": "The check lists two leads: test_detached_cli.py `refused_runs...` (it rewrites run.jsonl through `leave_exit_out`, lines 120-125) and test_settings_origin.py:56 (writes settings.json). The same hand-rewrite of run.jsonl is done by `without_exit` in test_resume_waits_exit_pass.py:49-53, used at line 133, and is not listed as a lead.",
+      "place": "plugins/tempergraph/engine/tests/test_resume_waits_exit_pass.py:49-53",
+      "fix": "List `without_exit` (test_a_thread_at_a_unit_is_refused_at_once_DUR_AC25) as a lead that fails nothing.",
+      "marks": {},
+      "clipped": false,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_resume_waits_exit_pass.py": "6f565bd9bbea6bec"
+      }
+    },
+    {
+      "criterion": "ts-code-lean",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Leads: (1) test_request_refusal_retired.py:17-24: duplicate, since spec size and line bounds are already checked by tests/test_spec_budget.py:17. (2) test_request_refusal_retired.py:27-33: pinned, because it greps all source for a retired word. (3) test_cli_help.py:129-134 (CLI-AC28): pinned, because it only searches help text for exact phrases. (4) test_shell_skills.py:175-179 (SHL-AC15): pinned…",
+      "place": "plugins/tempergraph/engine/tests/test_request_refusal_retired.py:17-33; test_cli_help.py:129-134; test_shell_skills.py:175-179",
+      "fix": "Lead for the reviewer; fold (1) into test_spec_budget and drop or loosen the exact-phrase searches.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_request_refusal_retired.py": "c36656656a103675"
+      }
+    }
+  ]
+}
