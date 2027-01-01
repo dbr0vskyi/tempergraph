@@ -433,6 +433,33 @@
       "line": "A code repair visit now checks its repair as the gate reads it, and each finding names the file or test that failed.",
       "group": "Code gate and outcome gate",
       "note": "The code prompt gives a repair visit four rules for mending a finding. The code check's order finding names the first source file, a naming finding states the condition each named test misses, and a failing command's fix lists the test files to run."
+    },
+    {
+      "id": "E0.11.0-21",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery prompt tells the session to write each gap's documents once that gap is read, to confirm a finding at the place it cites, to mend only what the findings of a retry name, to find a capability and the hand-off's form without opening whole files, and states the limits the gate's check applies",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts, one spec and tests of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "DIS-AC10",
+        "DIS-AC11",
+        "DIS-AC12",
+        "DIS-AC13",
+        "DIS-AC14",
+        "DIS-AC15",
+        "DIS-AC16",
+        "DIS-AC17",
+        "DIS-AC18"
+      ],
+      "line": "Discovery now writes each gap's documents as it goes, and a retry mends only what its findings name.",
+      "group": "Discovery",
+      "note": "A discovery session writes the documents of a gap as soon as it has read that gap, and a retry starts from its reason and the documents already written. The prompts also say how to find a capability and the hand-off's form, and state the limits the gate's check applies. The criteria, the judge briefs and the checks are unchanged."
     }
   ],
   "release": {
