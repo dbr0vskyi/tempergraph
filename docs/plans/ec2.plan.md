@@ -1,7 +1,7 @@
 ---
 task: ec2
 complexity: complex
-status: in-progress
+status: planned
 specs: [plugins/tempergraph/docs/specs/check-evidence.spec.md, plugins/tempergraph/docs/specs/gate-readers.spec.md]
 ---
 
