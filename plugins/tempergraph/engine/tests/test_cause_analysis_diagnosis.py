@@ -85,7 +85,6 @@ CASES: list[tuple[str, str, str | None]] = [
     (_block(sub_causes=[BAD_SUB]), "field_type", "sub_causes"),
     (_block(sub_causes=[{**BAD_SUB, "share": 40, "remedy_class": 5}]), "field_type", "sub_causes"),
     (_block(sub_causes=[{**BAD_SUB, "share": 40, "remedy_class": None}]), "field_type", "sub_causes"),
-    (_block(sub_causes=[{**BAD_SUB, "share": 40, "place": "environment", "remedy_class": "tools"}]), "pair", "sub_causes"),
     (_block(place="environment", remedy_class="tools"), "pair", "remedy_class"),
     (_block(place="environment", remedy_class="tools", confidence=7), "field_type", "confidence"),
     (_block(drop="evidence", confidence=7, place="environment", remedy_class="tools"), "keys", "evidence"),
@@ -169,13 +168,44 @@ def test_second_session_cad_ac3(tmp_path: Path) -> None:
     assert (rec["reason"], rec["second_session"]) == ("no_block", "started") and rec["spend"]["sessions"] == 2
 
 
+def test_a_sub_cause_that_does_not_pair_is_left_out_not_refused_cad_ac7(tmp_path: Path) -> None:
+    """CAD-AC7 (AC 1, AC 2): a sub-cause with a remedy class outside `CLASSES`, or inside it and not paired with its
+    place, is recorded after one session and named by index, place class and remedy class; `field_type` stays."""
+    outside = {**BAD_SUB, "share": 40, "remedy_class": "bogus", "evidence": ["run:r1"]}
+    unpaired = {**BAD_SUB, "share": 40, "place": "environment", "remedy_class": "tools", "evidence": ["run:r1"]}
+    kept = {**BAD_SUB, "share": 30, "evidence": ["run:r2"]}
+    rec, ex = _run(tmp_path / "a", "alpha", _block(sub_causes=[kept, outside, unpaired]), _block())
+    assert rec["state"] == "recorded" and rec["refusal"] is None, rec
+    assert rec["spend"]["sessions"] == 1 and len(ex.calls) == 1
+    assert [s["share"] for s in rec["sub_causes"]] == [30]
+    assert rec["sub_causes_left_out"] == [{"index": 2, "place_class": "path", "remedy_class": None},
+                                          {"index": 3, "place_class": "environment", "remedy_class": "tools"}]
+    assert MARKER not in json.dumps(rec) and "Another." not in json.dumps(rec["sub_causes_left_out"])
+    rec, ex = _run(tmp_path / "f", "alpha", _block(sub_causes=[unpaired, {**BAD_SUB, "share": 0}]), _block())
+    assert rec["state"] == "recorded" and rec["spend"]["sessions"] == 2  # re-asked on field_type, then read
+
+
+def test_a_cause_pair_fault_with_an_unpaired_sub_cause_is_skipped_cad_ac6(tmp_path: Path) -> None:
+    """CAD-AC6 (AC 5, AC 6): the cause's own pair fault is `pair` on `remedy_class`, skipped after one session, with
+    no entry; a `field_type` fault with an unpaired sub-cause still starts a second session."""
+    unpaired = {**BAD_SUB, "share": 40, "place": "environment", "remedy_class": "tools", "evidence": ["run:r1"]}
+    rec, ex = _run(tmp_path / "p", "alpha", _block(place="environment", remedy_class="tools", sub_causes=[unpaired]),
+                   _block())
+    assert rec["state"] == "refused" and rec["refusal"] == "unparsed"
+    assert (rec["reason"], rec["reason_field"], rec["second_session"]) == ("pair", "remedy_class", "skipped_repeats")
+    assert rec["spend"]["sessions"] == 1 and len(ex.calls) == 1
+    assert not rec.get("sub_causes_left_out")
+    rec, ex = _run(tmp_path / "t", "alpha", _block(confidence=7, sub_causes=[unpaired]), _block())
+    assert rec["state"] == "recorded" and rec["spend"]["sessions"] == 2 and len(ex.calls) == 2
+
+
 def test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5() -> None:
-    """AC 8: each of CAD-AC1..5 is carried by a test of the tests folder, none skipped; three specs fit their budget."""
+    """AC 8: each of CAD-AC1..7 is carried by a test of the tests folder, none skipped; three specs fit their budget."""
     import ast
 
     from .conftest import ENGINE_ROOT, REPO_ROOT
 
-    carried: dict[int, list[str]] = {n: [] for n in range(1, 6)}
+    carried: dict[int, list[str]] = {n: [] for n in range(1, 8)}
     for p in sorted((ENGINE_ROOT / "tests").glob("test_*.py")):
         src = p.read_text(encoding="utf-8")
         for node in ast.walk(ast.parse(src)):

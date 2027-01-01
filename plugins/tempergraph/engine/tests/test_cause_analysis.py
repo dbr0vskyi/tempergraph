@@ -236,18 +236,53 @@ def test_sub_causes_are_read_and_recorded_can_ac15(tmp_path: Path) -> None:
          "evidence": ["run:r2", "run:r3"]}]
     assert _judge(tmp_path)["sub_causes"] == []
     for bad in (_sub(0), _sub(101), _sub(0.4), _sub(100.5), _sub(float("nan")), _sub(float("inf")), _sub("28"),
-                _sub(None), _sub(True), _sub(place="request", remedy_class="prompt"),
-                _sub(remedy_class="bogus"), _sub(evidence="run:r1"), _sub(cause="")):
+                _sub(None), _sub(True), _sub(remedy_class=5), _sub(evidence="run:r1"), _sub(cause="")):
         assert analysis.read_reply(_text(_block(sub_causes=[bad]))) is None
     assert analysis.read_reply(_text(_block(sub_causes="x"))) is None
     four = _judge(tmp_path, sub_causes=[_sub(10)] * 4)
     assert four["state"] == "refused" and four["refusal"] == "sub_causes"
+    # CAN-B33: a sub-cause left out counts toward the limit of three
+    mixed = _judge(tmp_path, sub_causes=[_sub(10), _sub(10), _sub(10), _sub(remedy_class="bogus")])
+    assert mixed["state"] == "refused" and mixed["refusal"] == "sub_causes"
+    assert len(mixed["sub_causes_left_out"]) == 1
+    three = _judge(tmp_path, sub_causes=[_sub(10), _sub(remedy_class="bogus"), _sub(remedy_class="bogus")])
+    assert three["state"] == "recorded" and len(three["sub_causes"]) == 1 and len(three["sub_causes_left_out"]) == 2
     assert _judge(tmp_path, sub_causes=[_sub(10, ["file:prompts/a.md:3"])])["refusal"] == "uncited"
     assert _judge(tmp_path, sub_causes=[_sub(10, [])])["refusal"] == "uncited"
     got = _judge(tmp_path, sub_causes=[_sub(10, ["run:r1", "finding:other"])])
     assert got["refusal"] == "citation_missing" and got["missing"] == ["finding:other"]
     assert _judge(tmp_path, sub_causes=[_sub(10, place="../x.md")])["refusal"] == "outside_package"
     assert _judge(tmp_path, sub_causes=[_sub(10, cause="See ABC-123.")])["refusal"] == "literal"
+
+
+def test_a_sub_cause_that_does_not_pair_is_left_out_and_named_can_ac15_can_ac16(tmp_path: Path) -> None:
+    """CAN-AC15, CAN-AC16 (AC 1, AC 2, CAD-AC6): a sub-cause that reads and does not pair is left out and named by
+    index, place class and remedy class; the kept ones stay in order; a left-out one takes part in no check."""
+    kept_a, kept_b = _sub(30, ["run:r1"]), _sub(20, ["run:r2"], place="engine", remedy_class="engine")
+    bogus = _sub(remedy_class="bogus", evidence=[])  # no `run:` id, and a file-less share: not checked at all
+    unpaired_request = _sub(place="request", remedy_class="prompt", cause="See ABC-123.", evidence=["finding:nope"],
+                            share=100)
+    got = _judge(tmp_path, sub_causes=[kept_a, bogus, kept_b, ])
+    assert got["state"] == "recorded" and got["refusal"] is None
+    assert [s["place"] for s in got["sub_causes"]] == ["prompts/a.md", "engine"]
+    assert got["sub_causes_left_out"] == [{"index": 2, "place_class": "path", "remedy_class": None}]
+    got = _judge(tmp_path, sub_causes=[unpaired_request, _sub(place="environment", remedy_class="prompt"),
+                                       _sub(remedy_class="engine")])
+    assert got["state"] == "recorded" and got["refusal"] is None and got["sub_causes"] == []
+    assert got["sub_causes_left_out"] == [
+        {"index": 1, "place_class": "request", "remedy_class": "prompt"},
+        {"index": 2, "place_class": "environment", "remedy_class": "prompt"},
+        {"index": 3, "place_class": "path", "remedy_class": "engine"}]
+    for key in ("cause", "evidence", "share"):
+        assert all(key not in e for e in got["sub_causes_left_out"])
+    assert _judge(tmp_path)["sub_causes_left_out"] == []
+    none = analysis.judge_reply(analysis.NoCause(), root=tmp_path, workflow="wf", cluster=CLUSTER, member_runs=RUNS,
+                                package_dir=_pkg(tmp_path), engine_source=None)
+    assert none["sub_causes_left_out"] == []
+    assert analysis._empty_body()["sub_causes_left_out"] == []
+    # a refused body holds the field too
+    refused = _judge(tmp_path, evidence=[], sub_causes=[bogus])
+    assert refused["refusal"] == "uncited" and len(refused["sub_causes_left_out"]) == 1
 
 
 def test_a_decimal_share_is_rounded_half_up_and_costs_no_second_session_can_ac15(tmp_path: Path) -> None:

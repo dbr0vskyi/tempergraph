@@ -103,6 +103,7 @@ class Reply:
     candidates: list[dict[str, Any]]
     confidence: float
     sub_causes: list[dict[str, Any]] = field(default_factory=list)
+    sub_causes_left_out: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -146,6 +147,14 @@ def _read_sub(raw: Any) -> dict[str, Any] | None:
     if not isinstance(ev, list) or not all(isinstance(e, str) for e in ev):
         return None
     return {"cause": cause, "place": place, "remedy_class": raw["remedy_class"], "share": share, "evidence": list(ev)}
+
+
+def _reads_but_unpaired(raw: Any) -> bool:
+    """CAD-B12: a sub-cause with every key and type right that fails only the pairing (CAN-B18)."""
+    return (isinstance(raw, dict) and set(raw) == {"cause", "place", "remedy_class", "share", "evidence"}
+            and _sentence(raw["cause"]) is not None and _sentence(raw["place"]) is not None
+            and isinstance(raw["remedy_class"], str) and _whole_share(raw["share"]) is not None
+            and isinstance(raw["evidence"], list) and all(isinstance(e, str) for e in raw["evidence"]))
 
 
 REASONS = ("no_reply_text", "no_block", "not_json", "keys", "field_type", "pair")  # CAD-B1, CAD-B2
@@ -197,21 +206,20 @@ def diagnose_reply(text: str) -> Reply | NoCause | Unreadable:
     pair_fault: str | None = None
     raw_subs = d.get("sub_causes", [])
     subs: list[dict[str, Any]] = []
+    left_out: list[dict[str, Any]] = []
     if not isinstance(raw_subs, list):
         type_faults.add("sub_causes")
     else:
-        for raw in raw_subs:
+        for index, raw in enumerate(raw_subs, start=1):
             sub = _read_sub(raw)
-            if sub is None:
-                if isinstance(raw, dict) and set(raw) == {"cause", "place", "remedy_class", "share", "evidence"} \
-                        and _sentence(raw["cause"]) and _sentence(raw["place"]) and isinstance(raw["remedy_class"], str) \
-                        and _whole_share(raw["share"]) is not None \
-                        and isinstance(raw["evidence"], list) and all(isinstance(e, str) for e in raw["evidence"]):
-                    pair_fault = pair_fault or "sub_causes"
-                else:
-                    type_faults.add("sub_causes")
-            else:
+            if sub is not None:
                 subs.append(sub)
+            elif _reads_but_unpaired(raw):
+                place = _sentence(raw["place"])
+                left_out.append({"index": index, "place_class": place if place in PLACE_WORDS else "path",
+                                 "remedy_class": raw["remedy_class"] if raw["remedy_class"] in CLASSES else None})
+            else:
+                type_faults.add("sub_causes")
     cause, place, cls = _sentence(d["cause"]), _sentence(d["place"]), d["remedy_class"]
     conf, ev = d["confidence"], d["evidence"]
     if cause is None:
@@ -235,7 +243,7 @@ def diagnose_reply(text: str) -> Reply | NoCause | Unreadable:
         return Unreadable("pair", pair_fault)
     assert cause is not None and place is not None and isinstance(cls, str) and out is not None
     return Reply(cause=cause, place=place, remedy_class=cls, evidence=list(ev), candidates=out,
-                 confidence=float(conf), sub_causes=subs)
+                 confidence=float(conf), sub_causes=subs, sub_causes_left_out=left_out)
 
 
 def read_reply(text: str) -> Reply | NoCause | None:
@@ -304,17 +312,20 @@ def judge_reply(reply: Reply | NoCause, *, root: Path, workflow: str, cluster: M
     """CAN-B14: the record body of a reply, with at most one refusal, the first of the fixed order."""
     if isinstance(reply, NoCause):
         return {"state": "no_cause_found", "refusal": None, "cause": None, "place": None, "remedy_class": None,
-                "evidence": [], "candidates": [], "confidence": None, "sub_causes": []}
+                "evidence": [], "candidates": [], "confidence": None, "sub_causes": [],
+                "sub_causes_left_out": []}
     subs = [dict(s) for s in reply.sub_causes]
+    left_out = [dict(e) for e in reply.sub_causes_left_out]
     body: dict[str, Any] = {"cause": reply.cause, "place": reply.place, "remedy_class": reply.remedy_class,
                             "evidence": list(reply.evidence), "candidates": [dict(c) for c in reply.candidates],
-                            "confidence": reply.confidence, "sub_causes": subs}
+                            "confidence": reply.confidence, "sub_causes": subs,
+                            "sub_causes_left_out": left_out}
     file_place = reply.place not in PLACE_WORDS
     refusal: str | None = None
     missing: list[str] = []
     if not 1 <= len(reply.candidates) <= 3:
         refusal = "candidates"
-    elif len(subs) > 3:
+    elif len(subs) + len(left_out) > 3:
         refusal = "sub_causes"
     elif (not reply.evidence or (file_place and any(not c["files"] for c in reply.candidates))
           or any(not any(i.startswith("run:") for i in s["evidence"]) for s in subs)):
@@ -547,7 +558,7 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
 
 def _empty_body() -> dict[str, Any]:
     return {"cause": None, "place": None, "remedy_class": None, "evidence": [], "candidates": [], "confidence": None,
-            "sub_causes": []}
+            "sub_causes": [], "sub_causes_left_out": []}
 
 
 def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None,
