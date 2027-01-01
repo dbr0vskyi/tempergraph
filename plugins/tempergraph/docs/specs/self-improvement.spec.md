@@ -12,10 +12,12 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 - `improvement-data.spec.md`: the machines counted across stores (IMD-B1)
+- `local-observability-store.spec.md`: the files of a run and a session (LOS-B7, LOS-B8, LOS-B9)
 - `loop-cause-identity.spec.md`: the records a count takes for a finding's key ids (CID-B4)
 - `loop-issues.spec.md`: the match of a finding to an issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 - `loop-limits.spec.md`: the daily limit is a run setting with no default (LLIM-B1)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
+- `session-digest.spec.md`: the session digests written on every exit (SRV-B11)
 - `supervision-cost.spec.md`: SCO
 - `supervision-metrics.spec.md`: SUP-B9
 
@@ -28,7 +30,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 
 ### SIL-B8 Records on every exit
 
-WHEN a run exits THE engine SHALL write, with no model call, the findings `runs/<workflow>/<task>/findings.json` (signal and step names, cause codes, counts, executor names, published only as metadata; one document per thread that each segment appends to), the local evidence file `runs/<workflow>/<task>/evidence/record.json` (request, outputs, scrubbed feedback, never published), both owner-only ([LOS-B7, LOS-B8, LOS-B9](local-observability-store.spec.md)), one ledger row (names, counts, hashes, executor and CLI versions, no text), the session digests ([SRV-B11](session-review.spec.md)), and a `finding_recorded` run-log record with the causes, sides and, at a final exit, the lenses.
+WHEN a run exits THE engine SHALL write, with no model call, the findings `runs/<workflow>/<task>/findings.json` (signal and step names, cause codes, counts, executor names, published only as metadata; one document per thread that each segment appends to), the local evidence file `runs/<workflow>/<task>/evidence/record.json` (request, outputs, scrubbed feedback, never published), both owner-only ([LOS-B7, LOS-B8, LOS-B9](local-observability-store.spec.md)), one ledger row (names, counts, hashes, executor and CLI versions, no text), the session digests ([SRV-B11](session-digest.spec.md)), and a `finding_recorded` run-log record with the causes, sides and, at a final exit, the lenses.
 
 - GIVEN a run that exits 5 WHEN recording finishes THEN `findings.json`, `evidence/record.json` and one ledger row exist and no session ran
 - GIVEN a paused run resumed and finished WHEN its findings are read THEN both segments appended to the one document

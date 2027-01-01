@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-review](session-review.spec.md). It also says which four causes carry the mark `rate`. A trip back, a judge block and a spent loop budget are of class `fault`, and an override of a failure that the check or the operator called environmental is of class `infra`. The class is always [SIL-B11](self-improvement.spec.md)'s: the repeat class that a failed check, a judge block, a trip back and a spent loop budget also hold, and whether a repeat only made a step polish its work, are [repeat-classes](repeat-classes.spec.md)'s and leave the class as it is. Workflow owners, the engine's maintainers and the friction judge depend on it.
+Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-digest](session-digest.spec.md). It also says which four causes carry the mark `rate`. A trip back, a judge block and a spent loop budget are of class `fault`, and an override of a failure that the check or the operator called environmental is of class `infra`. The class is always [SIL-B11](self-improvement.spec.md)'s: the repeat class that a failed check, a judge block, a trip back and a spent loop budget also hold, and whether a repeat only made a step polish its work, are [repeat-classes](repeat-classes.spec.md)'s and leave the class as it is. Workflow owners, the engine's maintainers and the friction judge depend on it.
 
 ## Depends on
 
@@ -17,7 +17,7 @@ Which records of a run make which friction cause, with its class, side and fixed
 - `runs-without-a-final-exit.spec.md`: the next gate is the paused unit's own (SIL-B41)
 - `self-improvement.spec.md`: class and side (SIL-B11); agent rescues and supervision (SIL-B15)
 - `session-contract.spec.md`: a spent usage allowance (SSN-B11)
-- `session-review.spec.md`: the causes made from session digests (SRV-B12)
+- `session-digest.spec.md`: the causes made from session digests (SRV-B12)
 - `supervision-metrics.spec.md`: touches (SUP-B9)
 - `worktree-mode.spec.md`: what a resume compares (WTR-B28)
 
@@ -151,7 +151,7 @@ WHEN the ledger row of a decision lacks a fact that a cause of FRC-B7 to FRC-B12
 
 ### FRC-B16 Four causes are marked `rate`
 
-WHEN the loop classifies a cause THE loop SHALL mark `context_bloat`, `idle_burn` and `retry_same_path` ([SRV-B12](session-review.spec.md)) and `check_fail` (FRC-B17) as `rate` causes, the causes whose findings [FFD-B10](friction-filing-decisions.spec.md) holds to a share of the workflow's threads, and mark no other cause `rate`.
+WHEN the loop classifies a cause THE loop SHALL mark `context_bloat`, `idle_burn` and `retry_same_path` ([SRV-B12](session-digest.spec.md)) and `check_fail` (FRC-B17) as `rate` causes, the causes whose findings [FFD-B10](friction-filing-decisions.spec.md) holds to a share of the workflow's threads, and mark no other cause `rate`.
 
 - GIVEN a finding of cause `idle_burn` WHEN its cause is classified THEN the cause is a `rate` cause and holds class `fault`, side `workflow` and its fixed remedy
 - GIVEN a finding of cause `check_fail:code` WHEN its cause is classified THEN the cause is a `rate` cause

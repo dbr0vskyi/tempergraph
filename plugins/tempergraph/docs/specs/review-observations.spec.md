@@ -6,7 +6,7 @@ Split from [session review](session-review.spec.md) by capability, keeping its i
 
 ## Depends on
 
-- `session-review.spec.md`: the session digest (SRV-B11), the condensed view and its cap (SRV-B17), the citation check (SRV-B20), the review records (SRV-B22), the review verbs (SRV-B23)
+- `session-review.spec.md`: the condensed view and its cap (SRV-B17), the citation check (SRV-B20), the review records (SRV-B22), the review verbs (SRV-B23)
 - `judge-read-share.spec.md`: the share of a change a judge must have read (SRV-B31)
 - `unverified-session-end.spec.md`: the fact of `false_completion` (SRV-B48)
 - `review-unit-declaration.spec.md`: the tools a judge session had (SRV-B54)
