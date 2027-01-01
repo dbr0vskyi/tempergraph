@@ -93,8 +93,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 4.1 | test | R10 | `plugins/temperspec-tgraph/tests/test_change_note_values.py` | RLF-AC9 | New file: the entry `E0.11.0-22` is in `changes/0.11.0.json` with `audience` operator, a `line` of at most 25 words and 200 characters, and a `proof` that lists DVH-AC1, RLF-AC1 and EXT-AC1; carries `AC 10` | | |
-| 4.2 | code | R10 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Add the entry `E0.11.0-22` after `E0.11.0-21`, kind behaviour, surface document, migrate action none with its reason, group Discovery, a user-facing `line` within the release-content limit and a `proof` of the ids of the new criteria | | |
+| 4.1 | test | R10 | `plugins/temperspec-tgraph/tests/test_change_note_values.py` | RLF-AC9 | New file: the entry `E0.11.0-22` is in `changes/0.11.0.json` with `audience` operator, a `line` of at most 25 words and 200 characters, and a `proof` that lists DVH-AC1, RLF-AC1 and EXT-AC1; carries `AC 10` | ✓ 2027-01-01 | |
+| 4.2 | code | R10 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Add the entry `E0.11.0-22` after `E0.11.0-21`, kind behaviour, surface document, migrate action none with its reason, group Discovery, a user-facing `line` within the release-content limit and a `proof` of the ids of the new criteria | ✓ 2027-01-01 | |
 
 ## 3. Verification
 

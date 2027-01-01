@@ -460,6 +460,37 @@
       "line": "Discovery now writes each gap's documents as it goes, and a retry mends only what its findings name.",
       "group": "Discovery",
       "note": "A discovery session writes the documents of a gap as soon as it has read that gap, and a retry starts from its reason and the documents already written. The prompts also say how to find a capability and the hand-off's form, and state the limits the gate's check applies. The criteria, the judge briefs and the checks are unchanged."
+    },
+    {
+      "id": "E0.11.0-22",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "specs state each value once in the place that owns it, a criterion states the property a test decides, and discovery, extraction and the task and groom skills handle a value by its owner and kind",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "rule files, prompts, skills and specs of the package change; no setting, declaration or stored document does"
+      },
+      "proof": [
+        "RLF-AC1",
+        "RLF-AC2",
+        "RLF-AC9",
+        "RLF-AC10",
+        "DVH-AC1",
+        "DVH-AC5",
+        "TRI-AC6",
+        "DSH-AC1",
+        "EXT-AC1",
+        "EXT-AC4",
+        "TSK-AC1",
+        "GRM-AC1",
+        "GRM-AC7"
+      ],
+      "line": "Specs now state each limit or default once, in the place that owns it, and criteria state what a test decides.",
+      "group": "Discovery",
+      "note": "The spec rule says where each kind of value stands. Discovery finds each value's owner and records it in the hand-off, extraction and the task and groom skills ask for the owner and kind, and triage counts a value named by its setting or owner as stated."
     }
   ],
   "release": {
