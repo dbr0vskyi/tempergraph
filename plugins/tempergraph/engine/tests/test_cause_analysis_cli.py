@@ -270,8 +270,10 @@ def test_analyses_counts_by_cause_kind_cad_ac5(repo: Path) -> None:
     code, empty, err = cli(repo, None, "improve", "analyses", WF, "--json", catalog=catalog)
     assert code == 0 and empty["kinds"] == [], err
     _plant(root, "r1", ids["a:1"], "recorded")
-    _plant(root, "r2", ids["a:2"], "recorded")
-    _plant(root, "r3", ids["a:1"], "refused", "unparsed", reason="pair", reason_field="remedy_class")
+    left = [{"index": 2, "place_class": "path", "remedy_class": None}]
+    _plant(root, "r2", ids["a:2"], "recorded", sub_causes_left_out=left)
+    _plant(root, "r3", ids["a:1"], "refused", "unparsed", reason="pair", reason_field="remedy_class",
+           sub_causes_left_out=left)
     _plant(root, "r4", ids["a:2"], "refused", "unparsed", reason="no_block")
     _plant(root, "r5", ids["a:1"], "refused", "unparsed")  # written before the reasons
     _plant(root, "r6", ids["a:1"], "refused", "session_failed")
@@ -284,11 +286,13 @@ def test_analyses_counts_by_cause_kind_cad_ac5(repo: Path) -> None:
     assert not ran.calls and state_files(root) == before
     zero = {r: 0 for r in ("no_reply_text", "no_block", "not_json", "keys", "field_type", "pair", "none")}
     assert doc["kinds"] == [
-        {"kind": "a", "analyses": 6, "recorded": 2, "unparsed": {**zero, "pair": 1, "no_block": 1, "none": 1}},
-        {"kind": "b", "analyses": 1, "recorded": 1, "unparsed": zero},
-        {"kind": "unlisted", "analyses": 1, "recorded": 0, "unparsed": {**zero, "keys": 1}}]
+        {"kind": "a", "analyses": 6, "recorded": 2, "left_out": 1,
+         "unparsed": {**zero, "pair": 1, "no_block": 1, "none": 1}},
+        {"kind": "b", "analyses": 1, "recorded": 1, "left_out": 0, "unparsed": zero},
+        {"kind": "unlisted", "analyses": 1, "recorded": 0, "left_out": 0, "unparsed": {**zero, "keys": 1}}]
     code, text, err = cli(repo, None, "improve", "analyses", WF, catalog=catalog)
-    assert code == 0 and "a: 6 analyses, 2 recorded" in text, err
+    assert code == 0 and "a: 6 analyses, 2 recorded, 1 with a sub-cause left out, unparsed" in text, err
+    assert "b: 1 analyses, 1 recorded, unparsed 0" in text, err
     code, _, err = cli(repo, None, "improve", "analyses", "nosuch", catalog=catalog)
     assert code == 2
     listed = [{"cluster_id": "x", "cause": "t:9", "twin_of": "y"}]  # a twin counts as listed

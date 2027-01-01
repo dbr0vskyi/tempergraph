@@ -16,7 +16,8 @@ The second half of the self-improvement loop. [SIL](self-improvement.spec.md) tu
 - `run-outcome.spec.md`: run-level good outcome
 - `run-settings-and-overrides.spec.md`: run keys (RST-B20)
 - `self-improvement.spec.md`: measurement writes nothing (SIL-B5); final exits (SIL-B9); code host unreachable (SIL-B19)
-- `session-review.spec.md`: session digest and session review
+- `session-digest.spec.md`: session digest
+- `session-review.spec.md`: session review
 - `trial-comparability.spec.md`: a trial with unscorable cases (TCO-B1)
 - `trial-targets.spec.md`: judge-graded targets (TGT-B1)
 - `workflow-lessons.spec.md`: workflow lessons

@@ -26,7 +26,8 @@ Everything a repository's runs leave on the machine lives in one folder, the sta
 - `schedules.spec.md`: schedules
 - `security.spec.md`: the publish boundary is a file boundary (SEC-B9)
 - `self-improvement.spec.md`: self-improvement loop
-- `session-review.spec.md`: session digest and session review
+- `session-digest.spec.md`: session digest
+- `session-review.spec.md`: session review
 - `state-and-run-migration.spec.md`: state and run migration across releases
 - `supervision-cost.spec.md`: supervision cost
 - `telemetry-export.spec.md`: the header files, sink keys and span outboxes of `otlp` sinks

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How the self-improvement loop reads what step and judge sessions did, from their local logs (`raw.jsonl`, `activity.jsonl`, [LOS-B9](local-observability-store.spec.md)), in two layers ([ADR `session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan`](../adr/session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan.adr.md)). A session digest is a model-free pass over every session at every exit (SRV-B1) that writes names and numbers only and turns them into cause codes for the friction lens. A session review is a tool-less model session that reads a scrubbed, condensed view of chosen sessions or slices, and returns observations from a fixed catalog with turn citations the engine verifies; it runs only on a review plan whose depth follows the workflow's improvement mode and the run's signals ([ADR `review-depth-follows-mode-and-signals-outside-eval-trials`](../adr/review-depth-follows-mode-and-signals-outside-eval-trials.adr.md)). Observations are candidates: a local report for the author, evidence for proposals and lessons, filed only when a model-free signal corroborates them ([ADR `review-observations-are-candidates-corroborated-before-they-file`](../adr/review-observations-are-candidates-corroborated-before-they-file.adr.md)). The reviewer is not a gate judge: it reads the producer's transcript, which a gate judge must never do ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)), and never runs inside the run it reads. The background is [research `reading-session-logs-for-self-improvement`](../research/reading-session-logs-for-self-improvement.rsrch.md); release notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+How the self-improvement loop reads what step and judge sessions did, from their local logs (`raw.jsonl`, `activity.jsonl`, [LOS-B9](local-observability-store.spec.md)), in two layers ([ADR `session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan`](../adr/session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan.adr.md)). A session digest is a model-free pass over every session at every exit ([SRV-B1](session-digest.spec.md)) that writes names and numbers only and turns them into cause codes for the friction lens. A session review is a tool-less model session that reads a scrubbed, condensed view of chosen sessions or slices, and returns observations from a fixed catalog with turn citations the engine verifies; it runs only on a review plan whose depth follows the workflow's improvement mode and the run's signals ([ADR `review-depth-follows-mode-and-signals-outside-eval-trials`](../adr/review-depth-follows-mode-and-signals-outside-eval-trials.adr.md)). Observations are candidates: a local report for the author, evidence for proposals and lessons, filed only when a model-free signal corroborates them ([ADR `review-observations-are-candidates-corroborated-before-they-file`](../adr/review-observations-are-candidates-corroborated-before-they-file.adr.md)). The reviewer is not a gate judge: it reads the producer's transcript, which a gate judge must never do ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)), and never runs inside the run it reads. The background is [research `reading-session-logs-for-self-improvement`](../research/reading-session-logs-for-self-improvement.rsrch.md); release notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
 ## Depends on
 
@@ -11,48 +11,15 @@ How the self-improvement loop reads what step and judge sessions did, from their
 - `run-events.spec.md`: input summaries (EVT-B21)
 - `security.spec.md`: the publish boundary (SEC-B9); readers of session logs and review evidence (SEC-B10)
 - `review-observations.spec.md`: the category catalog (SRV-B19)
-- `tool-surface-audit.spec.md`: refusal classes (TSA)
-- `judge-read-share.spec.md`: a judge's changed paths (SRV-B34 to SRV-B43)
-- `unverified-session-end.spec.md`: an unrepaired failure (SRV-B46) and per-version category rates (SRV-B50)
+- `session-digest.spec.md`: the digest of each session that a plan reads (SRV-B11)
+- `unverified-session-end.spec.md`: per-version category rates (SRV-B50)
 
 ## Does not own
 
 - The category catalog, a dropped observation's reason word, and how observations are listed, counted and re-checked: `review-observations.spec.md`
+- The digest of each session, its fields, where its turns and tool calls are read and the causes made from it: `session-digest.spec.md`
 
 ## Behaviours
-
-### SRV-B11 Session digest
-
-WHEN a segment exits THE recorder SHALL write, after `run_exit` and before findings are derived, one `sessions/<session_key>/digest.json` per session of the segment from `activity.jsonl`, `meta.json` and the run log (reading `raw.jsonl` only for usage per turn, turn boundaries and the call ids of refused calls), holding no text, only names from the tool catalog and the workflow, enums, counts, sizes, durations and keyed digests of paths and targets: `schema_version`, `session_key`, `kind`, `unit`, `attempt`, `executor`, `alias`, `model`; `capture` (`full`, `activity_only` when `observe.raw = off`, `not_captured`, `pruned`); `turns`, `peak_context`, `turns_over_200k`, `tokens_before_first_write` (the context size at the first write turn) and `files_reread`; `tools{}` per capability and tool name (calls, failures, refused calls by refusal class, [TSA](tool-surface-audit.spec.md), total duration); `declared_unused[]` and `undeclared_used[]`; `skills[]` and `subagents{}` (calls by type with count and token share); `repeats[]` (runs of K or more identical tool, target digest and error class calls, with first and last turn); `idle_spans[]` (N or more minutes with tokens spent and no workspace write); the counts `shell_for_files`, `cd_before_git` and `outside_workspace`; for a judge `reads[]` (digests of the paths it opened) with `changed_total`, the number of paths in its judge's changed paths, and `changed_read`, how many of them it opened (SRV-B34 to SRV-B43); `end` (`ok`, `timed_out`, `stalled`, `partial`, and for a timeout `timeout_shape` `hung` when one call was open past half the limit, `slow_host` when tool share is at least 60 % with many calls, `model_silent` when no tool is open and the last event is older than the idle limit, or `mixed`); `ended_on_failure` ([SRV-B46](unverified-session-end.spec.md)); and for a retry `prior_overlap`, the share of attempt n−1's commands and changed paths repeated; K (3), N (10 minutes) and the shares being parameters with provenance `default_no_data` ([IMD-B23](improvement-data.spec.md)).
-
-- GIVEN a digest of a canary session WHEN read THEN it holds no canary string and no path in clear
-
-### SRV-B56 One refused call is one refusal
-
-WHEN a digest, or a view that shows one, gives the refused calls of a session THE engine SHALL count each call once, two `denied` events of the activity journal being one call when the session's raw stream gives their reports the same call id.
-
-- GIVEN two `denied` events for one refused call whose raw stream gives both reports one call id WHEN its refusals are counted THEN they count 1
-- GIVEN two refused calls of one tool, each reported twice WHEN counted THEN they count 2
-- GIVEN such a session with no raw stream kept WHEN counted THEN its events count as they stand
-
-### SRV-B1 Digest on every exit, no model
-
-WHEN recording runs at any run exit in either mode THE recorder SHALL give every session of the segment a `digest.json` with no model call, and when a digest write fails derive findings without its causes and leave the exit code unchanged (OVR-B4).
-
-- GIVEN a failing digest write WHEN findings are derived THEN they lack its causes and the exit code is unchanged
-
-### SRV-B12 Digest causes
-
-WHEN findings are derived THE engine SHALL add from digest fields only: `tool_repeat` (a `repeats[]` entry of failed calls in a step session; fault, workflow); `idle_burn` (an `idle_spans[]` entry; fault, workflow); `shell_for_files` (at least 3 on a step that declares file tools; fault, workflow); `context_bloat` (`turns_over_200k` at least 1, or `peak_context` above the version's p90 for the unit; fault, workflow); `declared_unused:<name>` (a declared skill or subagent type never called on any attempt of the unit in 5 runs of one version; designed, workflow, filed only by the proposer's pattern); `subagent_heavy` (subagents carry over half the session's tokens; designed, recorded); `timeout:<shape>` (fault, workflow, or infra on the host side for `slow_host`); `judge_unread_pass` (the last judgement of the judged unit, of the judged item for a map (SRV-B44](judge-read-share.spec.md)), in the segment passed every blocker with `changed_read = 0` while `changed_total > 0`; fault, workflow); `retry_same_path` (a retry with `prior_overlap` at least 0.8 after a judge send-back; fault, workflow) and `unverified_end` (SRV-B47), each filing through [SIL](self-improvement.spec.md) like any cause and carrying no text.
-
-- GIVEN a judge that passed every blocker having opened none of the changed paths WHEN findings are derived THEN they carry `judge_unread_pass`
-
-### SRV-B2 Repeats become a cause
-
-WHEN the digest runs on a step session that called one tool on one target K or more times in a row (SRV-B11) THE recorder SHALL write one `repeats[]` entry, and the unit's findings SHALL carry `tool_repeat` only when those calls failed.
-
-- GIVEN four identical failing calls WHEN digested THEN `repeats[]` has one entry and the cause is `tool_repeat`
-- GIVEN four edits of one file, none failing WHEN digested THEN `repeats[]` has one entry and no finding carries `tool_repeat`
 
 ### SRV-B13 Review setting
 
@@ -68,7 +35,7 @@ WHEN a final exit is one of the first 5 of a new workflow version, or an authori
 
 ### SRV-B15 Plan record
 
-WHEN a plan is computed THE engine SHALL record it as a `review_planned` loop record before any spend, with `depth` (`none`, `partial`, `full`), `targets[]` (per session `session_key`, `reason` one of a signal, `dev`, `probation`, `trial`, `audit`, `person`, and `slices[]` of turn ranges or `all`), `skipped[]` (with `saturated`, `budget`, `not_captured`, `pruned`, `infra_only` or `provider`) and `estimate_tokens` with the `cap_usd` that applies, `null` when no cap is given.
+WHEN a plan is computed THE engine SHALL record it as a `review_planned` loop record before any spend, with `depth` (`none`, `partial`, `full`), `targets[]` (per session `session_key`, `reason` one of a signal, `dev`, `probation`, `trial`, `audit`, `person`, and `slices[]` of turn ranges or `all`), `skipped[]` (with `saturated`, `budget`, `not_captured`, `pruned`, `infra_only`, `unreadable_stream` or `provider`) and `estimate_tokens` with the `cap_usd` that applies, `null` when no cap is given.
 
 - GIVEN any plan WHEN recorded THEN `review_planned` precedes every reviewer session
 
@@ -109,6 +76,21 @@ WHEN a signal on a unit finds the unit's cluster for that cause ([PRP-B12](impro
 WHEN a plan is made with `observe.raw = off` THE engine SHALL build the digest from the activity journal with `capture: activity_only`, read for those sessions only turns rebuilt from the activity journal, and skip a pruned session as `skipped: pruned`.
 
 - GIVEN a pruned session named by a signal WHEN planned THEN it is `skipped: pruned`
+
+### SRV-B66 A session with no turn and no clean end is infrastructure only
+
+WHEN a plan would read a session whose digest ([SRV-B11](session-digest.spec.md)) has `capture` `full` or `activity_only`, holds no turn and has an `end` other than `ok` THE engine SHALL skip it as `infra_only`.
+
+- GIVEN a session that stalled before its first turn, whose digest holds no turn and has `end` `stalled` WHEN planned THEN it is `skipped: infra_only`
+- GIVEN a session whose digest holds one turn and has `end` `timed_out` WHEN a `full` plan is made THEN it is a target and not skipped
+
+### SRV-B67 A session that ended ok with no turn has a stream no reader reads
+
+WHEN a plan would read a session whose digest ([SRV-B11](session-digest.spec.md)) has `capture` `full` or `activity_only`, holds no turn and has `end` `ok` THE engine SHALL skip it as `unreadable_stream`, with the session's `executor` beside its `session_key` and `reason` on the row of `skipped[]`.
+
+- GIVEN a session on executor `b` that ended `ok` and whose raw stream and journal give no turn WHEN planned THEN `skipped[]` holds a row with its `session_key`, `reason` `unreadable_stream` and `executor` `b`
+- GIVEN the same session with one turn read from its journal WHEN a `full` plan is made THEN it is a target and not skipped
+- GIVEN a session that ended `partial` with no turn WHEN a `signals` plan names it THEN it is `skipped: infra_only` and not `unreadable_stream`
 
 ### SRV-B17 Condensed view
 
@@ -206,9 +188,15 @@ WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--jso
 - GIVEN `improve review --dry-run` WHEN run THEN nothing is spent or written
 - GIVEN a fixture run with no review cap given WHEN `improve review --dry-run` prints its plan THEN it says `no cap` where it would give a number
 
+### SRV-B68 The review verbs name the executor of an unreadable stream
+
+WHEN `improve review show` or `improve review --dry-run` prints a session that the plan skipped as `unreadable_stream` THE engine SHALL print the session's executor with its reason, on the same line in the text form and as the field `executor` of its `skipped[]` row with `--json`.
+
+- GIVEN a run whose plan skipped a session on executor `b` as `unreadable_stream` WHEN `improve review show` prints it THEN the line that names the session names `unreadable_stream` and `b`
+- GIVEN the same run WHEN `improve review show --json` prints it THEN the session's row of `skipped[]` holds `executor` `b`
+
 ## Acceptance criteria
 
-- SRV-AC1 (SRV-B11, SRV-B12, SRV-B1, SRV-B2): Fixture sessions reproduce every digest cause and give no `tool_repeat` for repeated calls that did not fail, and the digest of a canary session holds no canary string and no path in clear
 - SRV-AC2 (SRV-B3, SRV-B4, SRV-B5, SRV-B9, SRV-B13, SRV-B14, SRV-B15, SRV-B16, SRV-B21): Fixture runs reproduce the plans of SRV-B3, SRV-B4 and SRV-B5, the slices each signal of SRV-B16 reads and the stable-mode money caps of SRV-B21, including `skipped` reasons, with no model call
 - SRV-AC3 (SRV-B6, SRV-B19, SRV-B20): The citation check reproduces SRV-B6 and rejects a remedy class from the other side of the producer and grader split
 - SRV-AC4 (SRV-B22): A source test fails if any module other than the review writer, the review report and the proposer names the review evidence folder
@@ -223,7 +211,9 @@ WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--jso
 - SRV-AC19 (SRV-B33): A fixture whose cap from the run share is under the estimate for its first target sets `cap_usd` at that estimate and starts that target's review, and the same fixture with a cap above that estimate sets `cap_usd` at that cap and selects the sessions SRV-B25 selects under it, as does a given `review_run_share` of 0, which reviews the first target only
 - SRV-AC20 (SRV-B33): A stable fixture with a daily cap given, whose day leaves less under it than the estimate for its first target, sets `cap_usd` at what the day leaves and starts no review, and one with no cap given holds `cap_usd` `null` and skips none as `skipped: budget`
 - SRV-AC50 (SRV-B17): A prompt that fits is held whole; one over the cap gives a view within it, marked, with `intent_cut` on `review_done`; a view that fits records none
-- SRV-AC65 (SRV-B56): A digest of a fixture session whose journal holds two `denied` events for one refused call, and whose raw stream gives both the same call id, counts one refusal, and the same session with no raw stream counts two
+- SRV-AC68 (SRV-B13, SRV-B65): A `full` plan over a fixture run with one session whose raw stream gives turns and one whose raw stream holds lines that give no turn but whose journal holds calls of a tool lists both sessions as targets, with no model call
+- SRV-AC69 (SRV-B15, SRV-B66, SRV-B67): A fixture plan over a session that ended `ok` with no turn and a session that stalled with no turn lists the first in `skipped[]` as `unreadable_stream` with its `executor` and the second as `infra_only`, in a `full` plan and in a `signals` plan whose signals name both, with no model call
+- SRV-AC70 (SRV-B68): `improve review show` of a fixture run whose plan skipped a session as `unreadable_stream` prints that session's executor on the line that names its reason, and its `--json` form holds the executor on the skipped row
 
 ## Open questions
 

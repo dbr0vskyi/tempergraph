@@ -59,7 +59,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [workflow-lessons.spec.md](workflow-lessons.spec.md) LSN: per-step lessons files and how they render and change.
 - [improvement-data.spec.md](improvement-data.spec.md) IMD: the loop's requirements on the shared run store.
 - [improvement-aims.spec.md](improvement-aims.spec.md) AIM: what a workflow declares it aims for (`improvement.aims`): run targets, unit purposes and cost shares, invariant patterns.
-- [session-review.spec.md](session-review.spec.md) SRV: the model-free session digest, review plans and the tool-less reviewer.
+- [session-review.spec.md](session-review.spec.md) SRV: review plans and the reasons a plan skips a session, the tool-less reviewer, its records and the review verbs.
 - [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
 - [judge-calibration.spec.md](judge-calibration.spec.md) JCL: gold case sets, judge scores and figures, the acceptance bar and state.
@@ -142,6 +142,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
 - [review-unit-declaration.spec.md](review-unit-declaration.spec.md) SRV (split from 44): what a session reviewer is told of a unit, with the intermediate outcome it serves.
 - [review-observations.spec.md](review-observations.spec.md) SRV (split from 44): the category catalog, the reason a dropped observation carries, and how observations are listed, counted and re-checked.
+- [session-digest.spec.md](session-digest.spec.md) SRV (split from session-review): the model-free digest of every session, its turns and tool calls read on any executor that streams events, and the causes made from it.
 - [unverified-session-end.spec.md](unverified-session-end.spec.md) SRV (split from 44): a step session that ended after a failed write, edit or shell call nothing repaired, its signal and the category `false_completion`.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.

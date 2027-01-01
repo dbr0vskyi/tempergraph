@@ -18,7 +18,7 @@ A finding the loop makes of a failure, and the issue or "seen again" comment tha
 - `repeat-classes.spec.md`: the repeat class and its signals (RPC-B1)
 - `run-events.spec.md`: the commit a judgement record names (EVT-B30)
 - `self-improvement.spec.md`: the fingerprint of a finding (SIL-B2)
-- `session-review.spec.md`: the session digest and the causes made from it (SRV-B11, SRV-B12)
+- `session-digest.spec.md`: the session digest and the causes made from it (SRV-B11, SRV-B12)
 
 ## Does not own
 
@@ -40,7 +40,7 @@ WHEN the loop makes a finding `engine_error` THE loop SHALL give it `errors`: th
 
 ### LFF-B2 A finding made from session digests names its sessions
 
-WHEN the loop makes a finding from the digests of the segment's sessions ([SRV-B12](session-review.spec.md), [SRV-B31](judge-read-share.spec.md)) THE loop SHALL give it `sessions`: one entry for each session whose digest it was made from, at most 20, holding the session's key, and no field when no session of the segment made it.
+WHEN the loop makes a finding from the digests of the segment's sessions ([SRV-B12](session-digest.spec.md), [SRV-B31](judge-read-share.spec.md)) THE loop SHALL give it `sessions`: one entry for each session whose digest it was made from, at most 20, holding the session's key, and no field when no session of the segment made it.
 
 - GIVEN a step session whose digest holds an idle span WHEN the segment exits THEN the finding `idle_burn` of its unit holds `sessions` with the key of that session
 - GIVEN two sessions of one unit whose digests each hold a failed repeat WHEN the segment exits THEN one finding `tool_repeat` of count 2 holds the keys of both
@@ -48,7 +48,7 @@ WHEN the loop makes a finding from the digests of the segment's sessions ([SRV-B
 
 ### LFF-B3 A judge or retry finding holds the figures of its sessions
 
-WHEN the loop makes the finding `judge_unread_pass`, `judge_partial_read` or `retry_same_path` THE loop SHALL put in each entry of its `sessions` the numbers its cause was computed from: `changed_read` and `changed_total` of the judge's digest, or `prior_overlap` of the retry's digest ([SRV-B11](session-review.spec.md)).
+WHEN the loop makes the finding `judge_unread_pass`, `judge_partial_read` or `retry_same_path` THE loop SHALL put in each entry of its `sessions` the numbers its cause was computed from: `changed_read` and `changed_total` of the judge's digest, or `prior_overlap` of the retry's digest ([SRV-B11](session-digest.spec.md)).
 
 - GIVEN a judge that passed every blocker after opening none of 4 changed paths WHEN the segment exits THEN the entry of `judge_unread_pass` holds `changed_read` 0 and `changed_total` 4
 - GIVEN a judge that escalated after opening 1 of 10 changed paths WHEN the segment exits THEN the entry of `judge_partial_read` holds `changed_read` 1 and `changed_total` 10

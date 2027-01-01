@@ -218,8 +218,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     an.add_argument("--executor", help="the executor of the analysis session")
     an.add_argument("--json", action="store_true", help="print the cause record as JSON")
     _caller(an)
-    ns = isub.add_parser("analyses", help="a workflow's cause analyses counted by cause kind: recorded, and refused "
-                                          "unparsed per reason; read-only")
+    ns = isub.add_parser("analyses", help="a workflow's cause analyses counted by cause kind: recorded (and those "
+                                          "with a sub-cause left out), and refused unparsed per reason; read-only")
     ns.add_argument("workflow", help="the workflow")
     ns.add_argument("--json", action="store_true", help="print the counts as JSON")
     from tempergraph.cli.improve_review import add_review_parser
