@@ -62,7 +62,7 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 2.1 | chore | R1 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Append entry `E0.11.0-19` (id read again at the base), audience operator, kind behaviour, surface document, migrate action none with a reason, proof SSS-AC2, SSS-AC3, SSS-AC4, and a line within 25 words saying the setup step's fallback check accepts the reason however the sentence is capitalised | | |
+| 2.1 | chore | R1 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Append entry `E0.11.0-19` (id read again at the base), audience operator, kind behaviour, surface document, migrate action none with a reason, proof SSS-AC2, SSS-AC3, SSS-AC4, and a line within 25 words saying the setup step's fallback check accepts the reason however the sentence is capitalised | ✓ 2027-01-01 | |
 
 ## 3. Verification
 
