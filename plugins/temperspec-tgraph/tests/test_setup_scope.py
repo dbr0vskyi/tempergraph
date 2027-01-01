@@ -113,6 +113,72 @@ def test_ts_set_fallback_a_request_that_names_no_folder_reads_every_component_an
     assert _setup(root)["ts-set-fallback"] == ["fail"]
 
 
+ALL_OVERVIEW = OVERVIEW.replace("- web (`web/`): no spec yet\n- worker (`worker/`): no spec yet\n", "")
+NOTE_SECTIONS = ("# Setup: {task}\n\n## Components\n\n- api: `docs/specs/api.spec.md`\n\n## Anomalies\n\n{anomalies}\n\n"
+                 "## Not covered\n\n{reason}\n")
+
+
+def _fallback(root: Path, anomalies: str = "- None", reason: str = "- None") -> tuple[str, str]:
+    """The ts-set-fallback status and fix of a note with the given Anomalies and Not covered, for a request that
+    names no folder."""
+    _repo(root, THREE)
+    _listed(root, "Answer 400 to a request with no id.")
+    _repo(root, {"docs/specs/overview.spec.md": ALL_OVERVIEW, "docs/specs/api.spec.md": API,
+                 f"docs/tasks/{TASK}.setup.md": NOTE_SECTIONS.format(task=TASK, anomalies=anomalies, reason=reason)})
+    ctx = CheckContext(unit="setup", workdir=root, request={"task_id": TASK},
+                       artifacts={"setup": {"overview": "docs/specs/overview.spec.md",
+                                            "setup_note": f"docs/tasks/{TASK}.setup.md"}},
+                       git=GitFacts(), allow=SPEC.allow_commands, out_dir=root.parent / f"{root.name}.fb",
+                       deadline_at=time.monotonic() + 60)
+    res, _ = run_check(SPEC.units["setup"].gate, ctx)
+    (f,) = [f for f in res.findings if f.criterion == "ts-set-fallback"]
+    return f.status, str(f.fix)
+
+
+def test_sss_ac1_the_setup_brief_tells_where_to_state_that_the_request_names_no_folder(tmp_path: Path) -> None:
+    # AC 1 (guard: the brief sentence already exists and must not change)
+    two = {"api/handlers.py": "def get():\n    return 1\n", "web/page.js": "export const p = 1\n"}
+    sentence = f"under Not covered, that {routing.NAMES_NONE}"
+    out, ex = _run(tmp_path / "none", two, "Answer 400 to a request with no id.")
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    (prompt,) = ex.prompts("setup")
+    assert sentence in prompt
+    out, ex = _run(tmp_path / "named", two, REQUEST)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert all(routing.NAMES_NONE not in p for p in ex.prompts("setup"))
+    files = {**THREE, "docs/specs/overview.spec.md": OVERVIEW, "docs/specs/api.spec.md": API}
+    out, ex = _run(tmp_path / "overview", files, "The page in `web/page.js` shows the id.")
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert all(routing.NAMES_NONE not in p for p in ex.prompts("setup"))
+
+
+def test_sss_ac2_the_reason_under_not_covered_passes_in_any_letter_case(tmp_path: Path) -> None:
+    # AC 1
+    words = routing.NAMES_NONE
+    capital = f"- {words[0].upper()}{words[1:]}, so every component is specified"
+    assert _fallback(tmp_path / "a", reason=capital)[0] == "pass"
+    broken = "- " + words.upper().replace("NAMES ", "NAMES\n    ")
+    assert _fallback(tmp_path / "b", reason=broken)[0] == "pass"
+    inside = f"- Because {words} here, all were read"
+    assert _fallback(tmp_path / "c", reason=inside)[0] == "pass"
+
+
+def test_sss_ac3_the_reason_outside_not_covered_fails(tmp_path: Path) -> None:
+    # AC 2
+    elsewhere = _fallback(tmp_path / "a", anomalies=f"- {routing.NAMES_NONE}")
+    assert elsewhere[0] == "fail"
+    assert _fallback(tmp_path / "b")[0] == "fail"
+
+
+def test_sss_ac4_the_fix_names_not_covered_and_the_words_and_following_it_passes(tmp_path: Path) -> None:
+    # AC 2, AC 4 (the one check whose fix a step could follow and still fail)
+    status, fix = _fallback(tmp_path / "a")
+    assert status == "fail" and "Not covered" in fix and routing.NAMES_NONE in fix
+    words = routing.NAMES_NONE
+    sentence = f"- {words[0].upper()}{words[1:]}, so every component is specified."
+    assert _fallback(tmp_path / "b", reason=sentence)[0] == "pass"
+
+
 def test_ts_set_later_a_second_task_in_a_listed_component_specifies_it_alone(tmp_path: Path) -> None:
     root = _repo(tmp_path, THREE)
     _written(root)

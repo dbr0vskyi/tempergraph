@@ -1,7 +1,7 @@
 ---
 task: sf1
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/temperspec-tgraph/docs/specs/setup-scope-statement.spec.md]
 ---
 
@@ -49,11 +49,11 @@ Weight: heavy (large-context)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 1.1 | test | R3 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC1 | Add `test_sss_ac1_the_setup_brief_tells_where_to_state_that_the_request_names_no_folder`: through a run of the setup step (as `_run` does) on a repository with no overview spec and folders `api/`, `web/`, the brief holds the sentence about `Not covered` and `routing.NAMES_NONE` when the request names neither; it does not when the request names `api/`, nor when an overview spec exists | | The brief sentence `routing.scope_line` already writes, which the change must not alter |
-| 1.2 | test | R1, R5 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC2 | Add `test_sss_ac2_the_reason_under_not_covered_passes_in_any_letter_case`: with a request naming no folder, `ts-set-fallback` passes for a `Not covered` bullet opening with the words capitalised and followed by a comma and other words, for the words in capitals broken by a line break and an indent after `names`, and for the words in lower case with other words before and after | | |
-| 1.3 | test | R2, R5 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC3 | Add `test_sss_ac3_the_reason_outside_not_covered_fails`: `ts-set-fallback` fails for a note whose `Not covered` holds `None` and whose `Anomalies` section holds the words, and for a note that holds them in no section | | |
-| 1.4 | test | R2, R4, R5 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC4 | Add `test_sss_ac4_the_fix_names_not_covered_and_the_words_and_following_it_passes`: the finding's fix of a note with the words nowhere names `Not covered` and `routing.NAMES_NONE`, and the same note passes once `Not covered` holds a capitalised sentence starting with those words | | |
-| 1.5 | code | R1, R2, R4 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | In `_setup_scope` (line 946 onwards) read the lines of the `Not covered` section (`fmt.sections` with a lower-cased heading, as `_setup_evidence` reads `Evidence`; no lines when the section is missing), collapse white space with `" ".join(text.split())`, and compare with `casefold` on both sides; fail otherwise with the same message and severity and a fix that says to write under `Not covered` a sentence that starts with the words `the request names no component folder`; no other check changes | | |
+| 1.1 | test | R3 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC1 | Add `test_sss_ac1_the_setup_brief_tells_where_to_state_that_the_request_names_no_folder`: through a run of the setup step (as `_run` does) on a repository with no overview spec and folders `api/`, `web/`, the brief holds the sentence about `Not covered` and `routing.NAMES_NONE` when the request names neither; it does not when the request names `api/`, nor when an overview spec exists | ✓ 2027-01-01 | The brief sentence `routing.scope_line` already writes, which the change must not alter |
+| 1.2 | test | R1, R5 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC2 | Add `test_sss_ac2_the_reason_under_not_covered_passes_in_any_letter_case`: with a request naming no folder, `ts-set-fallback` passes for a `Not covered` bullet opening with the words capitalised and followed by a comma and other words, for the words in capitals broken by a line break and an indent after `names`, and for the words in lower case with other words before and after | ✓ 2027-01-01 | |
+| 1.3 | test | R2, R5 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC3 | Add `test_sss_ac3_the_reason_outside_not_covered_fails`: `ts-set-fallback` fails for a note whose `Not covered` holds `None` and whose `Anomalies` section holds the words, and for a note that holds them in no section | ✓ 2027-01-01 | |
+| 1.4 | test | R2, R4, R5 | `plugins/temperspec-tgraph/tests/test_setup_scope.py` | SSS-AC4 | Add `test_sss_ac4_the_fix_names_not_covered_and_the_words_and_following_it_passes`: the finding's fix of a note with the words nowhere names `Not covered` and `routing.NAMES_NONE`, and the same note passes once `Not covered` holds a capitalised sentence starting with those words | ✓ 2027-01-01 | |
+| 1.5 | code | R1, R2, R4 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | In `_setup_scope` (line 946 onwards) read the lines of the `Not covered` section (`fmt.sections` with a lower-cased heading, as `_setup_evidence` reads `Evidence`; no lines when the section is missing), collapse white space with `" ".join(text.split())`, and compare with `casefold` on both sides; fail otherwise with the same message and severity and a fix that says to write under `Not covered` a sentence that starts with the words `the request names no component folder`; no other check changes | ✓ 2027-01-01 | |
 
 ### Phase 2: The release note
 
