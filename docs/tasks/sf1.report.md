@@ -8,7 +8,7 @@
 | AC 2 | done | `plugins/temperspec-tgraph/tests/test_setup_scope.py::test_sss_ac3_the_reason_outside_not_covered_fails` |
 | AC 3 | done | `plugins/temperspec-tgraph/tests/test_setup_scope.py::test_sss_ac1_the_setup_brief_tells_where_to_state_that_the_request_names_no_folder` |
 | AC 4 | done | `plugins/temperspec-tgraph/tests/test_setup_scope.py::test_sss_ac4_the_fix_names_not_covered_and_the_words_and_following_it_passes` |
-| AC 5 | done | `plugins/temperspec-tgraph/tests/test_setup_scope.py::test_sss_ac2_the_reason_under_not_covered_passes_in_any_letter_case` |
+| AC 5 | done | `plugins/temperspec-tgraph/tests/test_setup_scope.py::test_sss_ac3_the_reason_outside_not_covered_fails` |
 | AC 6 | done | No single test decides it: the spec's size and the absence of text-search tests are held by the existing suites `tests/test_spec_budget_and_moved_ids.py` and the engine's `tests/test_spec_budget.py`, and the new tests assert check results. |
 
 ## Verification

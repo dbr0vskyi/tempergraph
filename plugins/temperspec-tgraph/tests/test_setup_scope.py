@@ -164,7 +164,11 @@ def test_sss_ac2_the_reason_under_not_covered_passes_in_any_letter_case(tmp_path
 
 
 def test_sss_ac3_the_reason_outside_not_covered_fails(tmp_path: Path) -> None:
-    # SSS-AC3, AC 2
+    # SSS-AC3, AC 2, AC 5 (the three model-free cases: a capitalised bullet passes, the reason only in another
+    # section fails, no reason fails)
+    words = routing.NAMES_NONE
+    capital = f"- {words[0].upper()}{words[1:]}, so every component is specified"
+    assert _fallback(tmp_path / "c", reason=capital)[0] == "pass"
     elsewhere = _fallback(tmp_path / "a", anomalies=f"- {routing.NAMES_NONE}")
     assert elsewhere[0] == "fail"
     assert _fallback(tmp_path / "b")[0] == "fail"
