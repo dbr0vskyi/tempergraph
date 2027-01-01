@@ -21,7 +21,7 @@ A cluster of findings says that something repeats, not why. A cause analysis ask
 
 ## Does not own
 
-- The reason an unreadable reply is refused for, the second session that a repeating reason skips, the author a caller gives and the count of analyses by cause kind: `cause-analysis-diagnosis.spec.md`
+- The reason an unreadable reply is refused for, the second session that a repeating reason skips, the author a caller gives, the entry that names a sub-cause left out and the count of analyses by cause kind: `cause-analysis-diagnosis.spec.md`
 - Which clusters exist, how they are ranked and listed, and the change classes: `improvement-proposals.spec.md`
 - What a literal is and what request words are: `proposal-literal-check.spec.md`
 - Drafting, trialling and opening a change that a cause points at: `improvement-proposals.spec.md`
@@ -159,7 +159,7 @@ WHEN an analysis ends in any state THE engine SHALL write `improve/analyses/<ana
 
 ### CAN-B29 A recorded analysis holds the cause
 
-WHEN a reply gives a cause, a place, a remedy class, one to three candidates, evidence and a confidence from 0 to 1 and no rule of this spec refuses it THE engine SHALL record it with state `recorded` and the fields `cause`, `place`, `remedy_class`, `evidence[]`, `candidates[]`, each candidate holding `files[]`, `change` and `test`, `confidence` and `sub_causes[]`, empty when the reply gives none (CAN-B32).
+WHEN a reply gives a cause, a place, a remedy class, one to three candidates, evidence and a confidence from 0 to 1 and no rule of this spec refuses it THE engine SHALL record it with state `recorded` and the fields `cause`, `place`, `remedy_class`, `evidence[]`, `candidates[]`, each candidate holding `files[]`, `change` and `test`, `confidence` and `sub_causes[]`, empty when the reply gives no sub-cause that pairs (CAN-B32).
 
 - GIVEN a reply that gives all of them WHEN it is recorded THEN the record holds the cause, the place, the remedy class, the cited ids as `evidence[]`, each candidate's `files[]`, `change` and `test`, and the confidence
 - GIVEN a reply that gives no sub-causes and no other fault WHEN it is recorded THEN `sub_causes[]` is empty and the other fields are as the reply gave them
@@ -167,20 +167,19 @@ WHEN a reply gives a cause, a place, a remedy class, one to three candidates, ev
 
 ### CAN-B18 Place and remedy class
 
-WHEN a reply names a place THE engine SHALL take a place other than `engine`, `environment` and `request` for a path and accept its `remedy_class` only when that is a change class of [PRP-B14](improvement-proposals.spec.md), and accept the `remedy_class` of those three words only when it is the same word, reading any other pair as no analysis.
+WHEN a reply names a place THE engine SHALL take a place other than `engine`, `environment` and `request` for a path and accept its `remedy_class` only when that is a change class of [PRP-B14](improvement-proposals.spec.md), and accept the `remedy_class` of those three words only when it is the same word, reading any other pair given for the cause as no analysis.
 
 - GIVEN a path of the package as place and the class `prompt` WHEN the reply is read THEN the pair is valid
 - GIVEN place `engine` and remedy class `engine` WHEN the reply is read THEN the pair is valid
-- GIVEN place `request` and remedy class `prompt` WHEN the reply is read THEN the reply cannot be read as an analysis
+- GIVEN a reply whose cause has place `request` and remedy class `prompt` WHEN the reply is read THEN the reply cannot be read as an analysis
 
 ### CAN-B32 A record can hold sub-causes
 
-WHEN a reply holds sub-causes THE engine SHALL read each as a sentence, a place and remedy class paired as CAN-B18 pairs them, a share that is a number, taken rounded half up to a whole percent and then from 1 to 100, and a list of evidence ids, record them in the order given as `sub_causes[]` with the fields `cause`, `place`, `remedy_class`, `share` and `evidence[]`, and read a reply with a sub-cause of any other shape as no analysis.
+WHEN a reply holds sub-causes THE engine SHALL read each as a sentence, a place, a remedy class, a share that is a number, taken rounded half up to a whole percent and then from 1 to 100, and a list of evidence ids, record those whose place and remedy class pair as CAN-B18 pairs them in the order given as `sub_causes[]` with the fields `cause`, `place`, `remedy_class`, `share` and `evidence[]`, leave the others out, and read a reply with a sub-cause of any other shape as no analysis.
 
-- GIVEN a reply with two sub-causes of this shape WHEN it is recorded THEN `sub_causes[]` holds both in the order given, each with `cause`, `place`, `remedy_class`, `share` and `evidence[]`
-- GIVEN a sub-cause whose share is written `28.0` or `12.5` WHEN the reply is recorded THEN its `share` is 28 or 13
-- GIVEN a sub-cause whose share is 0, 0.4, 100.5 or 101, or is not a number WHEN the reply is read THEN the reply cannot be read as an analysis
-- GIVEN a sub-cause with place `request` and remedy class `prompt` WHEN the reply is read THEN the reply cannot be read as an analysis
+- GIVEN a reply with two sub-causes of this shape, with shares written `28.0` and `12.5` WHEN it is recorded THEN `sub_causes[]` holds both in the order given, each with `cause`, `place`, `remedy_class`, `share` and `evidence[]`, the shares being 28 and 13
+- GIVEN a sub-cause whose share is 0, 0.4, 100.5 or 101, is not a number, or whose remedy class is not a string WHEN the reply is read THEN the reply cannot be read as an analysis
+- GIVEN a sub-cause with place `engine` and remedy class `lessons` that cites a fingerprint of another cluster, beside one that pairs WHEN the reply is recorded THEN `sub_causes[]` holds the one that pairs only and no `citation_missing` refusal is made, and WHEN every sub-cause is like the first THEN the reply is recorded with `sub_causes[]` empty
 
 ### CAN-B33 At most three sub-causes
 
@@ -188,6 +187,7 @@ WHEN a reply gives more than three sub-causes THE engine SHALL refuse the record
 
 - GIVEN a reply with four sub-causes WHEN it is checked THEN the record is `refused` with `sub_causes`
 - GIVEN a reply with three sub-causes and no other fault WHEN it is checked THEN no `sub_causes` refusal is made
+- GIVEN a reply with four sub-causes, one of which does not pair WHEN it is checked THEN the record is `refused` with `sub_causes`
 
 ### CAN-B34 A sub-cause is checked as the cause is
 
@@ -292,11 +292,11 @@ WHEN `analysis_cap_usd` is given as zero THE engine SHALL exit 2 before any sess
 - CAN-AC6 (CAN-B10, CAN-B11, CAN-B12, CAN-B13): Fixture replies with no evidence, with four candidates, with a candidate file that leaves the package folder and with a ticket id in the cause sentence are `refused` with `uncited`, `candidates`, `outside_package` and `literal` in turn, and a reply with place `request` and a candidate that names no file is not refused for it
 - CAN-AC7 (CAN-B14): A fixture reply that breaks two rules gets the refusal that comes first in the order of CAN-B14
 - CAN-AC8 (CAN-B15, CAN-B16): A fixture reply that says no cause was found gives state `no_cause_found` with no candidate and no refusal, a first reply with no block and a second with one is `recorded` with two sessions in `spend`, and two replies with no block are `refused` with `unparsed`
-- CAN-AC9 (CAN-B17, CAN-B29, CAN-B18): A fixture cluster of three runs whose findings share one planted cause, with a valid reply that names the planted file as its place, gives a `recorded` record with every field of CAN-B17 and CAN-B29, a refused record holds the fields of CAN-B17 with `refusal` set, and a place and remedy class that CAN-B18 does not pair give no `recorded` record
+- CAN-AC9 (CAN-B17, CAN-B29, CAN-B18): A fixture cluster of three runs whose findings share one planted cause, with a valid reply that names the planted file as its place, gives a `recorded` record with every field of CAN-B17 and CAN-B29, a refused record holds the fields of CAN-B17 with `refusal` set, and a cause whose place and remedy class CAN-B18 does not pair gives no `recorded` record
 - CAN-AC10 (CAN-B19, CAN-B20): An engine-side fixture cluster is analysed and a reply with place `engine` is `recorded`; a `file:` id of an existing line of the engine's source holds for it and fails for a workflow-side cluster; no file of the engine's source changes
 - CAN-AC11 (CAN-B21, CAN-B22): A fixture analysis against a code host that records its calls leaves it none, and gives the same state, cause, place, remedy class, evidence and candidates with the autonomy unlowered, with `record` set by `TEMPERGRAPH_AUTONOMY` or `loop_autonomy` and with `loop_dry_run` true, and every file new or changed in the state root lies under `improve/analyses/`
 - CAN-AC12 (CAN-B23, CAN-B24): `improve show` prints a fixture analysis record by its id and writes nothing, and `improve backlog --json` gives each fixture cluster the id, state, refusal and reason of its newest analysis record, or null, and the text backlog names its state, refusal and reason
 - CAN-AC13 (CAN-B25, CAN-B26, CAN-B31, CAN-B27): A fixture session that reported 0.20 USD leaves one session and 0.20 USD reported in `spend`; a second session's spend limit is what a given `analysis_cap_usd` leaves after the first, and none starts when nothing is left, and with none given a session has no spend limit; a session that times out gives `refused` with `session_failed` and `error_class` `timed_out` and no second session
 - CAN-AC14 (CAN-B7): A fixture cluster whose cause is `judge_blocked:c1` at unit `a`, with member runs that kept blocking judgements of `c1` and of `c2` at `a`, gives a prompt that holds the index line of each judgement file at `a` that holds `c1` and none of a file that holds only `c2`, and a fixture cluster whose cause names no criterion gives a prompt with no such line
-- CAN-AC15 (CAN-B29, CAN-B32, CAN-B33, CAN-B34): Fixture replies with two valid sub-causes and with none are `recorded` with `sub_causes[]` of two entries in the order given and with `sub_causes[]` empty; a share written `28.0` or `12.5` is recorded as 28 or 13 with no second session; a share of 0, of 100.5, one that is not a number and place `request` with remedy class `prompt` in a sub-cause each cannot be read as an analysis; four sub-causes are `refused` with `sub_causes`; sub-causes that cite another cluster's fingerprint, leave the package folder and hold a ticket id are `refused` with `citation_missing` (that id in `missing[]`), `outside_package` and `literal` in turn
+- CAN-AC15 (CAN-B29, CAN-B32, CAN-B33, CAN-B34): Fixture replies with two valid sub-causes and with none are `recorded` with `sub_causes[]` of two entries in the order given and with `sub_causes[]` empty; a share written `28.0` or `12.5` is recorded as 28 or 13 with no second session; a share of 0, of 100.5, one that is not a number and a remedy class that is not a string in a sub-cause each cannot be read as an analysis; a sub-cause with place `engine` and remedy class `lessons` is left out with no refusal for the ids it cites, so that a reply with it beside one that pairs is `recorded` with `sub_causes[]` of that one, and a reply with every sub-cause so is `recorded` with `sub_causes[]` empty; four sub-causes, also when one of them does not pair, are `refused` with `sub_causes`; sub-causes that cite another cluster's fingerprint, leave the package folder and hold a ticket id are `refused` with `citation_missing` (that id in `missing[]`), `outside_package` and `literal` in turn
 - CAN-AC16 (CAN-B10, CAN-B14, CAN-B35): A fixture reply whose sub-cause cites no `run:` id is `refused` with `uncited`; shares are `refused` with `shares` at 29 for 11 of 40 member runs, at 14 for 5 of 38 and at a sum of 102, and not at 28, 13 and a sum of 101; a reply with a share above what its cited runs allow and a candidate file outside the package folder is `refused` with `shares`, the first in the order of CAN-B14
