@@ -1,7 +1,7 @@
 ---
 task: ob1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/outside-source-seconds.spec.md, plugins/tempergraph/docs/specs/outside-command-results.spec.md]
 ---
 

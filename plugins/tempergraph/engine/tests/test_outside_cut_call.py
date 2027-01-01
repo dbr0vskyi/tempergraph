@@ -36,8 +36,8 @@ def _hold(r: Repo, run: Any) -> None:
     """The run, the stored row of the machine's run and the entry all hold the three numbers or none."""
     rows = r.rows()
     entry = checkmod.command_entries([run.to_json()])[0][0]
-    assert THREE <= run.to_json().keys() and THREE <= entry.keys()
-    assert THREE <= rows[-1]["run"].keys()
+    assert run.to_json().keys() >= THREE and entry.keys() >= THREE
+    assert rows[-1]["run"].keys() >= THREE
 
 
 def test_oss_ac4_a_call_cut_at_its_bound_holds_three_numbers_and_writes_a_note_line(

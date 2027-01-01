@@ -7,6 +7,7 @@ writes nothing in the repository.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import time
@@ -71,10 +72,8 @@ def _note(out_dir: Path, number: int, name: str, bound: float, usual_s: float | 
     """OSS-B4: the one line of a call that ended at its bound, in its own file beside the command's `<n>.out`."""
     known = "usual time not known" if usual_s is None else f"usual time {round(usual_s)} s"
     line = f"outside source {name} ended at its bound: given {round(bound)} s, {known}, used {round(used)} s\n"
-    try:
+    with contextlib.suppress(OSError):  # a source never raises the check (OCR-B13)
         (out_dir / f"{number}.outside.note").write_text(line, encoding="utf-8")
-    except OSError:  # a source never raises the check (OCR-B13)
-        pass
 
 
 def _last_line(path: Path) -> str | None:
