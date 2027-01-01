@@ -10,7 +10,7 @@ A temperspec run is measured against the task's acceptance criteria and nothing 
 ## Steps
 
 1. Ask what should be true when the work is done, in the user's words. Do not read the code to decide it for them.
-2. Write each answer as one acceptance criterion: a numbered sentence that someone outside can observe and a test can prove. One result per sentence. No "works well", "fast" or "handles errors" without the event and the result. No file, function or class name unless someone outside depends on it.
+2. Write each answer as one acceptance criterion: a numbered sentence that someone outside can observe and a test can prove. One result per sentence. No "works well", "fast" or "handles errors" without the event and the result. No file, function or class name unless someone outside depends on it. Ask, for each number in a criterion, whether it is a rule the person decided, a value someone may change, a value another part owns or an example: ask for the setting's name when someone may change it, and ask for the owner's name when another part owns it; ask for no name for a rule the person decided. Write an example as the property first and the example after it (for instance "a request on an idle session is refused, for example after 31 idle minutes"), never as the example alone.
 3. Say which criteria are the user's and which you inferred, and drop each inferred one the user does not confirm. Never add a criterion to make the task look complete.
 4. Ask whether the run delivers code or documents only. For documents only, the task says `docs only`.
 5. Ask how much the run may ask them, and name what each value does:
