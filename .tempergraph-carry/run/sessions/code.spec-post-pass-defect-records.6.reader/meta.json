@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-post-pass-defect-records.6.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/op2/sessions/code.spec-post-pass-defect-records.6.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2027-01-01T23:35:35.860Z",
+  "ended_at": "2027-01-01T23:35:48.073Z",
+  "session_id": "23d51157-e564-437d-a069-c0c45e6079e2",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1214372,
+  "cli_version": "2.1.358"
+}

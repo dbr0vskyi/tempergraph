@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "tg/temperspec/op2",
-  "base_commit": "5730ecf025d751f8f330fc45db27aa542a4495e7",
+  "branch": "land/dr1-fr",
+  "base_commit": null,
   "root_kind": "sibling"
 }

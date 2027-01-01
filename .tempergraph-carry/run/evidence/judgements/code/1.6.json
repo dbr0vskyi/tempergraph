@@ -1,0 +1,56 @@
+{
+  "schema_version": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 6,
+  "blockers": [
+    {
+      "criterion": "ts-code-related",
+      "evidence": "UNVERIFIABLE: The reader results only restate spec text and compare nothing with code, so I checked the touched behaviours myself and found no contradiction. WTR-B21's uncommitted warning still counts other paths (workspace.py:291-297). WTR-B22 removes a failed new worktree (workspace.py:426-431). WTR-B24's new `request_file` field is defaulted (workspace.py:144). `work` was added to run_exit (EV…",
+      "fix": "the owner decides; the listed specs are beyond the reading budget",
+      "status": "UNVERIFIABLE",
+      "place": "the related specs listed 'for nobody' in .tempergraph/places/code.md lines 47-126",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-code-related",
+      "severity": "blocker",
+      "status": "UNVERIFIABLE",
+      "evidence": "The reader results only restate spec text and compare nothing with code, so I checked the touched behaviours myself and found no contradiction. WTR-B21's uncommitted warning still counts other paths (workspace.py:291-297). WTR-B22 removes a failed new worktree (workspace.py:426-431). WTR-B24's new `request_file` field is defaulted (workspace.py:144). `work` was added to run_exit (EVT-B15, runner.…",
+      "place": "the related specs listed 'for nobody' in .tempergraph/places/code.md lines 47-126",
+      "fix": "the owner decides; the listed specs are beyond the reading budget",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        ".tempergraph/places/code.md": "3b4b81ceb5a32f78"
+      }
+    },
+    {
+      "criterion": "ts-code-lean",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Leads for the reviewer. Each only searches document text or pins the exact wording of a document: plugins/tempergraph/engine/tests/test_request_refusal_retired.py:17 (spec size and heading counts, a text search of specs); plugins/tempergraph/engine/tests/test_request_refusal_retired.py:27 (a text search of source files for a word); plugins/tempergraph/engine/tests/test_shell_skills.py:175 (exact …",
+      "place": "plugins/tempergraph/engine/tests/test_request_refusal_retired.py:17,27; test_shell_skills.py:175; test_cli_help.py:129",
+      "fix": "warning only; the criteria (AC 8, CLI-AC28, SHL-AC15) ask for these text checks",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_request_refusal_retired.py": "c36656656a103675"
+      }
+    }
+  ]
+}
