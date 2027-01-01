@@ -25,8 +25,11 @@ SAYS: dict[str, tuple[int, tuple[str, ...]]] = {
                     "a line a search printed shows a heading and not what the document states")),
     "TRI-AC4": (6, ("decide whether a spec you opened covers it",
                     "with the limits, defaults and cases of the criterion the need comes from",
-                    "a need is covered only when a behaviour and an acceptance criterion")),
+                    "a need is covered only when a behaviour and an acceptance criterion",
+                    "a limit or default a spec names by its setting or its owner counts as stated")),
     "TRI-AC5": (6, ("a gap row names only a search you ran",)),
+    "TRI-AC6": (5, ("in the `limits` category",
+                    "ask, for each number a criterion states, which kind of value it is")),
 }
 
 
@@ -96,8 +99,15 @@ def test_tri_ac3_the_prompt_opens_each_listed_document(tmp_path: Path) -> None: 
     _prove("TRI-AC3", tmp_path)
 
 
-def test_tri_ac4_the_prompt_decides_coverage_from_the_specs_opened(tmp_path: Path) -> None:  # TRI-AC4, AC 1, AC 3
+def test_tri_ac4_the_prompt_decides_coverage_from_the_specs_opened(tmp_path: Path) -> None:  # TRI-AC4, AC 1, AC 3, AC 5, AC 9
     _prove("TRI-AC4", tmp_path)
+
+
+def test_tri_ac6_the_prompt_asks_the_kind_of_each_number_and_still_copies_criteria(tmp_path: Path) -> None:  # TRI-AC6, AC 5, AC 9
+    _prove("TRI-AC6", tmp_path)
+    step2 = _step(2) or ""
+    assert "copy every acceptance criterion the task states into the note" in step2
+    assert "do not add one, drop one or reword one so that its meaning shifts" in step2
 
 
 def test_tri_ac5_a_gap_row_names_only_a_search_that_ran(tmp_path: Path) -> None:  # TRI-AC5, AC 3
