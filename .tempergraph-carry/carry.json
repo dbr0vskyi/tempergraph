@@ -6,13 +6,18 @@
   "workflow": "temperspec",
   "task_id": "op2",
   "workflow_version": "0.11.0+59f41ce58700",
-  "seq": 207,
-  "lease": null,
-  "pushed_at": "2027-01-01T07:04:12.711Z",
+  "seq": 208,
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3169074,
+    "since": "2027-01-01T07:05:21.840Z"
+  },
+  "pushed_at": "2027-01-01T07:05:24.160Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "d8789d6fee8a1b0d4e3c0a7f3ee878fe79dd0e298db4bd0dafd8f062f6427378",
     "ledger.jsonl": "24c8c6b7931662bcc135aaf33d74edc4e0f6844eb3617c355a186d127380d46c",
+    "run/answers/ask_owner.json": "5efd311e7298e399a43930a889560efb23b71569bb202f363f6a47e7a4b6e8ce",
     "run/command_runs.jsonl": "eec3bc7a868c0c1d135bc360db50d74b51724b23bf49966c8642cab9ddf818db",
     "run/content/temperspec/.claude-plugin/plugin.json": "fb7dd981eb8b66618be0d44ebb687e3c4f54c0e5e1f594d8b4b4ff9ed0f1041b",
     "run/content/temperspec/.registered-from": "29b8a5cde60ccbd6a30282d1cbcfff87f51d52fab4704e05c1cdddb745019862",
@@ -75,7 +80,8 @@
     "run/exit.json": "0bc13350d14b273333dc520ac17bc6745d3fe4f8e8dd40e96c99624b5cf9950c",
     "run/findings.json": "e3501199378623c15f2a45cf387b272eb26888cd95c643ac1f6c42034c398282",
     "run/pause-workspace.json": "e4674cbb6a2755c1fb1c15553fdcaca45df2039b9d97f6c8c7cf0e11f22618a3",
-    "run/run.jsonl": "bbc0cc658fae81a6a8aa796a923035e1d1c7240a678bfd277f2a3867e8f6f8f3",
+    "run/process.log": "cffa17f061c4da3cf0363f588c7150dd8f4245aa7e121f7f4e837e036f4f39b0",
+    "run/run.jsonl": "0debf3e39a8cf601ca8b81fbaaff94ce59f96d348620725112040990b3974e2a",
     "run/sessions/read_gap.G1.1.judge/activity.jsonl": "ccdebaeb423d534860e8c37ac09578c4a952f2ed3f60b5b87ad5654e6c444559",
     "run/sessions/read_gap.G1.1.judge/digest.json": "b9e52b3874941b9ae5b08b7f8e1c09db02fdc9f1f1ceb76824989e3125d7b2b2",
     "run/sessions/read_gap.G1.1.judge/meta.json": "fcc6bbea6032d36b2268f15cf8eb80e69462494e1d5f4d0622d79a193d18f2cc",
@@ -181,6 +187,7 @@
     "run/sessions/triage.1.step/activity.jsonl": "65b9c175f7b67c908c01d789df7ac5a2e337307bf2740a43cdcea8a7d4d56874",
     "run/sessions/triage.1.step/digest.json": "93c31e3c2978e31d506fa5a2c2ff8c75f65fdf48ef9c920f1e9f69dbede7b9e8",
     "run/sessions/triage.1.step/meta.json": "544c1f4b6b04f8805cb4b783a50eed84b691d6f6af4ddcc4f4f23f75a13b71e2",
+    "run/short-record.json": "67f9e8001ba8a20076520cdd206197efa24b9b008be966d93c74169047cb8790",
     "workspace.json": "7fa77d03c8af912595a0dfa0015ea0854e6809e6913dbb786b3db37613b49837"
   }
 }
