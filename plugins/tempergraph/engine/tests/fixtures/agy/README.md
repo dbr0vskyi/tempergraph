@@ -79,6 +79,7 @@ The second table holds the exit codes and first error lines; its key, exit code,
 | `exit_sign_in` | 1 | `authentication required: not signed in` | `sign_in_expired` | `error_auth` | assumed/results.jsonl | assumed, not observed (A37: 1.5.15 gave `authentication failed or timed out`; this wording was not seen, hand-written, proposed wording) |
 | `exit_quota` | 1 | `quota exceeded` | `allowance_spent` | `error_quota` | assumed/results.jsonl | assumed, not observed (A7 mentions quota errors on one platform; no quota result was seen, hand-written, proposed wording) |
 | `exit_unrecognised` | - | - | `unrecognised` | `unrecognised_combination` | hand-written | assumed, not observed (hand-written: a combination no row names) |
+| `exit_workspace_changed` | 0 | - | `workspace_changed` | `workspace_differed` | hand-written | assumed, not observed (hand-written: a session that ended as a success while the workspace of a read-only step differed; the engine compares the workspace, the tool reports nothing) |
 
 The third table holds the spellings the engine emits for a step and a read-only session (`executors/antigravity_command.py`): each flag, the settings key and each deny rule. A row is "observed" only with the names of the captures of the probe log (`commands.log`) that show it; the goldens of what the builder gives for a read-only session and for a step in a worktree are in `command/` (paths `/work`, model `<model>`).
 

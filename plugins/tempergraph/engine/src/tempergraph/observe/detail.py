@@ -253,6 +253,7 @@ class _Fold:
                  outcome={"ok": r.get("ok"), "timed_out": r.get("timed_out"), "stalled": r.get("stalled"),
                           "partial": r.get("partial"), "infra_cause": r.get("infra_cause"),
                           "error_kind": r.get("error_kind")})
+        s.update({k: r[k] for k in ("not_shipped", "weaker", "ran_model", "family_mismatch") if k in r})  # EAD-B9, EAM-B7
 
     def _council(self, r: Mapping[str, Any], unit: str | None) -> dict[str, Any] | None:
         """The `council` field of the attempt a council record names: it exists on a council attempt only (RDD-B9)."""
@@ -323,7 +324,7 @@ class _Fold:
             att["check"] = {"result": r.get("result"), "environmental": r.get("environmental"),
                             "duration_s": r.get("duration_s"), "output_path": r.get("output_path"),
                             "evidence": _text(r.get("evidence"), EVIDENCE_CLIP)}
-            for key in ("commands", "command_count", "command_digest"):
+            for key in ("commands", "command_count", "command_digest", "evidence_omitted"):
                 if key in r:
                     att["check"][key] = r[key]
 
@@ -524,6 +525,7 @@ def _public_session(s: dict[str, Any], root: Path, workflow: str, task: str, liv
     out["live_path"] = str(sdir / "live.json")
     if s.get("infra_tries"):
         out["infra_tries"] = s["infra_tries"]
+    out.update({k: s[k] for k in ("not_shipped", "weaker", "ran_model", "family_mismatch") if k in s})
     if live is not None:
         out["live"] = live
     return out

@@ -557,6 +557,7 @@ class EngineNodes:
                                    duration_s=res.duration_s, tool_wall_share=res.tool_wall_share,
                                    slow_host=bool(res.timed_out and res.tool_wall_share >= 0.6),
                                    **({"lessons_digest": lessons_digest} if lessons_digest else {}),
+                                   **(getattr(ex, "session_marks", None) or (lambda _res: {}))(res),  # EAD-B8, EAM-B7
                                    **(effort_facts(req.options.effort, res) if judge_views is not None else {}),  # SSN-B14
                                    **({"wrote_paths": self._wrote_paths(req, started)}
                                       if req.kind in ("step", "retry") else {}),
@@ -1353,6 +1354,7 @@ class EngineNodes:
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
+                           **({"evidence_omitted": omitted} if (omitted := checkmod.evidence_omitted(cres.evidence)) > 0 else {}),  # CEV-B2
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),
                            **({"longer_limits": longer} if longer else {}),
                            **checkmod.command_fields(cres.runs),  # CRR-B5: what each command did
@@ -1871,6 +1873,7 @@ class EngineNodes:
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
+                           **({"evidence_omitted": omitted} if (omitted := checkmod.evidence_omitted(cres.evidence)) > 0 else {}),  # CEV-B2
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
                            **({"longer_limits": longer} if longer else {}),
                            **({"cannot_be_met": dict(cres.cannot_be_met)} if cres.cannot_be_met else {}),  # CNM-B8

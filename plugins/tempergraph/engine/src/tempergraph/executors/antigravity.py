@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -339,6 +339,8 @@ CLASSES: dict[str, str] = {
     "tool_stop": "the tool's own status CANCELED, CANCELLED or INTERRUPTED, assumed (AGO-B16)",
     "tool_timeout": "the tool's own status TIMEOUT, assumed (AGO-B15)",
     "unrecognised": "a combination of lines, exit code and status that no other word names (AGO-B14)",
+    "workspace_changed": "the workspace of a read-only step differed between the start and the end of the session "
+                         "(AGO-B22)",
 }
 ASSUMED_CLASSES = frozenset({"tool_timeout", "tool_stop", "sign_in_expired", "allowance_spent"})  # AGO-B19
 
@@ -375,6 +377,7 @@ SHAPE_ROWS: tuple[ShapeRow, ...] = (
     ShapeRow("exit_sign_in", 1, WORDING_SIGN_IN, "ERROR", "sign_in_expired", False),
     ShapeRow("exit_quota", 1, WORDING_QUOTA, "ERROR", "allowance_spent", False),
     ShapeRow("exit_unrecognised", None, None, None, "unrecognised", False),
+    ShapeRow("exit_workspace_changed", 0, None, "SUCCESS", "workspace_changed", False),
 )
 
 
@@ -447,6 +450,13 @@ def classify_outcome(reading: Reading, exit_code: Any, first_error_line: Any,
                          None if capabilities is None else frozenset(capabilities))
     except Exception:  # the last resort: an input the reading above did not foresee is named, not guessed
         return _make("unrecognised", code, None, line, kind="unknown")
+
+
+def workspace_changed(outcome: Outcome) -> Outcome:
+    """AGO-B22: the outcome of a read-only session whose workspace differed: not ok, `error_kind` `unknown`, no infra
+    cause, the class `workspace_changed`; `partial`, `timed_out`, `usage_limit` and the denied names stay."""
+    return replace(outcome, ok=False, infra_cause=None, error_kind="unknown", class_word="workspace_changed",
+                   assumed=False)
 
 
 def _undeclared(failed: Iterable[tuple[str, str | None]], declared: frozenset[str]) -> tuple[str, ...]:

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from tempergraph.contracts import Capabilities, UnitSpec, ValueKind
 from tempergraph.executors.capabilities import tool_names
 from tempergraph.render.template import render
+from tempergraph.run.checks import show_evidence
 from tempergraph.security.scrub import head_tail
 
 PREVIOUS_REPORT_LIMIT = 3000
@@ -193,7 +194,7 @@ def _retry_block(ctx: AttemptContext) -> str:
                 row += f" Fix: {b.fix}"
             lines.append(row)
         if ctx.check_evidence:
-            lines.append("Check evidence:\n" + head_tail(ctx.check_evidence, 2000))
+            lines.append("Check evidence:\n" + show_evidence(ctx.check_evidence, 2000))
         if ctx.previous_report:
             lines.append("What the previous attempt reported (a claim, not a fact):\n"
                          + head_tail(ctx.previous_report, PREVIOUS_REPORT_LIMIT))

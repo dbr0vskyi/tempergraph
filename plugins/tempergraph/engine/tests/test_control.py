@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from tempergraph.contracts import EventSink
 from tempergraph.durability.control import NotLive, StopWatcher, request_stop, stop_file, take_stop
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors.claude import parse_line
@@ -63,10 +62,8 @@ def test_stop_now_ends_the_session_tree(root: Path, tmp_path: Path) -> None:
     spec = LaunchSpec(argv=[sys.executable, str(S.STANDIN)], stdin_payload=b"p", workdir=tmp_path, timeout_s=600,
                       session_key="code.1.step", env_overlay={"STANDIN_SCENARIO": str(sc)}, grace_s=1.0)
     with RunLock(lock_path(root, "demo", "t")), StopWatcher(root, "demo", "t", stop, poll_s=0.1) as w:
-        import threading
-        threading.Timer(0.5, request_stop, args=(root, "demo", "t", "now")).start()
         t = time.monotonic()
-        out = launch(spec, parse_line, EventSink(), stop=stop)
+        out = launch(spec, parse_line, S.StopOnFirstEvent(lambda: request_stop(root, "demo", "t", "now")), stop=stop)
     assert time.monotonic() - t < 15  # RCT-B2
     assert out.stop_reason == "stop" and out.killed and w.taken is not None and w.taken.mode == "now"
     time.sleep(0.2)

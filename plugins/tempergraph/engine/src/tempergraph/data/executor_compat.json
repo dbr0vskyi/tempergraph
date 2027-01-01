@@ -7,6 +7,12 @@
       "range": ">=2.1.329,<=2.1.332",
       "judge_reach_recorded": ["2.1.358"],
       "facts": "model-free argument checks only (ECC-B13); P-CC-13 confirmed on 2.1.332; P-CC-1 to P-CC-12 not yet run"
+    },
+    "antigravity": {
+      "component": "Antigravity CLI (agy)",
+      "recorded": ["1.6.0"],
+      "range": ">=1.6.0,<=1.6.0",
+      "facts": "stream shapes and deny rules observed on 1.6.0; model-free stand-in checks only"
     }
   }
 }

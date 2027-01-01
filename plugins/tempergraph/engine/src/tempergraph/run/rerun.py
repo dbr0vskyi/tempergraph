@@ -23,6 +23,7 @@ from tempergraph.durability import engine_file
 from tempergraph.durability.checkpoint import open_readonly
 from tempergraph.durability.lock import LockHeld, RunLock
 from tempergraph.durability.status import classify
+from tempergraph.executors import optin
 from tempergraph.executors.preflight import preflight
 from tempergraph.executors.registry import Registry
 from tempergraph.git import is_safe_ref
@@ -185,9 +186,10 @@ def _rerun(spec: WorkflowSpec, source_task: str, target: Path, registry: Registr
         settled = settle_resume(spec, settings, root, fork.values if start_at != "start" else latest)
     except SettingsRefused as exc:
         return _refuse_settings(exc, new)
+    optin.register_chosen(registry, spec, settled.resolved)  # EXI-B34: the executor is resolved again
     rv = settled.run
     rep = preflight(settled.spec, registry, enforce_tools=bool(rv["enforce_tools"]),
-                    strict_permissions=bool(rv["strict_permissions"]))
+                    strict_permissions=bool(rv["strict_permissions"]), workdir=target)
     if not rep.ok:
         first_f = rep.refusals[0]
         return _refuse(first_f.code, f"{first_f.unit or spec.name}: {first_f.message}", tid=new)

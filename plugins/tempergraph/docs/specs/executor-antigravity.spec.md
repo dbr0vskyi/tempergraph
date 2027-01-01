@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The `antigravity` executor runs each step attempt as one headless Antigravity CLI session: `agy` in streaming mode, the prompt sent as one `stream-json` user event on standard input and the event stream read from standard output, under the [executor interface](executor-interface.spec.md). Facts about the CLI come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md). `agy` reports tokens but no cost, takes inline settings for one invocation (only deny rules were observed to take effect, [AGC](executor-antigravity-command.spec.md)), has no per-invocation flag for hooks or MCP servers, keeps its config home under `~/.gemini`, and its plan mode is not an enforcement boundary. A deny list given by those settings serves the operator's own home and replaces no part of the isolated home ([ADR `a-deny-list-given-by-settings-serves-the-operators-own-home`](../adr/a-deny-list-given-by-settings-serves-the-operators-own-home.adr.md)). So the executor restricts a session through that deny list and, for what it cannot do, through an isolated session home with generated configuration and an engine-owned gatekeeper hook ([ADR `isolated-config-home-for-antigravity`](../adr/isolated-config-home-for-antigravity.adr.md)), and declares judge restriction false until probes P-AG-1 to P-AG-3 confirm that design; until then its steps are judged on an executor that can restrict tools ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)). The probes P-AG-1 to P-AG-10, none confirmed, are listed in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md) under EAG. Workflow authors and operators who choose this executor depend on what it declares.
+The `antigravity` executor runs each step attempt as one headless Antigravity CLI session: `agy` in streaming mode, the prompt sent as one `stream-json` user event on standard input and the event stream read from standard output, under the [executor interface](executor-interface.spec.md). Facts about the CLI come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md). `agy` reports tokens but no cost, takes inline settings for one invocation (only deny rules were observed to take effect, [AGC](executor-antigravity-command.spec.md)), has no per-invocation flag for hooks or MCP servers, keeps its config home under `~/.gemini`, and its plan mode is not an enforcement boundary. A deny list given by those settings serves the operator's own home and replaces no part of the isolated home ([ADR `a-deny-list-given-by-settings-serves-the-operators-own-home`](../adr/a-deny-list-given-by-settings-serves-the-operators-own-home.adr.md)). So the executor restricts a session through that deny list and, for what it cannot do, through an isolated session home with generated configuration and an engine-owned gatekeeper hook ([ADR `isolated-config-home-for-antigravity`](../adr/isolated-config-home-for-antigravity.adr.md)), and declares judge restriction false until probes P-AG-1 to P-AG-3 confirm that design; until then its steps are judged on an executor that can restrict tools ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)). The probes P-AG-1 to P-AG-10, none confirmed, are listed in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md) under EAG.
 
 ## Depends on
 
@@ -11,6 +11,7 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 - `executor-antigravity-gatekeeper.spec.md`: the line the gatekeeper writes to its decision log (AGK-B7)
 - `executor-interface.spec.md`: cross-executor judge (EXI-B10)
 - `gate-and-human.spec.md`: the class of a refused name (HUM-B24)
+- `lifecycle-and-evals.spec.md`: the tested range (LIF-B10)
 - `run-settings-and-overrides.spec.md`: the fix offered for a refused name (RST-B29)
 - `session-contract.spec.md`: the normalized events (SSN-B7) and the mark on cumulative usage (SSN-B13)
 - `self-improvement.spec.md`: a tool name the view catalog does not map (SIL-B4)
@@ -40,11 +41,10 @@ WHEN the `antigravity` executor declares `isolates_user_config`, `enforces_step_
 
 ### EAG-B9 Tool map
 
-WHEN a step declares tools on `antigravity` THE executor SHALL map `read` to `view_file`, `search` to `grep_search`, `list` to `list_dir` and `find_by_name`, `edit` to `replace_file_content` and `multi_replace_file_content`, `write` to `write_to_file`, `shell` to `run_command`, `web_fetch` to `read_url_content`, `web_search` to `search_web`, `subagent` to `invoke_subagent` (inheriting) and `mcp:<s>/<t>` by the name P-AG-6 sets, each other name being a list name ([AGT-B1](executor-antigravity-tools.spec.md)), give no allow rule for any of them ([AGC-B6](executor-antigravity-command.spec.md)), refuse at preflight a step that declares `skill:` until P-AG-9 names the skill tool, and never grant a tool of [AGT-B4](executor-antigravity-tools.spec.md) to any session.
+WHEN a step declares tools on `antigravity` THE executor SHALL map `read` to `view_file`, `search` to `grep_search`, `list` to `list_dir` and `find_by_name`, `edit` to `replace_file_content` and `multi_replace_file_content`, `write` to `write_to_file`, `shell` to `run_command`, `web_fetch` to `read_url_content`, `web_search` to `search_web` and `mcp:<s>/<t>` by the name P-AG-6 sets, `subagent` to no tool (AGT-B8), each other name being a list name (AGT-B1).
 
-- GIVEN a step declaring `skill:docs:review` on `antigravity` WHEN preflighted THEN it exits 2
-- GIVEN a step declaring `read` WHEN its tools are mapped THEN the tool is `view_file`, a list name, and its step name is `read_file` ([AGT-B2](executor-antigravity-tools.spec.md))
-- GIVEN any session WHEN its tool set is read THEN no tool of AGT-B4 is in it, `run_workflow` and `ask_question` among them
+- GIVEN a step declaring `read` WHEN its tools are mapped THEN the tool is `view_file`, a list name, and its step name is `read_file` (AGT-B2)
+- GIVEN a step declaring `subagent` WHEN its tools are mapped THEN it has no tool
 
 ### EAG-B10 Isolated session home
 
@@ -212,9 +212,10 @@ WHEN a result reports tokens and no cost THE executor SHALL record `reported_cos
 
 ### EAG-B3 Judge refused in user mode
 
-WHEN a gate's judge names executor `antigravity` while P-AG-1 is not confirmed THE engine SHALL exit 2 at preflight naming the capability `restricts_judge_tools`.
+WHEN a gate's judge, a reader or a re-read names executor `antigravity` while P-AG-1 is not confirmed THE engine SHALL exit 2 at preflight naming the capability `restricts_judge_tools`.
 
 - GIVEN a gate judge on `antigravity` WHEN preflighted THEN it exits 2 naming `restricts_judge_tools`
+- GIVEN a reader whose gate's judge is on `antigravity` WHEN preflighted THEN it exits 2 the same way
 
 ### EAG-B4 Judge moved
 
@@ -224,15 +225,15 @@ WHEN a step on `antigravity` names no judge executor and `claude` is registered 
 
 ### EAG-B7 Version drift
 
-WHEN the probe reports a version outside the range the probe results were recorded for THE executor SHALL warn naming both versions and report every capability that rests on a probe as projected for the run.
+WHEN the probe reports a version outside the tested range of the executor ([LIF-B10](lifecycle-and-evals.spec.md)) THE executor SHALL warn `executor-version-untested` naming that version and the range, and report every capability that rests on a probe as projected for the run.
 
-- GIVEN results recorded for 1.4 and a probe reporting 1.6 WHEN the run starts THEN a warning names both and probe-based capabilities show as projected
+- GIVEN a probe reporting a version above the tested range WHEN the run starts THEN a warning names it and the range, and probe-based capabilities show as projected
 
 ### EAG-B15 Preflight refusals
 
-WHEN `agy` is missing, its model listing fails because the account is signed out, or a slug in the binding table is missing from `agy models` THE engine SHALL exit 2 at preflight, naming the alias for a missing slug.
+WHEN `agy` is missing, its model listing fails because the account is signed out, or a slug in the binding table is missing from `agy models` THE engine SHALL exit 2 at preflight with the reason `missing`, `signed_out` or `model_unlisted`, naming the alias for a missing slug.
 
-- GIVEN a binding of `large` to a slug `agy models` does not list WHEN preflighted THEN it exits 2 naming `large`
+- GIVEN a binding of `large` to a slug `agy models` does not list WHEN preflighted THEN it exits 2 with `model_unlisted` naming `large`
 
 ### EAG-B16 Sandbox is opt-in
 
@@ -269,11 +270,11 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 - EAG-AC1 (EAG-B1, EAG-B12): The prompt is never on argv or in the environment, by a planted-canary test
 - EAG-AC2 (EAG-B10): A session home is owner-only, holds only the files of EAG-B10 with no allow rule and no copy of the operator's cached sign-in, and is removed after the session on every exit path
 - EAG-AC3 (EAG-B13, EAG-B18): Each line shape that EAG-B13 maps and the folder check of EAG-B18 are covered by a fixture, with lines recorded from the CLI for a shape that was observed and lines written by hand for one that was not
-- EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session
+- EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session, and a session whose slug has no price leaves the run's usage line incomplete
 - EAG-AC5 (EAG-B3, EAG-B8): While any of P-AG-1 to P-AG-3 is unconfirmed, a judge on `antigravity` is refused at preflight
 - EAG-AC6 (EAG-B5): In a stand-in test a decision log of one `deny` line and one `allow` line gives one `denied` event, named as EAG-B19 names the tool, for the first and none for the second
 - EAG-AC7 (EAG-B11, EAG-B7): Every session record carries the `agy` version and the isolation mode
-- EAG-AC8 (EAG-B9): Each declared capability maps to the list names of EAG-B9, no allow rule is given for any of them, and the tools declared never granted ([AGT-B4](executor-antigravity-tools.spec.md)) are in no session's tool set and in no entry of the tool map
+- EAG-AC8 (EAG-B9): Each declared capability maps to the list names of EAG-B9, `subagent` maps to none, and the tools declared never granted ([AGT-B4](executor-antigravity-tools.spec.md)) are in no entry of the tool map
 - EAG-AC10 (EAG-B4, EAG-B15, EAG-B16): A step on `antigravity` gets its judge on `claude`, each preflight refusal exits 2, and `--sandbox` appears only with the operator's opt-in
 - EAG-AC11 (EAG-B13, EAG-B27, EAG-B28, EAG-B29, EAG-B30): Fixture lines that are empty, not valid UTF-8, over 1 MB long, nested too deep to read, a JSON array, an object with no event name or an unseen one, a step of an unseen type or state, a result of an unseen status or a field of the wrong type raise nothing, give the events the rest of each line allows, give counts per reason equal to the lines of each kind, and put no part of a line's text in a record
 - EAG-AC12 (EAG-B17, EAG-B19): The observed `init` line gives a `session_started` event with the model, the conversation id as `session_id` and the tools, an `init` line with no model gives a null model, and the tool list entry `view_file` and the stream name `read_file` give one name
@@ -283,11 +284,13 @@ WHEN a fixture or the table of shapes holds text recorded from `agy` THE fixture
 - EAG-AC16 (EAG-B26): The observed result with a denied action gives one `denied` event for it and a `result` event with `ok` true, and the observed result with none gives no `denied` event
 - EAG-AC17 (EAG-B8, EAG-B33): The declared capabilities of `antigravity` hold `step_allow_rules`, `restricts_judge_tools`, `enforces_step_tools`, `isolates_user_config` and `judge_mcp` false, and a test pins all five
 - EAG-AC18 (EAG-B32): The observed soft denial gives a `denied` event named `run_command`, a denial of a pair no row holds gives the display name unchanged, and, with no failed call of either name in the session's call record, a session result built from each and given to the gate lists `run_command` with the capability `shell` and the display name with no capability, each with the class `unclassified` ([HUM-B24](gate-and-human.spec.md)) and a fix that names feedback and offers no grant ([RST-B29](run-settings-and-overrides.spec.md))
-- EAG-AC19 (EAG-B34): The command built for a session, beside a planted sign-in file and a planted keychain folder in the operator's home, makes, copies and links no file and carries no credential in its arguments or environment
+- EAG-AC19 (EAG-B34): The command built for a session and a session launched from it against a stand-in `agy`, beside a planted sign-in file and a planted keychain folder in the operator's home, make, copy and link no file and carry no credential in their arguments or environment
 - EAG-AC20 (EAG-B34): EAG-B34 names research row A27, and A27 says that on macOS the tool signed in from the keychain and copying its sign-in files did not work, and that Linux and Windows were not seen
 - EAG-AC21 (EAG-B35): Every row of the table of shapes is marked observed with a version, a date and recorded lines, or assumed with a source and a fixture file or the word `hand-written`, and a test refuses a row of neither kind
 - EAG-AC22 (EAG-B36): A scan of every fixture and of the table of shapes finds no home folder, e-mail address, key or absolute path of a machine, shown by one of each planted in a copy
 - EAG-AC23 (EAG-B11): A step session in user mode keeps the operator's own home and leaves every file in it as it was, and is given its deny rules by `--settings` ([AGC-AC2](executor-antigravity-command.spec.md)), shown with a planted home folder
+- EAG-AC24 (EAG-B12): A session launched against a stand-in `agy` that records its arguments, working directory and standard input is given the working directory and the arguments that [AGC-B1](executor-antigravity-command.spec.md) gives for its facts, with a print timeout 30 seconds above the session's time limit, and a stand-in that outlasts the time limit is stopped by the engine before the print timeout
+- EAG-AC25 (EAG-B7): A probed version outside the tested range gives a warning naming it and the range
 
 ## Open questions
 

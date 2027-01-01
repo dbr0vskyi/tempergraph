@@ -633,6 +633,35 @@ def test_an_attempts_check_lists_its_commands_and_shows_a_reused_one_RDD_AC15(
     assert not any(k in check for k in ("commands", "command_count", "command_digest"))
 
 
+def test_an_attempts_check_shows_how_much_evidence_was_left_out_CEV_AC3(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # CEV-AC3, AC 3
+    from tempergraph.catalog import Catalog
+
+    from .test_check_evidence_record import of_length, step_record, step_wf
+    from .test_gate_back import A_DONE
+
+    spec = step_wf()
+    of_length(monkeypatch, 12_345)
+    step_record(repo)
+    root = state_root_path(repo)
+    doc = detail(root, spec, "demo/T-1")
+    assert doc is not None
+    check = [a for u in doc["units"] for v in u["visits"] for a in v["attempts"]][-1]["check"]
+    assert check["evidence_omitted"] == 4385
+    code, via_cli, err = cli(repo, None, "status", "demo/T-1", "--detail", "--json", catalog=Catalog(specs={"demo": spec}))
+    assert code == 0, err
+    cli_check = [a for u in via_cli["units"] for v in u["visits"] for a in v["attempts"]][-1]["check"]
+    assert cli_check["evidence_omitted"] == 4385
+    # an attempt whose evidence was kept whole holds no such key
+    of_length(monkeypatch, 8000)
+    ex = standin("claude", steps=[A_DONE], judges=[judge()])
+    assert go(repo, ex, spec, task="T-2").exit_code is ExitCode.FINISHED
+    doc = detail(root, spec, "demo/T-2")
+    assert doc is not None
+    check = [a for u in doc["units"] for v in u["visits"] for a in v["attempts"]][-1]["check"]
+    assert "evidence_omitted" not in check
+
+
 def test_status_detail_verb(repo: Path) -> None:
     fixture_run(repo)
     root = state_root_path(repo)

@@ -946,9 +946,12 @@ def _setup_scope(ctx: Any, note: str, note_path: str, overview: str, overview_pa
     else:
         found.append(_find("n_a", "ts-set-scope", message=other))
     if mode == "all" and scope.get("reason"):
-        found.append(_ok("ts-set-fallback", note_path) if str(scope["reason"]) in " ".join(note.split()) else _find(
+        covered = {k.lower(): v for k, v in fmt.sections(note).items()}.get("not covered", [])
+        under = " ".join(" ".join(covered).split()).casefold()
+        found.append(_ok("ts-set-fallback", note_path) if str(scope["reason"]).casefold() in under else _find(
             "fail", "ts-set-fallback", note_path, "the setup note does not say that the request named no component "
-            "folder", f"write under Not covered that {scope['reason']}"))
+            "folder", f"under the Not covered section write a sentence that starts with the words "
+            f"`{scope['reason']}`"))
     else:
         found.append(_find("n_a", "ts-set-fallback", message=other))
     if mode == "later":

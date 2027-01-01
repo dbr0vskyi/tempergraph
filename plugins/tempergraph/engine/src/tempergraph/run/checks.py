@@ -42,7 +42,7 @@ from tempergraph.run.commands import (
     run_command,
     test_file_forms,
 )
-from tempergraph.security.scrub import DROPPED, REDACTED, clip, scrub
+from tempergraph.security.scrub import DROPPED, MARKER_ROOM, REDACTED, clip, head_tail, scrub
 
 ORDER = {"PASS": 0, "MAYBE": 1, "FAIL": 2}
 FINDING_TO_RESULT = {"pass": "PASS", "n_a": "PASS", "maybe": "MAYBE", "fail": "FAIL"}
@@ -1429,6 +1429,33 @@ def worst_result(res: CheckResult) -> Literal["PASS", "MAYBE", "FAIL"]:
     return worst
 
 
+EVIDENCE_STORED_LIMIT = 8000  # CEV-B1
+_OMITTED = re.compile(r"⟨… (\d+) chars omitted …⟩")
+
+
+def cut_evidence(text: str) -> str:
+    """CEV-B1: text within the limit unchanged; longer text as head and tail around one marker."""
+    return head_tail(text, EVIDENCE_STORED_LIMIT)
+
+
+def evidence_omitted(stored: str) -> int:
+    """CEV-B2: the count of the marker when `stored` has the shape `cut_evidence` writes, otherwise 0."""
+    kept = EVIDENCE_STORED_LIMIT - MARKER_ROOM
+    head = kept // 2
+    m = _OMITTED.match(stored, head)
+    if m is None or len(stored) != kept + m.end() - m.start():
+        return 0
+    return int(m.group(1))
+
+
+def show_evidence(stored: str, limit: int) -> str:
+    """RDR-B20: `stored` cut to `limit` for a reader, one marker naming what was left out of the whole evidence."""
+    left_out = evidence_omitted(stored)
+    if left_out <= 0:
+        return head_tail(stored, limit)
+    return head_tail(stored, limit, total=left_out + EVIDENCE_STORED_LIMIT - MARKER_ROOM)  # the stored head and tail plus the rest
+
+
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
     notes: list[str] = []
@@ -1444,7 +1471,7 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     findings = [CheckFinding(status=f.status, criterion=f.criterion, place=clip(scrub(f.place), 200),
                              fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind)
                 for f in res.findings]
-    out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
+    out = CheckResult(result=worst, evidence=cut_evidence(scrub(res.evidence)), environmental=res.environmental,
                       untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
                       reason=clip(scrub(res.reason), 200), back_to=res.back_to,
                       cannot_be_met=_statements(res.cannot_be_met))

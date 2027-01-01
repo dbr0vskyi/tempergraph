@@ -47,12 +47,17 @@ def clip(text: str | None, limit: int) -> str:
     return one if len(one) <= limit else one[: max(0, limit - 1)] + "…"
 
 
-def head_tail(text: str, limit: int, marker: str = "⟨… {n} chars omitted …⟩") -> str:
-    """Keep head and tail around an exact marker with the omitted count (JDG-B3, JDG-B13, JDG-B11)."""
+MARKER_ROOM = 40  # characters of a limit kept free for the marker (JDG-B3, CEV-B1)
+
+
+def head_tail(text: str, limit: int, marker: str = "⟨… {n} chars omitted …⟩", *, total: int | None = None) -> str:
+    """Keep head and tail around an exact marker with the omitted count (JDG-B3, JDG-B13, JDG-B11).
+
+    ``total`` is the length of the whole text the given text stands for; the marker counts from it."""
     if len(text) <= limit:
         return text
-    keep = max(0, limit - 40)
+    keep = max(0, limit - MARKER_ROOM)
     head = keep // 2
     tail = keep - head
-    omitted = len(text) - head - tail
+    omitted = (len(text) if total is None else total) - head - tail
     return text[:head] + marker.format(n=omitted) + text[len(text) - tail :]

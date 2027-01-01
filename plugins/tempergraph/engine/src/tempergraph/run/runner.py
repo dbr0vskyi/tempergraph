@@ -46,6 +46,7 @@ from tempergraph.durability.checkpoint import (
 from tempergraph.durability.control import StopWatcher, TakenStop, take_stop
 from tempergraph.durability.lock import LockHeld, RunLock, is_held
 from tempergraph.durability.status import breakpoint_at, classify
+from tempergraph.executors import optin
 from tempergraph.executors.launcher import StopRequest
 from tempergraph.executors.preflight import (
     audit_executor_of,
@@ -966,10 +967,11 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
         settled = settle_start(spec, settings, root)
     except SettingsRefused as exc:
         return _refuse_settings(exc, tid)
+    optin.register_chosen(registry, spec, settled.resolved)  # EXI-B33: the operator's choice, for this run only
     rv = settled.run
     spec = settled.spec
     rep = preflight(spec, registry, enforce_tools=bool(rv["enforce_tools"]),
-                    strict_permissions=bool(rv["strict_permissions"]))
+                    strict_permissions=bool(rv["strict_permissions"]), workdir=target)
     rep.warnings.extend(_observer_warnings(root, settings))  # EVT-B23: a missing observer warns, the run starts
     if not rep.ok:
         first = rep.refusals[0]
@@ -1300,9 +1302,10 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             settled = settle_resume(declared, settings, root, values)
         except SettingsRefused as exc:
             return _refuse_settings(exc, tid)
+        optin.register_chosen(registry, declared, settled.resolved)  # EXI-B34: resolved again from the snapshot
         rv = settled.run
         rep = preflight(settled.spec, registry, enforce_tools=bool(rv["enforce_tools"]),
-                        strict_permissions=bool(rv["strict_permissions"]))
+                        strict_permissions=bool(rv["strict_permissions"]), workdir=target)
         rep.warnings.extend(_observer_warnings(root, settings))
         if rep.ok:  # GRD-B17: the stored workspace record says whether the thread works in place (WSP-B9)
             judge_reach_findings(rep, registry, in_place=(values.get("workspace") or {}).get("mode") == "in_place",
