@@ -3,6 +3,7 @@ case with spacing ignored. A fact is no criterion of a gate: this file is what p
 
 from __future__ import annotations
 
+import ast
 import importlib
 import json
 import re
@@ -378,8 +379,64 @@ def _numbered(ids: dict[str, object], prefix: str) -> list[int]:
     return sorted(int(i.rsplit(prefix, 1)[1]) for i in ids)
 
 
+# the test files this change edits, and the tests it adds to them (each one proves a criterion of the task)
+CHANGE_TEST_FILES = ("test_package_facts.py", "test_session_record_checks.py", "test_criterion_tests.py",
+                     "test_failing_test_no_time.py", "test_phase_coding.py")
+CHANGE_TESTS = {
+    "test_package_facts.py": (
+        "test_ts_code_repair_the_code_prompt_states_the_four_rules_of_a_repair_visit",
+        "test_ts_code_repair_every_changed_behaviour_is_a_numbered_spec_behaviour_within_budget"),
+    "test_session_record_checks.py": ("test_a_retry_attempt_that_edits_the_test_before_the_source_passes",),
+    "test_criterion_tests.py": ("test_crt_ac21_the_naming_finding_says_which_condition_failed",
+                                "test_ts_code_previewnamed_the_preview_reads_the_report_found_by_task_id"),
+    "test_failing_test_no_time.py": (
+        "test_ts_code_fixfiles_the_fix_of_a_failing_command_lists_the_files_of_the_failing_tests",
+        "test_ts_code_fixfiles_the_command_that_runs_the_file_alone_is_the_declared_test_file_command",
+        "test_ts_code_fixfiles_a_name_with_no_path_lists_no_file_and_other_fixes_stay"),
+}
+# the calls that only read a file or look at text or build a plain value
+READS_OF_TEXT = frozenset({
+    "read_text", "read_bytes", "count", "find", "split", "splitlines", "join", "lower", "replace", "partition",
+    "rsplit", "startswith", "endswith", "encode", "strip", "len", "all", "any", "sorted", "set", "list", "dict",
+    "tuple", "str", "int", "bool", "range", "enumerate", "zip", "isinstance", "open", "exists", "index", "items",
+    "keys", "values", "get", "append", "sum", "min", "max", "loads", "format", "Path"})
+
+
+def _called(fn: ast.AST) -> set[str]:
+    names = set()
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Call):
+            names.add(node.func.attr if isinstance(node.func, ast.Attribute)
+                      else node.func.id if isinstance(node.func, ast.Name) else "")
+    return names - {""}
+
+
+def _no_test_calls_a_model_or_only_searches_text() -> None:
+    # the clauses "no test depends on a model" and "no test only searches a document's text" of AC 6, decided on the
+    # syntax tree of each test file the change edits
+    client = re.compile(r"^(anthropic|openai|langchain\w*|claude_agent_sdk|claude_code_sdk)(\.|$)")
+    for name in CHANGE_TEST_FILES:
+        tree = ast.parse((ROOT / "tests" / name).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                assert not [a.name for a in node.names if client.match(a.name)], (name, node.lineno)
+            if isinstance(node, ast.ImportFrom):
+                assert not client.match(node.module or ""), (name, node.lineno)
+            # a test marked `live` needs a signed-in model; none of this change is
+            assert not (isinstance(node, ast.Attribute) and node.attr == "live"), (name, node.lineno)
+    for name, tests in CHANGE_TESTS.items():
+        tree = ast.parse((ROOT / "tests" / name).read_text(encoding="utf-8"))
+        defs = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+        for test in tests:
+            assert test in defs, (name, test)
+            assert not any(isinstance(d, ast.Attribute) and d.attr == "skip" for d in ast.walk(defs[test])), test
+            # beyond reading a file and comparing text, the test calls the package's own code or a helper that does
+            assert _called(defs[test]) - READS_OF_TEXT, (name, test)
+
+
 def test_ts_code_repair_every_changed_behaviour_is_a_numbered_spec_behaviour_within_budget() -> None:
     # AC 6, ts-code-repair, CRT-AC21, SRC-AC21: read through the package's own spec and change readers
+    _no_test_calls_a_model_or_only_searches_text()
     loader = importlib.import_module("tempergraph.package.loader")
     loader.load_package(ROOT)
     fmt = importlib.import_module("tgwf_temperspec.specfmt")
