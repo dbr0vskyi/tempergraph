@@ -32,7 +32,7 @@ WHEN a session ends on a spent usage allowance (AGO-B18) THE executor SHALL give
 
 ### AGO-B18 A spent usage allowance
 
-WHEN a `result` line of the status ERROR and the finished reason `error` has a text whose first line begins with `Individual quota reached.` and the structured error line has the status `RESOURCE_EXHAUSTED` or the code 429, as `agy` 1.6.7 gives them, THE executor SHALL give `ok` false, `usage_limit` true, `error_kind` `model`, no infra cause and the class `allowance_spent` ([SSN-B11](session-contract.spec.md)), whatever the exit code and the response.
+WHEN a `result` line of the status ERROR and the finished reason `error` has a text whose first line begins with `Individual quota reached.` and the structured error line has the status `RESOURCE_EXHAUSTED` or the code 429, THE executor SHALL give `ok` false, `usage_limit` true, `error_kind` `model`, no infra cause and the class `allowance_spent` ([SSN-B11](session-contract.spec.md)), whatever the exit code and the response.
 
 - GIVEN a `result` line of the status ERROR and the finished reason `error` whose text is `Individual quota reached. Try again later.`, with an empty response, and a structured error line of the status `RESOURCE_EXHAUSTED` WHEN the outcome is given THEN `usage_limit` is true, `ok` is false and the class is `allowance_spent`
 - GIVEN the same text with a response of some text, token counts above zero and a structured error line of the code 429 and the status `UNAVAILABLE` WHEN the outcome is given THEN the outcome is the same

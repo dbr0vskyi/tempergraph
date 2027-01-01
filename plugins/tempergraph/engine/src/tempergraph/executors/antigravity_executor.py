@@ -38,7 +38,6 @@ from tempergraph.git import git as git_run
 from tempergraph.store import manifest
 
 NAME = "antigravity"
-ERROR_READ_LIMIT = 262_144  # bytes of a session's error output read for its first line and its structured line
 BINARY = "agy"
 LISTING_ARGS = ("models",)
 NOT_SHIPPED = "not_shipped"
@@ -246,11 +245,14 @@ class AntigravityExecutor:
         if err_log is not None and err_log.exists():
             with err_log.open("rb") as f:
                 f.seek(skip)
-                for n, one in enumerate(f.read(ERROR_READ_LIMIT).split(b"\n")):
+                for n, line in enumerate(f):  # the whole output: a structured line comes at any length (AGO-B18)
+                    one = line.rstrip(b"\n")
                     if n == 0:
                         first_error = one
-                    if structured is None and one.decode("utf-8", "replace").startswith(agy.STRUCTURED_PREFIX):
-                        structured = one.decode("utf-8", "replace")
+                    text = one.decode("utf-8", "replace")
+                    if text.startswith(agy.STRUCTURED_PREFIX):
+                        structured = text
+                        break
         outcome = agy.classify_outcome(reading, raw.exit_code, first_error, raw.stop_reason, req.tools,
                                        structured_error_line=structured, ended_at=ended_at)
         after = _workspace(req.workdir, owned)

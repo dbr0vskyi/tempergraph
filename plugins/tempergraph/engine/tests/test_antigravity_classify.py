@@ -556,6 +556,16 @@ def test_a_session_with_one_sign_only_keeps_its_class_AGU_AC2_AC4():
     assert outcome_of_lines(other_text, 3, None, structured=load_structured(QUOTA)).class_word == "unrecognised"
 
 
+def test_the_quota_wording_in_the_models_own_output_is_no_sign_AGU_AC2_AC4():
+    # AGU-AC2, AGO-B18; AC 4: only the result's error text and the structured line are signs
+    said = ('{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":1,'
+            '"state":"ACTIVE","step_type":"agent_response","text_delta":"' + QUOTA_TEXT + '"}}').encode()
+    lines = [said, *quota_lines(response=QUOTA_TEXT, text="Something else went wrong.")]
+    for code, word in ((1, "unlisted_error"), (3, "unrecognised")):
+        o = outcome_of_lines(lines, code, None, structured=load_structured(QUOTA))
+        assert (o.class_word, o.usage_limit) == (word, False), code
+
+
 def test_a_success_result_given_the_quota_line_is_success_AGU_AC3_AC1():
     # AGU-AC3, AGO-B18; AC 1
     o = outcome_of("observed/s01-init-text.jsonl", exit_code=0, structured=load_structured(QUOTA))
