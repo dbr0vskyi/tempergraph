@@ -409,7 +409,7 @@
         "CEV-AC7",
         "CEV-AC8"
       ],
-      "line": "The count of characters a check's cut left out is kept on its result, not read from its text.",
+      "line": "Check evidence that looks like the cut marker is no longer read as cut, because the count is kept with the result.",
       "group": "Runs",
       "note": "The count of characters a check's cut left out is carried on the check's result, so evidence shaped like the marker shows nothing left out."
     }
