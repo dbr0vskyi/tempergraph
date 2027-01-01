@@ -37,7 +37,9 @@ Only `ts-set-fallback` has a fix text a step can follow word for word and still 
 - `ts-dsh-settled`: `checks.py` lines 2047, 2065-2066. Read with `re.I`, not case-sensitive.
 - Not in the class: closed words the parsers fold or read with `re.I` before comparing (`specfmt.py` lines 591, 120, 466, 103); `BASE_PROOF` (`checks.py` line 4185), compared with lines the check wrote; `RAN_NOTHING` and kin (`checks.py` lines 3273-3282), compared with command output.
 
-These places are as the hand-off lists them; the code step did not re-read each one in this visit (phase notes say specs and places outside the plan were not searched again).
+- Found at landing, not in the hand-off, same reason (a structural token in the exact form its rule or spec gives, not a sentence a step writes): `LEGACY` (`specfmt.py` line 96), the heading form of an older spec; `RESULT` (`review.py` line 37), the `Visit:` label of a review finding; `_context_lines` (`checks.py` line 1484), the `Context` section name of a decision record.
+
+These places are as the hand-off lists them; the code step did not re-read each one in this visit (phase notes say specs and places outside the plan were not searched again). The operator's landing review re-read every place at the run's base; each holds as listed.
 
 ## Specs read beyond the plan
 
