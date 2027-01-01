@@ -87,8 +87,17 @@ def test_cev_ac4_cev_ac5_the_judge_and_retry_prompts_take_the_count_from_the_res
     assert numbers(cut) == ["13040"]
 
 
-def test_cev_ac4_a_run_with_marker_shaped_evidence_shows_nothing_left_out_AC2(repo: Path) -> None:
+def _in_process(monkeypatch: Any) -> None:
+    """The check runs in this process, so these cases decide the record write and not the worker's hand-over (row 2.1)."""
+    from tempergraph.run import nodes
+    from tempergraph.run.checks import run_check
+
+    monkeypatch.setattr(nodes, "run_in_worker", lambda gate, ctx, **_kw: run_check(gate, ctx))
+
+
+def test_cev_ac4_a_run_with_marker_shaped_evidence_shows_nothing_left_out_AC2(repo: Path, monkeypatch: Any) -> None:
     # CEV-AC4, CEV-AC5, AC 2, AC 6
+    _in_process(monkeypatch)
     spec = wf(shaped_check)
     ex = standin("claude", steps=[A_DONE], judges=[judge()])
     out = go(repo, ex, spec)
@@ -103,8 +112,9 @@ def test_cev_ac4_a_run_with_marker_shaped_evidence_shows_nothing_left_out_AC2(re
     assert "evidence_omitted" not in check
 
 
-def test_cev_ac5_a_run_with_evidence_over_the_limit_shows_the_true_count_once_AC1(repo: Path) -> None:
+def test_cev_ac5_a_run_with_evidence_over_the_limit_shows_the_true_count_once_AC1(repo: Path, monkeypatch: Any) -> None:
     # CEV-AC5, AC 1, AC 6
+    _in_process(monkeypatch)
     spec = wf(long_check)
     ex = standin("claude", steps=[A_DONE], judges=[judge()])
     out = go(repo, ex, spec)
