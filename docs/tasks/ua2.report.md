@@ -9,7 +9,7 @@
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_cli.py::test_analyses_counts_by_cause_kind_cad_ac5` |
 | AC 4 | done | `plugins/tempergraph/engine/tests/test_proposer_brief.py::test_a_recorded_record_that_names_sub_causes_left_out_is_offered_as_any_pbr_ac9` |
 | AC 5 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_diagnosis.py::test_a_cause_pair_fault_with_an_unpaired_sub_cause_is_skipped_cad_ac6` |
-| AC 6 | done | `plugins/tempergraph/engine/tests/test_cause_analysis.py::test_a_sub_cause_that_does_not_pair_is_left_out_and_named_can_ac15_can_ac16` |
+| AC 6 | done | No single test enters through a public entry point for it, because the criterion is the list of model-free tests itself, and its four cases are carried by the tests of rows AC 1 (one unpaired sub-cause, and every sub-cause unpaired), AC 5 (the main place and remedy class that do not pair, refused `pair`) and AC 3 (the count). |
 | AC 7 | done | `plugins/tempergraph/engine/tests/test_cause_analysis_diagnosis.py::test_every_cad_criterion_is_carried_and_specs_fit_cad_ac1_to_ac5` |
 
 ## Verification
