@@ -1,6 +1,6 @@
 # `agy` stream fixtures and the table of shapes
 
-This is the one table of the shapes of the Antigravity tool's (`agy`, version 1.6.0) output that any fixture here uses. It is not split: a shape is a row here and nowhere else.
+This is the one table of the shapes of the Antigravity tool's (`agy`) output that any fixture here uses, seen on version 1.6.0 (the probe of 2026-12-18) and on version 1.6.7 (the probe of 2027-01-01). It is not split: a shape is a row here and nowhere else.
 
 - `observed/` holds one file per scenario of the live probe of 2026-12-18, neutralised (model text is `<text>`, a command `<command>`, a schema key `<key>`, a model argument `<model>`, the conversation id `<conversation-id>`, paths `/work/...`). Each file ends with its `EXIT=<n>` line and, where the probe gave one, its `STDERR first line:` line; those two kinds of line are not stream lines. Lists were shortened (`<more>`), repeated text deltas were cut to two, and token counts were rounded: the length of a list and the number of deltas are not observed facts.
 - `assumed/` holds the hand-written lines of shapes the probe did not reach. Neither folder is `recorded/`, which holds unneutralised captures of `claude`.
@@ -26,6 +26,7 @@ This is the one table of the shapes of the Antigravity tool's (`agy`, version 1.
 | `state_done` | tool step state `DONE`: the call finished; `output` for a read and a shell command, none for a write | observed/s02-read-file.jsonl:6 | observed (1.6.0, 2026-12-18; scenario 2) |
 | `state_error` | tool step state `ERROR`: the call failed | observed/s05-soft-denial.jsonl:4; observed/s06-deny-rule.jsonl:6 | observed (1.6.0, 2026-12-18; scenarios 5, 6) |
 | `step_types_observed` | step types `user_input`, `agent_response`, `tool`, `finish` | observed/s01-init-text.jsonl:2-3; observed/s02-read-file.jsonl:2,5; observed/s03-write-file.jsonl:2; observed/s04-run-command.jsonl:2; observed/s05-soft-denial.jsonl:2; observed/s06-deny-rule.jsonl:2; observed/s10-plain-json.json:3 | observed (1.6.0, 2026-12-18; scenarios 1, 2, 3, 4, 5, 6, 10) |
+| `step_type_error_message` | a `step_update` of step type `error_message`, state `ERROR`, the step the tool prints before a quota result | observed/s15-quota-at-once.jsonl:1 | observed (1.6.7, 2027-01-01; scenario 15) |
 | `tool_name_stream_set` | tool step with `tool_name` and `tool_info.name` from the stream set, and no call id: start and end share only `step_index` | observed/s02-read-file.jsonl:5-6; observed/s03-write-file.jsonl:5-6; observed/s04-run-command.jsonl:5-6; observed/s05-soft-denial.jsonl:3-4; observed/s06-deny-rule.jsonl:5-6 | observed (1.6.0, 2026-12-18; scenarios 2, 3, 4, 5, 6) |
 | `tool_error_type` | `tool_info.error{type:"TOOL_ERROR", message}` on an `ERROR` step | observed/s05-soft-denial.jsonl:4; observed/s06-deny-rule.jsonl:6 | observed (1.6.0, 2026-12-18; scenarios 5, 6) |
 | `text_delta` | `text_delta` is a string on `agent_response` steps; `ACTIVE` chunks, the `DONE` line carries the last one | observed/s01-init-text.jsonl:3-4; observed/s02-read-file.jsonl:3-4,7-9; observed/s03-write-file.jsonl:3-4,7-9; observed/s04-run-command.jsonl:3-4,7-9; observed/s06-deny-rule.jsonl:3-4,7-9; observed/s10-plain-json.json:2 | observed (1.6.0, 2026-12-18; scenarios 1, 2, 3, 4, 6, 10) |
@@ -42,7 +43,7 @@ This is the one table of the shapes of the Antigravity tool's (`agy`, version 1.
 | `error_object` | `error` that is an object, not a string | assumed/results.jsonl:4 | assumed, not observed (A36 says `error` is a plain string on the versions seen; an object is hand-written, proposed wording) |
 | `usage_not_object` | a result whose `usage` is not an object | assumed/results.jsonl:5 | assumed, not observed (hand-written wrong shape) |
 | `error_auth` | an authentication error result | assumed/results.jsonl:6 | assumed, not observed (A37: 1.5.15 gave `authentication failed or timed out`; the wording here was not seen, hand-written, proposed wording) |
-| `error_quota` | a quota or usage-limit error result | assumed/results.jsonl:7 | assumed, not observed (A7 mentions quota errors on one platform; no quota result was seen, the wording is hand-written, proposed wording) |
+| `error_quota` | status `ERROR`, `error` the plain string `Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h19m46s.`, `finished_reason:"error"`, zeroed usage | observed/s15-quota-at-once.jsonl:2 | observed (1.6.7, 2027-01-01; scenario 15) |
 | `event_hook` | a hook event | assumed/events-and-steps.jsonl:1 | assumed, not observed (A5 lists no hook event in the stream; hand-written, proposed wording) |
 | `event_retry` | a retry event | assumed/events-and-steps.jsonl:2 | assumed, not observed (A5 lists no retry event in the stream; hand-written, proposed wording) |
 | `step_subagent` | step type `subagent` | assumed/events-and-steps.jsonl:3 | assumed, not observed (A39: seen on 1.5.15, not in the 1.6.0 fixtures) |
@@ -57,7 +58,9 @@ This is the one table of the shapes of the Antigravity tool's (`agy`, version 1.
 | `bad_no_event` | an object with neither `event` nor `status` | assumed/bad-lines.jsonl:4-5 | assumed, not observed (hand-written bad line) |
 | `bad_canary` | a planted canary in a field no mapping reads | assumed/bad-lines.jsonl:5 | assumed, not observed (hand-written bad line) |
 
-The second table holds the exit codes and first error lines; its key, exit code, wording and class are the entries of `SHAPE_ROWS` in `executors/antigravity.py`, the class `rule_denied` is given only when the declared capabilities are known and the failed call's capability is outside them (its fixture is also the one of `exit_tool_error`), each `<placeholder>` of a wording stands for any text without a line break, `-` is none, and a fixture is a file whose `EXIT=` and `STDERR first line:` lines hold the row's exit code and wording.
+The second table holds the exit codes and first error lines; its key, exit code, wording and class are the entries of `SHAPE_ROWS` in `executors/antigravity.py`, the class `rule_denied` is given only when the declared capabilities are known and the failed call's capability is outside them (its fixture is also the one of `exit_tool_error`), each `<placeholder>` of a wording stands for any text without a line break, `-` is none, `not recorded` in an `Exit` cell is none too (the session's exit code was not recorded, and its fixture holds a `NOTE:` line then, no `EXIT=` line), and a fixture is a file whose `EXIT=` and `STDERR first line:` lines hold the row's exit code and wording.
+
+The structured error line of the quota session, as the tool printed it (scenario 15, ids replaced): `AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h19m46s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"<id>"}`
 
 | Key | Exit | First error line | Class | Shape | Fixture | Status |
 |---|---|---|---|---|---|---|
@@ -77,7 +80,7 @@ The second table holds the exit codes and first error lines; its key, exit code,
 | `exit_killed` | 137 | - | `engine_stop` | `killed_process` | hand-written | assumed, not observed (hand-written: the exit code of a process the engine killed; no probe killed one) |
 | `exit_interrupted` | 130 | - | `tool_stop` | `result_cancelled_interrupted` | assumed/results.jsonl | assumed, not observed (A4 holds the status `INTERRUPTED`; the exit code 130 is hand-written, proposed wording) |
 | `exit_sign_in` | 1 | `authentication required: not signed in` | `sign_in_expired` | `error_auth` | assumed/results.jsonl | assumed, not observed (A37: 1.5.15 gave `authentication failed or timed out`; this wording was not seen, hand-written, proposed wording) |
-| `exit_quota` | 1 | `quota exceeded` | `allowance_spent` | `error_quota` | assumed/results.jsonl | assumed, not observed (A7 mentions quota errors on one platform; no quota result was seen, hand-written, proposed wording) |
+| `exit_quota` | not recorded, not 1 | `error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in <duration>.` | `allowance_spent` | `error_quota` | observed/s15-quota-at-once.jsonl | observed (1.6.7, 2027-01-01; scenario 15) |
 | `exit_unrecognised` | - | - | `unrecognised` | `unrecognised_combination` | hand-written | assumed, not observed (hand-written: a combination no row names) |
 | `exit_workspace_changed` | 0 | - | `workspace_changed` | `workspace_differed` | hand-written | assumed, not observed (hand-written: a session that ended as a success while the workspace of a read-only step differed; the engine compares the workspace, the tool reports nothing) |
 

@@ -72,6 +72,11 @@ class Rig:
         path.write_text(line + "\nEXIT=1\n", encoding="utf-8")
         self.stream(path)
 
+    def quota_stream(self) -> None:
+        """Replay the observed quota session (both error lines); its exit code was not recorded, so the test picks 3."""
+        self.stream(OBSERVED / "s15-quota-at-once.jsonl")
+        self.mp.setenv("STANDIN_AGY_EXIT", "3")
+
     def sessions(self) -> int:
         return len([c for c in self.log.read_text(encoding="utf-8").splitlines() if c not in ("--version", "models")]) \
             if self.log.exists() else 0
@@ -153,16 +158,22 @@ def test_a_session_past_the_engine_time_limit_is_stopped_and_not_accepted(
     assert first["ok"] is False and first["timed_out"] is True
 
 
-@pytest.mark.parametrize("n,reason,cause", [(6, "auth", "auth"), (7, "usage_limit", "usage_limit")])
+@pytest.mark.parametrize("which,reason,cause", [("auth", "auth", "auth"), ("quota", "usage_limit", "usage_limit")])
 def test_an_expired_sign_in_and_a_spent_allowance_pause_the_run_with_no_retry_AGO_AC14_BUD_AC15(
-        rig: Rig, repo: Path, n: int, reason: str, cause: str) -> None:
-    # AGO-AC14, BUD-AC15: the pause is at once, one session only, and the cause is the host's
-    rig.result_stream(n)
+        rig: Rig, repo: Path, which: str, reason: str, cause: str) -> None:
+    # AGO-AC14, BUD-AC15, AGU-AC5; AC 3 of the task: the pause is at once, one session only, and the cause is the host's
+    if which == "auth":
+        rig.result_stream(6)
+    else:
+        rig.quota_stream()
     out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["kind"] == "escalation" and out.payload["reason"] == reason
     assert rig.sessions() == 1  # no retry spent
     assert causes.cause_of(cause).side == "host"
+    if which == "quota":
+        assert out.payload["usage_limit_resets_at"] is not None  # the reset of the tool's error line
+        assert "--decision" not in out.payload["resume"]
 
 
 def test_a_changed_file_fails_the_session_and_the_retry_budget_reruns_it(rig: Rig, repo: Path) -> None:
@@ -200,9 +211,10 @@ def test_a_spent_allowance_is_resumed_on_agy_and_the_threads_total_is_that_of_it
     # BUD-AC17: a session that ends with `usage_limit` true pauses; the resumed session runs on `agy` again.
     # EAD-AC9: the thread's own row (the one the ledger and `report` read) totals the tokens of its sessions, and its
     # cost line says it is incomplete, because the tool reports no cost
-    rig.result_stream(7)
+    rig.quota_stream()
     out = start(spec_of(), "T-1", {"request": "a.txt"}, repo, claude(), settings())
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "usage_limit", out.message
+    rig.mp.delenv("STANDIN_AGY_EXIT")  # the clean session exits 0
     rig.stream(CLEAN_STREAM)
     done = resume(spec_of(), "T-1", repo, claude(), settings=settings())  # a resume with no decision (BUD-B17)
     assert done.exit_code is ExitCode.FINISHED, done.message
