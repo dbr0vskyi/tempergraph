@@ -380,7 +380,7 @@ SHAPE_ROWS: tuple[ShapeRow, ...] = (
     ShapeRow("exit_killed", 137, None, None, "engine_stop", False),
     ShapeRow("exit_interrupted", 130, None, "INTERRUPTED", "tool_stop", False),
     ShapeRow("exit_sign_in", 1, WORDING_SIGN_IN, "ERROR", "sign_in_expired", False),
-    ShapeRow("exit_quota", 1, ERROR_PREFIX + WORDING_QUOTA + " Please upgrade your subscription to increase your "
+    ShapeRow("exit_quota", None, ERROR_PREFIX + WORDING_QUOTA + " Please upgrade your subscription to increase your "
              "limits. Resets in <duration>.", "ERROR", "allowance_spent", True),
     ShapeRow("exit_unrecognised", None, None, None, "unrecognised", False),
     ShapeRow("exit_workspace_changed", 0, None, "SUCCESS", "workspace_changed", False),

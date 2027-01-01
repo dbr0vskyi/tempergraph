@@ -205,6 +205,7 @@ def test_a_session_on_the_quota_error_is_a_usage_limit_with_its_reset_AGU_AC4_AC
     import time
 
     rig.stream(QUOTA)
+    rig.mp.setenv("STANDIN_AGY_EXIT", "3")  # the fixture records no exit code; the test chooses one
     before = time.time()
     res, ex = rig.run()
     after = time.time()
