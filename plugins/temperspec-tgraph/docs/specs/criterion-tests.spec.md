@@ -156,7 +156,7 @@ WHEN the collection can be read and the phase check or the code check looks in t
 
 ### CRT-B20 The finding of an unnamed criterion says which condition failed
 
-WHEN the code check fails an acceptance criterion because no test the code report names counts for it and the report gives no reason THE code check SHALL say in the finding which condition failed: the report has no row for the criterion; its row names no test as a `path::name` code span; or, for each test the row names, the file or the test cannot be found, the test does not carry the criterion's own id, or the test is skipped.
+WHEN the code check fails an acceptance criterion because no test the code report names counts for it and the report gives no reason (a sentence of three words or more outside the row's code spans) THE code check SHALL say in the finding which condition failed: the report has no row for the criterion; its row names no test as a `path::name` code span; or, for each test the row names, the file or the test cannot be found, the test does not carry the criterion's own id, or the test is skipped.
 
 - GIVEN a task with criteria 1 to 3 and a code report whose rows are `AC 1` and `AC 2` WHEN the code check runs THEN the finding for `AC 3` says that the report has no row for it
 - GIVEN a row for `AC 4` that names `tests/test_parse.py::test_empty` and a file whose `test_empty` carries `AC 5` and not `AC 4` WHEN the code check runs THEN the finding for `AC 4` says that the named test does not carry its id
