@@ -48,7 +48,8 @@ def _text(doc: dict[str, Any]) -> str:
         lines.append(f"plan: depth {plan.get('depth')}, {len(plan.get('targets') or [])} sessions, "
                      f"{cap}, about {plan.get('estimate_tokens')} tokens")
     for s in plan.get("skipped") or []:
-        lines.append(f"  skipped {s.get('session_key')}: {s.get('reason')}")
+        more = f" (executor {s.get('executor') or '-'})" if s.get("reason") == "unreadable_stream" else ""
+        lines.append(f"  skipped {s.get('session_key')}: {s.get('reason')}{more}")
     for s in doc.get("sessions") or []:
         lines.append(f"{s.get('session_key')}: {len(s.get('observations') or [])} kept, "
                      f"{s.get('unsupported')} unsupported")
