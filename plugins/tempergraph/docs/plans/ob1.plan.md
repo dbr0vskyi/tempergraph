@@ -49,21 +49,57 @@ How each line of the hand-off's `Left to the plan` is settled:
 Goal: a stand-in source is started with its usual time (at most its bound), or with its bound when none is known, and a call the limit leaves no room for is `not asked` with the reason `no room`, with no outside time spent.
 Weight: heavy (many-tests)
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R2, R3, R4, R7, R8 | `plugins/tempergraph/engine/tests/test_outside_source_seconds.py` | OSS-AC1, OSS-AC2, OSS-AC3, AC 5 | New file, stand-in source, no model. OSS-AC1: stored rows of answers reporting 400, 900 and 650 s in two threads of one workflow give 1,125 s; another argument list, another folder, another source name and a only-0-s answer give the declared bound. OSS-AC2: usual time below `bound_s` is the seconds given, above it or unknown gives `bound_s`, and recorded durations of 120 s and 400 s give the same seconds while the limit has room (asked record and `TEMPERGRAPH_OUTSIDE_SECONDS`). OSS-AC3: with 1,000 s left, usual time 300 s with recorded 640 s, and none known with `bound_s` 600 and recorded 400 s, leave the call `not asked` with `outside_reason` `no room` in run, stored row and entry, start no source and make no base layout; the boundary (left less need equal to the seconds given) starts the source. AC 5: a test reads `outside-source-seconds.spec.md` and checks each OSS behaviour is named by an OSS-AC criterion, ids carry the OSS prefix and the file is under 30,720 bytes | | |
+| 1.2 | test | R1, R2, R7 | `plugins/tempergraph/engine/tests/test_outside_answer.py` | OSS-AC2 | Re-point `test_ocr_ac5_the_bound_is_counted_against_the_seconds_left`: the old expectation 75/90/90 follows the recorded duration, which the rule no longer does; it now expects the source to be given `bound_s` (or `not asked` when the seconds left less the need are below it) for each recorded duration. `test_ocr_ac5_a_command_that_needs_all_the_seconds_left_is_not_asked` stays true and also checks the reason is `no room` | | |
+| 1.3 | test | R4, R7 | `plugins/tempergraph/engine/tests/test_outside_isolation.py` | OSS-AC3 | Re-point `test_osoac12_the_layouts_seconds_count_and_a_call_left_no_bound_is_not_asked_with_the_layout_kept`: with the default 60 s bound and 2 s left the call is now `not asked` before any layout, so the test uses seconds left that hold the bound before the layout and not after the slow layout (room test after the layout), and expects `not asked`, `outside_reason` `no room`, the layout kept and seconds used of at least the layout's; a new case with too little room at once asserts no layout is made | | |
+| 1.4 | test | R4, R7 | `plugins/tempergraph/engine/tests/test_outside_fallback.py` | OSS-AC3 | Re-point `test_ocr_ac3_no_seconds_above_the_need_is_not_asked` to check `outside_reason` `no room` in the run, the stored row and the entry; the other tests of the file are not changed (bound 2 s sources stay inside their room) | | |
+| 1.5 | test | R1, R7 | `plugins/tempergraph/engine/tests/test_outside_wait_records.py` | OSS-AC2 | Add a test: with a stored answer of 20 s for the command in a thread under `runs_root`, the `asked` record's `bound_s` is 25 (the seconds given, not the declared 60); the existing `bound_s == 60` assertion stays for no usual time | | |
+| 1.6 | test | R4, R7 | `plugins/tempergraph/engine/tests/test_outside_fields.py` | OSS-AC3 | Add a test: a run with `outside_reason` `no room` writes the field to JSON only when set, reads it back through `command_run_from`, and `command_entries` shows it with `outside_result` `not asked` and no `commit_asked`; a plain run and an answered run hold none | | |
+| 1.7 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/recorded.py` | | Add a function that reads the usual time of a source: 1.25 times the longest `reported_s` above 0 among rows of every thread under `runs_root` whose `source` is the name, `outside_result` is `answered`, with the same argv and cwd; None otherwise. It uses the existing parse cache | | |
+| 1.8 | code | R1, R2, R4 | `plugins/tempergraph/engine/src/tempergraph/run/outside.py` | | `_bound` gives the smaller of `bound_s` and the usual time; `ask` takes a new `usual_s` and an `announce` callback; the room test (left less the larger of minimum start and the need of the recorded duration, below the bound) runs before any layout and again after it with the layout's seconds counted, each returning `Asked("not asked")` with reason `no room`; `TEMPERGRAPH_OUTSIDE_SECONDS` carries the bound given; `Asked` gets a `reason` field; existing callers keep working | | |
+| 1.9 | code | R4 | `plugins/tempergraph/engine/src/tempergraph/run/commands.py` | | Add `outside_reason: str` to `CommandRun`, written to `to_json` only when set. No test pins the field order or position (searched the tests for `CommandRun(` built by position: none) | | |
+| 1.10 | code | R1, R3, R4 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Read the usual time of the source for the call through the new `recorded` function and hand it to `outside.ask`; send the `asked` record from the `announce` callback with the seconds given; put `outside_reason` in the marks copied onto the machine's run, read it in `command_run_from` and show it in `command_entries` for a call left to a source | | |
+
 ### Phase 2: The record of a cut call
 
 Goal: the run, stored row and entry of a call that ended at its bound hold `bound_s`, `usual_s` and `used_s`, and the note line of the call is written in the check's folder.
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R5, R7 | `plugins/tempergraph/engine/tests/test_outside_fields.py` | OSS-AC4 | Add a test: a run with `bound_s`, `usual_s` (also null) and `used_s` writes all three to JSON (`usual_s` null kept), reads them back, and `command_entries` shows them; a plain run, an answered run and a `not asked` run hold none | | |
+| 2.2 | test | R5, R6, R7 | `plugins/tempergraph/engine/tests/test_outside_cut_call.py` | OSS-AC4 | New file, stand-in source that never answers: through `ctx.run` the run, stored row and entry hold `outside_result` `unavailable`, `bound_s` 300, `usual_s` 300 and `used_s` of at least the bound (short bound in the test), and with no usual time `usual_s` null; a source that exits at once, one that answers and one left `not asked` hold none of the three; the cut call writes `<n>.outside.note` in the check's folder with the source's name, seconds given, usual time or that none is known, seconds used, and the other calls write none | | |
+| 2.3 | code | R5, R6 | `plugins/tempergraph/engine/src/tempergraph/run/outside.py` | | `Asked` gets `bound_s`, `usual_s`, `used_s`, set only when `run_command` reports the source timed out; the call writes one line to `<n>.outside.note` beside `<n>.out` in `out_dir` for that call only, and removes no note | | |
+| 2.4 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/commands.py` | | Add `bound_s`, `usual_s` and `used_s` to `CommandRun`; `to_json` writes all three (with `usual_s` null) exactly when `bound_s` is set | | |
+| 2.5 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Copy the three fields of a cut call onto the machine's run marks, read them in `command_run_from`, and add them to `command_entries` for a call that carries them | | |
 
 ### Phase 3: The print and the changelog
 
 Goal: `logs --kind check` shows the line of a cut call beside the command's output and the changelog holds the note for a user.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R6, R7 | `plugins/tempergraph/engine/tests/test_outside_cut_print.py` | OSS-AC5 | New file: on a fixture thread folder whose check folder holds the command's `<n>.out` and a `<n>.outside.note` written by a stand-in source that did not answer, `tempergraph logs <thread> --kind check --session <unit>.<attempt>` prints a line with the source's name, 300, 300 and 301 beside the command's output; with no usual time the line says none is known; a folder with an answered or `not asked` call prints no such line | | |
+| 3.2 | chore | R8 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Append one entry with the next unused id `E0.14.0-<n>`, audience operator, kind `changed`: an outside source is given its usual time or is not called, and a call cut at its bound shows its three numbers in `logs --kind check` | | |
+
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
+
+The full suite runs every test file that carries an id of the two specs, globs the spec folder or names a changed file, so none is left out.
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_outside_source_seconds.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_outside_source_seconds.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_outside_cut_print.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_outside_source_seconds.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_outside_source_seconds.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
