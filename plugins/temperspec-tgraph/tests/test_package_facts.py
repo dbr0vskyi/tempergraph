@@ -3,6 +3,8 @@ case with spacing ignored. A fact is no criterion of a gate: this file is what p
 
 from __future__ import annotations
 
+import importlib
+import json
 import re
 import shutil
 from pathlib import Path
@@ -372,13 +374,46 @@ def test_ts_code_repair_the_code_prompt_states_the_four_rules_of_a_repair_visit(
         assert whole.count(phrase) == 1, phrase
 
 
-def test_ts_code_repair_the_three_edited_specs_are_within_their_budget() -> None:
-    # ts-code-repair, AC 6: a measure of the specs' size, no search of their text
+def _numbered(ids: dict[str, object], prefix: str) -> list[int]:
+    return sorted(int(i.rsplit(prefix, 1)[1]) for i in ids)
+
+
+def test_ts_code_repair_every_changed_behaviour_is_a_numbered_spec_behaviour_within_budget() -> None:
+    # AC 6, ts-code-repair, CRT-AC21, SRC-AC21: read through the package's own spec and change readers
+    loader = importlib.import_module("tempergraph.package.loader")
+    loader.load_package(ROOT)
+    fmt = importlib.import_module("tgwf_temperspec.specfmt")
     specs = ROOT / "docs" / "specs"
-    for name in ("code.spec.md", "criterion-tests.spec.md", "session-record-checks.spec.md"):
-        text = (specs / name).read_text(encoding="utf-8")
+    texts = {n: (specs / n).read_text(encoding="utf-8")
+             for n in ("code.spec.md", "criterion-tests.spec.md", "session-record-checks.spec.md")}
+    # each edited spec is well formed and stays within 400 lines and 30,720 bytes
+    for name, text in texts.items():
+        assert fmt.parse_spec(text).problems == [], name
         assert len(text.splitlines()) <= 400, name
         assert len(text.encode("utf-8")) <= 30_720, name
+    # the new behaviour and criterion of each spec is numbered on with the spec's own prefix, and the criterion
+    # names the behaviour it proves
+    for name, behaviour, criterion, prefix in (
+            ("criterion-tests.spec.md", "CRT-B20", "CRT-AC21", "CRT"),
+            ("session-record-checks.spec.md", "SRC-B16", "SRC-AC21", "SRC")):
+        spec = fmt.parse_spec(texts[name])
+        assert behaviour in spec.behaviours and criterion in spec.criteria, name
+        assert behaviour in spec.criteria[criterion].proves, name
+        assert _numbered(spec.behaviours, f"{prefix}-B")[-1] == int(behaviour.rsplit("B", 1)[1]), name
+        assert _numbered(spec.criteria, f"{prefix}-AC")[-1] == int(criterion.rsplit("AC", 1)[1]), name
+    # the package facts of the code spec are rows of its section 7 and of no criterion of section 6
+    sections = fmt.sections(texts["code.spec.md"])
+    section6 = "\n".join(sections["6. Acceptance criteria"])
+    section7 = sections["7. Package facts"]
+    for fact in ("ts-code-repair", "ts-code-previewnamed", "ts-code-fixfiles"):
+        assert [row for row in section7 if row.startswith(f"- [ ] {fact} ")], fact
+        assert fact not in section6, fact
+    # the changes file of the unreleased version holds one note of at most 25 words that names the proofs
+    changes = json.loads((ROOT / "changes" / "0.11.0.json").read_text(encoding="utf-8"))
+    notes = [e for e in changes["entries"] if "ts-code-repair" in e["proof"]]
+    assert len(notes) == 1
+    assert len(notes[0]["line"].split()) <= 25
+    assert {"ts-code-repair", "CRT-AC21", "SRC-AC21"} <= set(notes[0]["proof"])
 
 
 def test_ts_dsh_limit_the_short_visit_reads_at_most_ten_files(tmp_path: Path) -> None:  # ts-dsh-limit
