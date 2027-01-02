@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -91,6 +92,21 @@ if verb == "run list":
             out.append(row)
     save()
     print(json.dumps(out))
+elif verb == "run view" and "--job" in args:
+    # the log of one job, in the form the real host gives: job name, step name, a time stamp, then the line
+    run = next(r for r in state["runs"] if str(r["databaseId"]) == args[2])
+    found = next((j for j in run["jobs"] if str(j["databaseId"]) == opt("--job")), None)
+    state.setdefault("log_calls", []).append(opt("--job"))
+    save()
+    if found is None or found.get("log_refused") or "--log" not in args:
+        sys.stderr.write("no log\n")
+        sys.exit(1)
+    text = "".join(found["name"] + "\tRun tests\t2026-01-01T00:00:%02d.1234567Z " % (i % 60) + line + "\n"
+                   for i, line in enumerate(found.get("log", "").splitlines()))
+    data = text.encode()
+    if found.get("log_size") and found["log_size"] > len(data):
+        data += b"#" * (found["log_size"] - len(data) - 1) + b"\n"
+    sys.stdout.buffer.write(data)
 elif verb == "run view":
     run = next(r for r in state["runs"] if str(r["databaseId"]) == args[2])
     if run.get("done_after_views") is not None:  # a run that ends after that many looks
@@ -102,7 +118,8 @@ elif verb == "run view":
         run["in_progress_views"] -= 1
         status, conclusion = "in_progress", None
     save()
-    jobs = run["jobs"]
+    # the reply of the host holds no log: a job's `log`, `log_refused` and `log_size` are read by `run view --job` only
+    jobs = [{k: v for k, v in j.items() if k not in ("log", "log_refused", "log_size")} for j in run["jobs"]]
     if status != "completed" and not run.get("jobs_ended"):  # a run on its way shows no job conclusion
         jobs = [dict(j, conclusion="") for j in jobs]
     print(json.dumps({"status": status, "conclusion": conclusion, "headSha": run["headSha"],
@@ -172,13 +189,20 @@ def last_json(out: str) -> dict[str, Any] | None:
     return got if isinstance(got, dict) else None
 
 
+def job_id(name: str) -> int:
+    return 5000 + zlib.crc32(name.encode()) % 900_000
+
+
 def job(name: str, conclusion: str | None = "success", status: str = "completed", **extra: Any) -> dict[str, Any]:
-    return {"name": name, "status": status, "conclusion": conclusion, **extra}
+    return {"name": name, "databaseId": job_id(name), "status": status, "conclusion": conclusion, **extra}
 
 
-def all_jobs(conclusions: dict[str, str | None] | None = None, drop: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+def all_jobs(conclusions: dict[str, str | None] | None = None, drop: tuple[str, ...] = (),
+             extra: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """The jobs of a run; `extra` holds for a job its `log`, `log_refused` or `log_size` (what the stand-in gives for
+    the job's log)."""
     got = conclusions or {}
-    return [job(n, got.get(n, "success")) for n in ALL_JOBS if n not in drop]
+    return [job(n, got.get(n, "success"), **(extra or {}).get(n, {})) for n in ALL_JOBS if n not in drop]
 
 
 class FakeClock:
@@ -209,6 +233,8 @@ class World:
         self.git("init", "-q", "-b", "main", cwd=self.repo)
         self.put(".github/workflows/ci.yml", CI_TEXT)
         self.put("README.md", "scratch\n")
+        # the program reads the declared form of a test name from the file of commands of the layout it starts in
+        self.put("tempergraph.commands.json", (REPO_ROOT / "tempergraph.commands.json").read_text(encoding="utf-8"))
         text = PROGRAM.read_text(encoding="utf-8")
         assert PUSH_LINE in text
         # the program pushes to its one pinned address: the tests give it a local bare repository instead
@@ -641,16 +667,36 @@ def lines_of(res: Result) -> list[str]:
     return str(res.answer["tail"]).splitlines()
 
 
+def tid(x: str) -> str:
+    """The id of a test of a command's folder, as a log names it."""
+    return f"tests/test_{x}.py::test_{x}"
+
+
+def failed_log(*ids: str, noise: tuple[str, ...] = ()) -> dict[str, Any]:
+    """The log of a failed job: what pytest prints, the short summary holding one `FAILED <id>` line for each id."""
+    lines = ["= FAILURES =", "E   AssertionError: assert 1 == 2", "= short test summary info =", *noise,
+             *[f"FAILED {i} - AssertionError: assert 1 == 2" for i in ids], f"= {len(ids)} failed, 5 passed in 1.2s ="]
+    return {"log": "\n".join(lines)}
+
+
+def names_pattern(command: str) -> str:
+    return str(DECLARATION["test_file_failures"][command]["pattern"])
+
+
 def test_the_jobs_that_did_not_succeed_end_the_text_of_a_fail(world: World) -> None:
-    # CIS-AC17, AC 4
-    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure"}))
+    # CSA-AC6, CIS-B25, AC 4
+    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure"}, extra={SUITE_JOBS[0]: failed_log(tid("a"))}))
     first = lines_of(world.ask(ENGINE))
-    assert first[-1] == f"{SUITE_JOBS[0]}: failure" and len(first) == len(SUITE_JOBS)
+    assert first[len(SUITE_JOBS) - 1] == f"{SUITE_JOBS[0]}: failure"
+    assert first[len(SUITE_JOBS):] == [f"FAILED {tid('a')}", "1 failed test"] and len(first) == len(SUITE_JOBS) + 2
     other = World(world.root / "other")
-    other.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[1]: "failure", SUITE_JOBS[4]: "failure"}))
+    other.add_run(conclusion="failure", jobs=all_jobs(
+        {SUITE_JOBS[1]: "failure", SUITE_JOBS[4]: "failure"},
+        extra={SUITE_JOBS[1]: failed_log(tid("a")), SUITE_JOBS[4]: failed_log(tid("b"))}))
     two = lines_of(other.ask(ENGINE))
-    assert two[-2:] == [f"{SUITE_JOBS[1]}: failure", f"{SUITE_JOBS[4]}: failure"]
-    assert all(line.endswith(": success") for line in two[:-2])
+    assert two[len(SUITE_JOBS) - 2:len(SUITE_JOBS)] == [f"{SUITE_JOBS[1]}: failure", f"{SUITE_JOBS[4]}: failure"]
+    assert all(line.endswith(": success") for line in two[:len(SUITE_JOBS) - 2])
+    assert two[len(SUITE_JOBS):] == [f"FAILED {tid('a')}", f"FAILED {tid('b')}", "2 failed tests"]
 
 
 # -- CIS-AC18, CIS-AC19: a package's command ----------------------------------------------------------------------
@@ -659,37 +705,41 @@ def test_the_jobs_that_did_not_succeed_end_the_text_of_a_fail(world: World) -> N
 @pytest.mark.parametrize("command", PACKAGES)
 def test_a_red_package_job_fails_that_command_only_and_the_text_ends_with_the_count(
         world: World, command: str) -> None:
-    # CIS-AC18, CIS-AC19, CIS-AC14, AC 3, AC 4, AC 6
+    # CIS-AC18, CSA-AC5, CSA-AC7, CIS-AC14, AC 3, AC 4, AC 6
     bad, good = package_jobs(command)
-    world.add_run(conclusion="failure", jobs=all_jobs({bad: "failure"}))
+    world.add_run(conclusion="failure", jobs=all_jobs({bad: "failure"}, extra={bad: failed_log(tid("p"))}))
     res = world.ask(command)
     expect_exit(res, world, command, 1)
-    assert lines_of(res) == [f"{good}: success", f"{bad}: failure", f"1 failed job of 2: {bad}"]
+    assert lines_of(res) == [f"{good}: success", f"{bad}: failure", f"FAILED {tid('p')}", "1 failed test"]
     assert res.answer is not None and res.answer["output"] == res.answer["tail"]
-    assert re.search(DECLARATION["test_file_failures"][command]["pattern"], lines_of(res)[-1])
+    assert re.search(names_pattern(command), lines_of(res)[-1])
     for other in (ENGINE, SITE, *[c for c in PACKAGES if c != command]):
         passing = world.ask(other)
         expect_exit(passing, world, other, 0)
-        assert not any("failed job" in line for line in lines_of(passing)), other
+        assert not any(re.search(names_pattern(other), line) for line in lines_of(passing)), other
 
 
 @pytest.mark.parametrize("command", PACKAGES)
 def test_two_red_package_jobs_are_both_counted(world: World, command: str) -> None:
-    # CIS-AC19, AC 4, AC 6
+    # CSA-AC7, CSA-AC6, AC 4, AC 6
     first, second = package_jobs(command)
-    world.add_run(conclusion="failure", jobs=all_jobs({first: "failure", second: "timed_out"}))
+    world.add_run(conclusion="failure", jobs=all_jobs({first: "failure", second: "timed_out"},
+                                                      extra={first: failed_log(tid("a")), second: failed_log(tid("b"))}))
     res = world.ask(command)
     expect_exit(res, world, command, 1)
-    assert lines_of(res)[-1] == f"2 failed jobs of 2: {first}; {second}"
+    assert lines_of(res) == [f"{first}: failure", f"{second}: timed_out", f"FAILED {tid('a')}", f"FAILED {tid('b')}",
+                             "2 failed tests"]
 
 
-def test_a_fail_of_the_engines_or_the_sites_suite_holds_no_count_line(world: World) -> None:
-    # CIS-AC19, AC 4, AC 6
-    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure", "site": "failure"}))
+def test_a_fail_of_the_engines_or_the_sites_suite_holds_no_count_of_jobs(world: World) -> None:
+    # CSA-AC7, AC 4, AC 6: the line that counts is a count of tests, for every command, and no count of jobs
+    world.add_run(conclusion="failure", jobs=all_jobs(
+        {SUITE_JOBS[0]: "failure", "site": "failure"}, extra={SUITE_JOBS[0]: failed_log(tid("a")), "site": failed_log(tid("s"))}))
     for command in (ENGINE, SITE):
         res = world.ask(command)
         expect_exit(res, world, command, 1)
         assert not any("failed job" in line for line in lines_of(res)), command
+        assert lines_of(res)[-1] == "1 failed test", command
 
 
 def _followed_by_an_option(w: World, command: str) -> str:
@@ -793,10 +843,11 @@ def test_the_words_a_package_command_is_tried_with_are_all_but_the_one_no_job_of
 
 
 def test_a_pass_and_a_fail_hold_only_job_names_and_conclusions(world: World) -> None:
-    # CIS-AC14, AC 4
+    # CIS-AC14, CSA-AC5, AC 4
     secret = "ghp_" + "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8"
     planted = {"log": f"token {secret} user alice at /home/alice/work", "steps": [{"log": secret}]}
     jobs = [{**j, **planted} for j in all_jobs({SUITE_JOBS[2]: "failure"})]
+    jobs[2]["log"] = planted["log"] + f"\nFAILED {tid('s')} - AssertionError: {secret}"  # the failed job names a test
     world.add_run(conclusion="failure", jobs=jobs)
     for name, content in ((".netrc", f"machine x password {secret}"), (".config/gh/hosts.yml", f"oauth_token: {secret}"),
                           (".git-credentials", f"https://alice:{secret}@host")):
@@ -805,7 +856,8 @@ def test_a_pass_and_a_fail_hold_only_job_names_and_conclusions(world: World) -> 
         path.write_text(content)
     failing = world.ask(ENGINE)
     assert failing.answer is not None
-    assert lines_of(failing) == [f"{n}: success" for n in SUITE_JOBS if n != SUITE_JOBS[2]] + [f"{SUITE_JOBS[2]}: failure"]
+    assert lines_of(failing) == ([f"{n}: success" for n in SUITE_JOBS if n != SUITE_JOBS[2]]
+                                 + [f"{SUITE_JOBS[2]}: failure", f"FAILED {tid('s')}", "1 failed test"])
     assert failing.answer["output"] == failing.answer["tail"]
     passing = world.ask(SITE)
     assert lines_of(passing) == ["site: success"]
@@ -910,3 +962,172 @@ def test_a_ready_run_of_another_head_or_event_is_not_read(world: World) -> None:
     world.set_ask({"conclusion": "failure", "jobs": all_jobs({SUITE_JOBS[0]: "failure"})})
     expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 1)
     assert len(world.changes()) == 1
+
+
+# -- CSA: a fail names its failing tests ----------------------------------------------------------------------------
+
+SHARD_A, SHARD_B = SUITE_JOBS[0], SUITE_JOBS[1]
+
+
+def fail_of(w: World, logs: dict[str, dict[str, Any]], command: str = ENGINE) -> Result:
+    """A run whose jobs named in `logs` failed, each with its log; the command is asked of the program."""
+    w.add_run(conclusion="failure", jobs=all_jobs({n: "failure" for n in logs}, extra=logs))
+    res = w.ask(command)
+    expect_exit(res, w, command, 1)
+    return res
+
+
+def log_calls(w: World) -> list[str]:
+    return [str(c) for c in w.load().get("log_calls", [])]
+
+
+def test_the_stand_in_gives_a_log_in_the_form_of_the_host_and_a_name_line_cuts_it_back(world: World) -> None:
+    # CSA-AC2, AC 6: a time stamp before the line, an assertion text after the id, and a colour code around the words
+    world.add_run(conclusion="failure", jobs=all_jobs({SHARD_A: "failure"}, extra={SHARD_A: {"log": "\n".join([
+        f"FAILED {tid('a')} - AssertionError: assert 1 == 2",
+        f"\x1b[31mFAILED {tid('b')}\x1b[0m",
+        f"\x1b[1m\x1b[31mERROR\x1b[0m {tid('c')}[x y] - RuntimeError"])}}))
+    raw = subprocess.run([str(world.bin / "gh"), "run", "view", "101", "--job", str(job_id(SHARD_A)), "--log", "-R",
+                          REPOSITORY], capture_output=True, text=True, check=True).stdout.splitlines()
+    assert all(re.match(rf"{re.escape(SHARD_A)}\t[^\t]+\t2026-01-01T\d\d:\d\d:\d\d\.\d+Z ", ln) for ln in raw), raw
+    res = world.ask(ENGINE)
+    expect_exit(res, world, ENGINE, 1)
+    tail = lines_of(res)[len(SUITE_JOBS):]
+    assert tail == [f"FAILED {tid('a')}", f"FAILED {tid('b')}", f"ERROR {tid('c')}[x y]", "3 failed tests"]
+    names = str(DECLARATION["test_file_failures"][ENGINE]["names"])
+    for line, want in zip(tail, (tid("a"), tid("b"), f"{tid('c')}[x y]"), strict=False):
+        found = re.search(names, line)
+        assert found is not None and found.group(1) == want
+    assert res.answer is not None
+    assert "\x1b" not in res.answer["tail"] and "2026" not in res.answer["tail"] and "Assertion" not in res.answer["tail"]
+
+
+def test_two_failed_shards_name_each_test_once_in_the_order_of_the_jobs_and_then_of_the_log(world: World) -> None:
+    # CSA-AC1, CSA-AC6, AC 1, AC 5
+    logs = {SHARD_A: failed_log(tid("a"), tid("b"), tid("c")), SHARD_B: failed_log(tid("c"), tid("d")),
+            SUITE_JOBS[5]: {"log": f"FAILED {tid('zz')} - a job that succeeded is not read"}}
+    world.add_run(conclusion="failure", jobs=all_jobs({SHARD_A: "failure", SHARD_B: "failure"}, extra=logs))
+    res = world.ask(ENGINE)
+    expect_exit(res, world, ENGINE, 1)
+    want = [f"{n}: success" for n in SUITE_JOBS if n not in (SHARD_A, SHARD_B)]
+    want += [f"{SHARD_A}: failure", f"{SHARD_B}: failure"]
+    want += [f"FAILED {tid(x)}" for x in "abcd"] + ["4 failed tests"]
+    assert lines_of(res) == want
+    assert res.answer is not None and res.answer["output"] == res.answer["tail"]
+
+
+def test_an_id_outside_the_commands_folder_is_no_failing_test(world: World) -> None:
+    # CSA-AC1, AC 1, AC 5
+    res = fail_of(world, {SHARD_A: failed_log("/abs/test_x.py::test_x", "tests/../other/test_y.py::test_y",
+                                              "../test_z.py::test_z", tid("ok"))})
+    assert lines_of(res)[len(SUITE_JOBS):] == [f"FAILED {tid('ok')}", "1 failed test"]
+
+
+def test_an_error_line_and_a_parametrised_id_are_names_and_a_line_of_no_test_is_not(world: World) -> None:
+    # CSA-AC1, AC 1, AC 5
+    param = f"{tid('p')}[a b-1::c]"
+    res = fail_of(world, {SHARD_A: failed_log(param, noise=(
+        f"ERROR {tid('e')} - RuntimeError: boom", "FAILED not-a-python-file.txt - x", f"PASSED {tid('q')}",
+        f"    {tid('indented')} FAILED", "= FAILURES ="))})
+    assert lines_of(res)[len(SUITE_JOBS):] == [f"ERROR {tid('e')}", f"FAILED {param}", "2 failed tests"]
+
+
+@pytest.mark.parametrize(("what", "extra", "word"), [
+    ("refused", {"log_refused": True}, "log unreadable"),
+    ("too long", {**failed_log(tid("a")), "log_size": 8_388_609}, "log too long"),
+    ("no test", {"log": "= FAILURES =\nE   AssertionError\n= 1 failed in 0.1s ="}, "no failing test named"),
+    ("only dropped ids", failed_log("/abs/test_x.py::t", "tests/../t.py::t"), "no failing test named"),
+    ("no log", {}, "no failing test named"),
+])
+def test_a_failed_job_whose_log_yields_no_test_says_why_and_the_answer_stays_a_fail(
+        world: World, what: str, extra: dict[str, Any], word: str) -> None:
+    # CSA-AC3, CSA-AC7, AC 2, AC 5
+    res = fail_of(world, {SHARD_A: extra, SHARD_B: failed_log(tid("b"))})
+    lines = lines_of(res)
+    assert lines[len(SUITE_JOBS) - 2:] == [f"{SHARD_A}: failure ({word})", f"{SHARD_B}: failure", f"FAILED {tid('b')}"], what
+    assert not any(re.search(names_pattern(ENGINE), line) for line in lines)  # a word leaves no count line
+
+
+def test_a_log_of_the_longest_size_is_read_and_one_byte_more_is_too_long(world: World) -> None:
+    # CSA-AC3, AC 2, AC 5
+    res = fail_of(world, {SHARD_A: {**failed_log(tid("a")), "log_size": 8_388_608}})
+    assert lines_of(res)[len(SUITE_JOBS) - 1:] == [f"{SHARD_A}: failure", f"FAILED {tid('a')}", "1 failed test"]
+
+
+@pytest.mark.parametrize("held", ["not json", "{}", '{"test_file_failures": {}}',
+                                  '{"test_file_failures": {"%s": {"names": "(", "pattern": "x"}}}',
+                                  '{"test_file_failures": {"%s": {"names": "^FAILED \\\\S+$", "pattern": "x"}}}'])
+def test_a_file_of_commands_with_no_valid_entry_leaves_every_failed_job_with_the_word(world: World, held: str) -> None:
+    # CSA-AC3, AC 2, AC 5
+    world.put("tempergraph.commands.json", held.replace("%s", ENGINE))
+    res = fail_of(world, {SHARD_A: failed_log(tid("a")), SHARD_B: failed_log(tid("b"))})
+    assert lines_of(res)[-2:] == [f"{SHARD_A}: failure (no failing test named)",
+                                  f"{SHARD_B}: failure (no failing test named)"]
+
+
+def test_a_log_given_only_after_the_wait_ends_is_unreadable(world: World) -> None:
+    # CSA-AC3, AC 2, AC 5
+    class Jumps(FakeClock):
+        def now(self) -> float:  # the wait ends while the first log is being asked for
+            return self.t + (10_000.0 if any("--log" in call for call in world.calls()) else 0.0)
+
+    world.add_run(conclusion="failure", jobs=all_jobs({SHARD_A: "failure", SHARD_B: "failure"}, extra={
+        SHARD_A: failed_log(tid("a")), SHARD_B: failed_log(tid("b"))}))
+    res = world.call_main(ENGINE, 100, Jumps())
+    expect_exit(res, world, ENGINE, 1)
+    assert lines_of(res)[-2:] == [f"{SHARD_A}: failure (log unreadable)", f"{SHARD_B}: failure (log unreadable)"]
+
+
+def test_the_host_is_asked_once_for_the_log_of_each_failed_job_of_the_command_and_for_no_other(world: World) -> None:
+    # CSA-AC4, AC 2, AC 5
+    logs = {SHARD_A: failed_log(tid("a")), SHARD_B: {"log_refused": True}, "site": failed_log(tid("s")),
+            "lint": failed_log(tid("l"))}
+    world.add_run(conclusion="failure", jobs=all_jobs({n: "failure" for n in logs}, extra=logs))
+    expect_exit(world.ask(ENGINE), world, ENGINE, 1)
+    assert sorted(log_calls(world)) == sorted(str(job_id(n)) for n in (SHARD_A, SHARD_B))
+    passing = World(world.root / "pass")
+    passing.add_run()
+    for command in (ENGINE, SITE, *PACKAGES):
+        expect_exit(passing.ask(command), passing, command, 0)
+    assert log_calls(passing) == []
+
+
+def test_a_fail_holds_no_assertion_text_token_user_name_home_path_or_environment_line(world: World) -> None:
+    # CSA-AC5, AC 1, AC 5
+    secret = "ghp_" + "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8"
+    noise = (f"token {secret}", "user alice", "cwd /home/alice/work/repo", "env PATH=/usr/bin SECRET_KEY=hunter2",
+             "E   AssertionError: assert 'a' == 'b'")
+    logs = {SHARD_A: failed_log(tid("a"), noise=noise)}
+    logs[SHARD_A]["log"] += f"\nFAILED {tid('t')} - AssertionError: {secret} alice /home/alice"
+    res = fail_of(world, logs)
+    assert lines_of(res)[len(SUITE_JOBS):] == [f"FAILED {tid('a')}", f"FAILED {tid('t')}", "2 failed tests"]
+    assert res.answer is not None
+    for text in (res.answer["tail"], res.answer["output"], res.out, res.err):
+        for bad in (secret, "alice", "/home/", "hunter2", "PATH=", "Assertion", "assert"):
+            assert bad not in text, bad
+
+
+@pytest.mark.parametrize(("command", "own"), COMMAND_JOBS)
+def test_a_fail_ends_with_the_count_of_distinct_tests_and_only_when_every_failed_job_named_one(
+        world: World, command: str, own: list[str]) -> None:
+    # CSA-AC7, AC 1, AC 5
+    first, second = own[0], own[-1]
+    shared = second != first
+    logs = {first: failed_log(tid("a"), tid("b"))}
+    if shared:
+        logs[second] = failed_log(tid("b"), tid("c"))  # two shards, three names, one repeated
+    res = fail_of(world, logs, command)
+    found = re.search(names_pattern(command), lines_of(res)[-1])
+    assert found is not None
+    assert int(found.group().split()[0]) == (3 if shared else 2)
+    assert sum(1 for ln in lines_of(res) if ln.startswith("FAILED ")) == (3 if shared else 2)
+    word = World(world.root / "word")  # a job with a word: the text holds no line the pattern finds
+    logs = {first: {"log_refused": True}}
+    if shared:
+        logs[second] = failed_log(tid("b"))
+    lines = lines_of(fail_of(word, logs, command))
+    assert not any(re.search(names_pattern(command), ln) for ln in lines)
+    passing = World(world.root / "pass")
+    passing.add_run()
+    expect_exit(passing.ask(command), passing, command, 0)
+    assert not any(re.search(names_pattern(command), ln) for ln in lines_of(passing.ask(command)))

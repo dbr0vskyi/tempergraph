@@ -14,8 +14,12 @@ What it answers:
 - in every other case a fail-safe answer (`finished` false, `exit_code` null, empty `output`, and as `tail` one word
   of `WORDS`), which makes the engine run the command on the machine.
 
-The text of a pass or a fail is one line for each job read, with its conclusion; a fail of a workflow package's command
-ends with one more line, `K failed job of N: <names>`, that counts its jobs that did not succeed (no test is counted).
+The text of a pass is one line for each job read, with its conclusion. The text of a fail holds those lines (the jobs
+that did not succeed last), then one line for each failing test that the logs of those jobs name (`FAILED <id>`, cut at
+the end of the id, in the form the `names` of `test_file_failures` declares), a word in parentheses at the end of the
+line of a job whose log yields none (`log unreadable`, `log too long`, `no failing test named`), and a last line
+`<N> failed test(s)` that the declared `pattern` finds, written only when every failed job named a test. The logs are
+asked for once for each failed job. No other line of a log enters the text.
 
 Where the run comes from: the newest run of a push or a manual dispatch that the code host holds for the commit and
 that is ready for the command. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
@@ -25,12 +29,14 @@ it); a run not ready when the wait ends is cancelled. It makes nothing else on t
 trusts the CI only when the workflow file at the commit is, byte for byte, the file of the layout it starts in.
 
 It uses git and the code host's command-line tool as the machine has them, holds no sign-in of its own and reads no
-file but the two workflow files. Python 3.11, standard library only.
+file but the two workflow files and the file of commands `tempergraph.commands.json` (the `test_file_failures` entry
+of the command asked). Python 3.11, standard library only.
 """
 
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 import os
 import re
@@ -90,8 +96,7 @@ RESERVE_S = 15.0  # the most seconds kept at the end for the removal of the ref 
 @dataclass(frozen=True)
 class Suite:
     """The jobs of the workflow, as the code host names them, that run a command's tests, whether they run only that
-    command's tests (a failed job is then the command's failure), and whether it is a workflow package's command (the
-    text of its fail then ends with the count of its failed jobs)."""
+    command's tests (a failed job is then the command's failure), and whether it is a workflow package's command."""
     jobs: tuple[str, ...]
     alone: bool
     package: bool = False
@@ -160,6 +165,8 @@ class View:
     head: str
     jobs: dict[str, str]
     url: str = ""
+    job_ids: dict[str, int] = field(default_factory=dict)  # each job's `databaseId` beside its conclusion in `jobs`
+    run_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -286,12 +293,17 @@ def read_view(reply: object) -> View:
     if not isinstance(reply, dict) or not isinstance(reply.get("jobs"), list):
         raise Fail(HOST)
     jobs: dict[str, str] = {}
+    ids: dict[str, int] = {}
     for item in reply["jobs"]:
         name = _text(item, "name")
         if not name:
             raise Fail(HOST)
         jobs[name] = _text(item, "conclusion")
-    return View(_text(reply, "status"), _text(reply, "conclusion"), _text(reply, "headSha"), jobs, _text(reply, "url"))
+        number = item.get("databaseId") if isinstance(item, dict) else None
+        if isinstance(number, int) and not isinstance(number, bool):
+            ids[name] = number
+    return View(_text(reply, "status"), _text(reply, "conclusion"), _text(reply, "headSha"), jobs, _text(reply, "url"),
+                ids)
 
 
 def check_workflow_file(ctx: Context) -> None:
@@ -310,11 +322,69 @@ def view_of(ctx: Context, run_id: int) -> View:
     view = read_view(ctx.reply(ctx.host("run", "view", str(run_id), "--json", "status,conclusion,headSha,url,jobs")))
     if not view.url.startswith(RUN_URL_START):  # a run of another repository is no run of this one
         raise Fail(OTHER_COMMIT)
-    return view
+    return dataclasses.replace(view, run_id=run_id)
+
+
+LOG_UNREADABLE = "log unreadable"
+LOG_TOO_LONG = "log too long"
+NO_TEST_NAMED = "no failing test named"
+LOG_TOO_LONG_MARK = "\x00" + LOG_TOO_LONG
+LOG_CAP = 8_388_608  # the most bytes of one job's log that are read
+COMMANDS_FILE = "tempergraph.commands.json"
+COLOUR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+STAMP = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
+
+
+def declared_reading(ctx: Context) -> tuple[re.Pattern[str], re.Pattern[str]] | None:
+    """The `names` and the `pattern` that the file of commands of the layout declares (`test_file_failures`) for the
+    command asked, compiled; None when the file, the entry or a form is missing or invalid. Neither form is typed here."""
+    try:
+        declared = json.loads((ctx.top / COMMANDS_FILE).read_text(encoding="utf-8"))
+        entries = declared["test_file_failures"]
+        entry = next(v for k, v in entries.items() if " ".join(k.split()) == " ".join(ctx.command.split()))
+        names, pattern = re.compile(entry["names"]), re.compile(entry["pattern"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration, re.error):
+        return None
+    return (names, pattern) if names.groups >= 1 else None
+
+
+def job_log(ctx: Context, view: View, name: str) -> str | None:
+    """The log of one job, asked for once; None when the host refuses it or gives it after the wait ends, and
+    `LOG_TOO_LONG_MARK` for a log over `LOG_CAP` bytes."""
+    number = view.job_ids.get(name)
+    if number is None or ctx.now() >= ctx.wait_ends:
+        return None
+    try:
+        done = subprocess.run(ctx.host("run", "view", str(view.run_id), "--job", str(number), "--log"),
+                              cwd=ctx.scratch or ctx.top, env=ctx.env, stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=ctx.call_limit(), check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0 or ctx.now() > ctx.wait_ends:
+        return None
+    if len(done.stdout) > LOG_CAP:
+        return LOG_TOO_LONG_MARK
+    return done.stdout.decode("utf-8", errors="replace")
+
+
+def names_in(log: str, names: re.Pattern[str]) -> list[tuple[str, str]]:
+    """The failing tests a log names, in its order: (id, the line cut at the end of the id), the host's prefix and the
+    colour codes removed. An id that begins with `/` or holds a `..` part is no test of the command's folder."""
+    found: list[tuple[str, str]] = []
+    for raw in log.splitlines():
+        line = STAMP.sub("", COLOUR.sub("", raw).rsplit("\t", 1)[-1].lstrip())
+        match = names.search(line)
+        if match is None:
+            continue
+        ident = match.group(1)
+        if ident.startswith("/") or ".." in ident.split("::")[0].split("/"):
+            continue
+        found.append((ident, line[:match.end(1)]))
+    return found
 
 
 def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
-    """The answer from an ended run, the first condition that applies in the order of CIS-B24."""
+    """The answer from a run that is ready, the first condition that applies in the order of CIS-B24."""
     if view.head != ctx.commit:
         raise Fail(OTHER_COMMIT)
     read = {name: view.jobs.get(name) for name in suite.jobs}
@@ -328,13 +398,26 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
         raise Fail(SKIPPED)
     ok = [f"{name}: {c}" for name, c in read.items() if c == "success"]
     failed = [name for name, c in read.items() if c != "success"]
-    bad = [f"{name}: {read[name]}" for name in failed]
-    if bad and not suite.alone:
+    if failed and not suite.alone:
         raise Fail(NOT_ATTRIBUTABLE)
-    if bad and suite.package:
-        count = f"{len(failed)} failed job{'s' if len(failed) > 1 else ''} of {len(read)}"
-        bad.append(f"{count}: {'; '.join(failed)}")
-    return Verdict(1 if failed else 0, tuple(ok + bad))
+    reading = declared_reading(ctx) if failed else None
+    bad: list[str] = []
+    tests: dict[str, str] = {}  # each failing test once, at its first place
+    every_job_named = True
+    for name in failed:  # the log of each job that did not succeed, once, and no other
+        log = job_log(ctx, view, name) if reading is not None else ""
+        found = names_in(log, reading[0]) if log and log != LOG_TOO_LONG_MARK and reading is not None else []
+        word = LOG_TOO_LONG if log == LOG_TOO_LONG_MARK else LOG_UNREADABLE if log is None else "" if found else NO_TEST_NAMED
+        if reading is None:
+            word = NO_TEST_NAMED
+        for ident, line in found:
+            tests.setdefault(ident, line)
+        every_job_named = every_job_named and not word
+        bad.append(f"{name}: {read[name]}" + (f" ({word})" if word else ""))
+    text = list(tests.values())
+    if failed and every_job_named:
+        text.append(f"{len(tests)} failed test{'s' if len(tests) != 1 else ''}")
+    return Verdict(1 if failed else 0, tuple(ok + bad + text))
 
 
 def ready(suite: Suite, view: View) -> bool:
