@@ -102,9 +102,12 @@ elif verb == "run view":
         run["in_progress_views"] -= 1
         status, conclusion = "in_progress", None
     save()
+    jobs = run["jobs"]
+    if status != "completed" and not run.get("jobs_ended"):  # a run on its way shows no job conclusion
+        jobs = [dict(j, conclusion="") for j in jobs]
     print(json.dumps({"status": status, "conclusion": conclusion, "headSha": run["headSha"],
                       "url": run.get("view_url") or run.get("url") or "https://github.com/" + REPO + "/actions/runs/" + str(run["databaseId"]),
-                      "jobs": run["jobs"]}))
+                      "jobs": jobs}))
 elif verb == "run cancel":
     run = next(r for r in state["runs"] if str(r["databaseId"]) == args[2])
     state.setdefault("cancelled", []).append(run["databaseId"])
@@ -276,13 +279,13 @@ class World:
 
     def add_run(self, *, sha: str | None = None, event: str = "push", status: str = "completed",
                 conclusion: str | None = "success", jobs: list[dict[str, Any]] | None = None,
-                branch: str | None = None, url: str | None = None) -> int:
+                branch: str | None = None, url: str | None = None, jobs_ended: bool = False) -> int:
         self.n += 1
         rid = 100 + self.n
         self.state["runs"].append({
             "databaseId": rid, "headSha": sha or self.sha, "event": event, "status": status,
             "conclusion": conclusion, "createdAt": f"2026-01-01T00:00:{self.n:02d}Z",
-            "jobs": all_jobs() if jobs is None else jobs, "branch": branch,
+            "jobs": all_jobs() if jobs is None else jobs, "branch": branch, "jobs_ended": jobs_ended,
             **({"url": url} if url else {})})
         self.save()
         return rid
@@ -842,3 +845,68 @@ def test_a_failed_shared_job_is_not_attributed_to_the_command() -> None:
     with pytest.raises(program.Fail) as got:
         program.classify(ctx, program.Suite(("shared",), False), view)
     assert got.value.word == "failure not attributable"
+
+
+# -- CIS-AC20: a command is answered when its own jobs have ended ---------------------------------------------------
+
+COMMAND_JOBS = [(ENGINE, SUITE_JOBS), (SITE, ["site"]), *[(c, package_jobs(c)) for c in PACKAGES]]
+
+
+def _working(jobs: list[dict[str, Any]], *names: str) -> list[dict[str, Any]]:
+    """The jobs with each named job still working (no conclusion)."""
+    return [job(j["name"], None, "in_progress") if j["name"] in names else j for j in jobs]
+
+
+@pytest.mark.parametrize("red", [False, True])
+@pytest.mark.parametrize(("command", "own"), COMMAND_JOBS)
+def test_a_command_whose_jobs_ended_is_answered_at_once_while_the_run_goes_on(
+        world: World, command: str, own: list[str], red: bool) -> None:
+    # CIS-AC20, CIS-B27, AC 3, AC 5
+    other = "monitor" if command != ENGINE else "lint"
+    jobs = _working(all_jobs({own[0]: "failure"} if red else {}), other)
+    world.add_run(status="in_progress", conclusion=None, jobs=jobs, jobs_ended=True)
+    expect_exit(world.call_main(command, 100, FakeClock()), world, command, 1 if red else 0)
+    assert world.changes() == [] and world.made_refs() == [] and world.load().get("cancelled", []) == []
+
+
+def test_one_job_of_the_command_still_working_is_waited_for_and_then_job_still_running(world: World) -> None:
+    # CIS-AC20, CIS-B27, AC 3, AC 5
+    world.add_run(status="in_progress", conclusion=None, jobs=_working(all_jobs(), SUITE_JOBS[4]), jobs_ended=True)
+    expect_word(world.call_main(ENGINE, 40, FakeClock()), world, ENGINE, "job still running")
+    assert world.changes() == [] and world.load().get("cancelled", []) == []
+
+
+def test_a_run_not_ended_that_lists_all_but_one_job_of_the_command_is_not_job_missing(world: World) -> None:
+    # CIS-AC20, CIS-B27, CIS-B22, AC 3, AC 5
+    world.add_run(status="in_progress", conclusion=None, jobs=all_jobs(drop=(SUITE_JOBS[5],)), jobs_ended=True)
+    expect_word(world.call_main(ENGINE, 40, FakeClock()), world, ENGINE, "job still running")
+
+
+def test_of_two_runs_the_newest_one_that_is_ready_decides(world: World) -> None:
+    # CIS-AC20, CIS-B27, AC 3, AC 5
+    world.add_run()  # an ended run that passes
+    world.add_run(status="in_progress", conclusion=None, jobs_ended=True,
+                  jobs=_working(all_jobs({SUITE_JOBS[0]: "failure"}), "lint"))
+    expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 1)
+    other = World(world.root / "other")
+    other.add_run()
+    other.add_run(status="in_progress", conclusion=None, jobs=_working(all_jobs(), SUITE_JOBS[0]), jobs_ended=True)
+    expect_exit(other.call_main(ENGINE, 100, FakeClock()), other, ENGINE, 0)  # the newer run is not ready: the ended one decides
+
+
+@pytest.mark.parametrize(("conclusion", "word"), [("cancelled", "run cancelled"), ("skipped", "job skipped")])
+def test_a_cancelled_or_skipped_job_of_a_run_not_ended_still_gives_its_word(
+        world: World, conclusion: str, word: str) -> None:
+    # CIS-AC20, CIS-B24, AC 3, AC 5
+    world.add_run(status="in_progress", conclusion=None, jobs_ended=True,
+                  jobs=_working(all_jobs({SUITE_JOBS[1]: conclusion}), "lint"))
+    expect_word(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, word)
+
+
+def test_a_ready_run_of_another_head_or_event_is_not_read(world: World) -> None:
+    # CIS-AC20, CIS-B11, CIS-B12, AC 3, AC 5
+    world.add_run(status="in_progress", conclusion=None, jobs_ended=True, event="pull_request")
+    world.add_run(status="in_progress", conclusion=None, jobs_ended=True, sha="f" * 40)
+    world.set_ask({"conclusion": "failure", "jobs": all_jobs({SUITE_JOBS[0]: "failure"})})
+    expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 1)
+    assert len(world.changes()) == 1

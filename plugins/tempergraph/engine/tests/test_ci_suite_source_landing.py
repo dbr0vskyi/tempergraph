@@ -20,12 +20,14 @@ from tests.conftest import REPO_ROOT
 from tests.test_ci_suite_source_asks import assert_one_ref_made_and_removed
 from tests.test_ci_suite_source_reads import (
     ENGINE,
+    SITE,
     SUITE_JOBS,
     FakeClock,
     World,
     all_jobs,
     expect_exit,
     expect_word,
+    job,
     load_program,
     world,  # noqa: F401  (the fixture)
 )
@@ -268,6 +270,43 @@ def test_an_ask_that_ends_is_cancelled_nowhere(world: World) -> None:  # noqa: F
     world.set_ask({})
     expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 0)
     assert world.load().get("cancelled", []) == []
+
+
+def _on_its_way(jobs_ended: bool = True, working: str = "monitor") -> dict[str, object]:
+    jobs = [job(j["name"], None, "in_progress") if j["name"] == working else j for j in all_jobs()]
+    return {"status": "in_progress", "conclusion": None, "jobs": jobs, "jobs_ended": jobs_ended}
+
+
+def test_an_asked_run_that_is_ready_while_it_goes_on_is_left_to_end_and_the_next_ask_reads_it(
+        world: World) -> None:  # noqa: F811
+    # CIS-AC21, CIS-B28, AC 4, AC 5
+    world.set_ask(_on_its_way())
+    expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 0)
+    assert world.load().get("cancelled", []) == []
+    assert_one_ref_made_and_removed(world)
+    made = world.changes()
+    expect_exit(world.call_main(SITE, 100, FakeClock()), world, SITE, 0)  # the same run, not a cancelled one
+    assert world.load().get("cancelled", []) == [] and world.changes() == made
+    assert len(world.made_refs()) == 0 and len(world.ref_log()) == 2
+
+
+def test_an_asked_run_that_is_not_ready_when_the_wait_ends_is_cancelled_and_no_other(
+        world: World) -> None:  # noqa: F811
+    # CIS-AC21, CIS-B28, AC 4, AC 5
+    foreign = world.add_run(status="in_progress", conclusion=None, sha="f" * 40, branch="some-branch")
+    world.set_ask(_on_its_way(working=SUITE_JOBS[2]))
+    expect_word(world.call_main(ENGINE, 40, FakeClock()), world, ENGINE, "job still running")
+    cancelled = world.load()["cancelled"]
+    assert len(cancelled) == 1 and cancelled != [foreign]
+
+
+def test_a_run_found_on_the_commit_that_is_ready_and_goes_on_is_read_with_no_push_and_no_cancel(
+        world: World) -> None:  # noqa: F811
+    # CIS-AC21, CIS-B28, CIS-B5, AC 4, AC 5
+    spec = _on_its_way()
+    world.add_run(status="in_progress", conclusion=None, jobs=spec["jobs"], jobs_ended=True)  # type: ignore[arg-type]
+    expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 0)
+    assert world.changes() == [] and world.ref_log() == [] and world.load().get("cancelled", []) == []
 
 
 def _addresses(world: World, *urls: str) -> None:  # noqa: F811

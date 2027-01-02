@@ -9,17 +9,19 @@ gate judges) and `TEMPERGRAPH_OUTSIDE_SECONDS` (the seconds it may take). It pri
 What it answers:
 
 - a pass (`finished` true, `exit_code` 0) or a fail (`exit_code` 1) from the jobs of the CI workflow that run the
-  command's tests, in a run of the workflow whose head is the commit;
+  command's tests, in a run of the workflow whose head is the commit; the command's own jobs decide: a run that has
+  not ended is read once every job of the command has a conclusion, whatever its other jobs do;
 - in every other case a fail-safe answer (`finished` false, `exit_code` null, empty `output`, and as `tail` one word
   of `WORDS`), which makes the engine run the command on the machine.
 
 The text of a pass or a fail is one line for each job read, with its conclusion; a fail of a workflow package's command
 ends with one more line, `K failed job of N: <names>`, that counts its jobs that did not succeed (no test is counted).
 
-Where the run comes from: the newest ended run of a push or a manual dispatch that the code host holds for the
-commit. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
+Where the run comes from: the newest run of a push or a manual dispatch that the code host holds for the commit and
+that is ready for the command. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
 that names the commit, asks for one manual run of the workflow on that ref, waits for it inside its seconds and removes
-the ref before it ends. It makes nothing else on the code host: no pull request, issue, comment, tag or release. It
+the ref before it ends. A run it answered from before the run ended is left to end (the next ask of the commit reads
+it); a run not ready when the wait ends is cancelled. It makes nothing else on the code host: no pull request, issue, comment, tag or release. It
 trusts the CI only when the workflow file at the commit is, byte for byte, the file of the layout it starts in.
 
 It uses git and the code host's command-line tool as the machine has them, holds no sign-in of its own and reads no
@@ -178,7 +180,8 @@ class Context:
     seconds: float
     made: list[tuple[str, str]] = field(default_factory=list)
     asked_ref: str = ""  # the ref this program asked a run on: the one run it may cancel is the run on that ref
-    own_ended: bool = False
+    own_ended: bool = False  # the run it asked for has really ended
+    own_answered: bool = False  # it answered from the run it asked for: that run is never cancelled
     scratch: Path | None = None  # a folder of the program's own: the start folder of every call and the git directory
     gitdir: Path | None = None  # an empty bare repository that reads the commit's objects by path, with no configuration of its own
 
@@ -334,24 +337,42 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
     return Verdict(1 if failed else 0, tuple(ok + bad))
 
 
-def find_run(ctx: Context) -> tuple[Run | None, Run | None]:
-    """The newest ended run of a push or a manual dispatch of the repository whose head is the commit, and, when there
-    is none, the newest such run that has not ended."""
+def ready(suite: Suite, view: View) -> bool:
+    """CIS-B27: the run is ready for the command when it has ended, or when it lists every job of the command and each
+    has a conclusion, whatever the run's other jobs are doing."""
+    if view.status == "completed":
+        return True
+    return all(view.jobs.get(name) for name in suite.jobs)
+
+
+MAX_VIEWS = 5  # the most views of runs that have not ended for one ask
+
+
+def find_run(ctx: Context, suite: Suite) -> tuple[Run | None, Run | None]:
+    """The newest run of a push or a manual dispatch of the repository whose head is the commit that is ready for the
+    command: the newest ended run, else the newest not-ended run newer than it that is ready (at most `MAX_VIEWS`
+    views). When none is ready, the newest run that has not ended, to wait for."""
     runs = read_runs(ctx.reply(ctx.host("run", "list", "--workflow", WORKFLOW, "--commit", ctx.commit,
                                         "--json", RUN_FIELDS, "--limit", "50")))
-    ended = [r for r in runs if r.status == "completed" and r.event in READ_EVENTS and r.head == ctx.commit
-             and r.url.startswith(RUN_URL_START)]
-    if ended:
-        return max(ended, key=lambda r: r.created), None
-    open_runs = [r for r in runs if r.event in READ_EVENTS and r.head == ctx.commit and r.url.startswith(RUN_URL_START)]
-    return None, max(open_runs, key=lambda r: r.created) if open_runs else None
+    mine = [r for r in runs if r.event in READ_EVENTS and r.head == ctx.commit and r.url.startswith(RUN_URL_START)]
+    ended = [r for r in mine if r.status == "completed"]
+    newest_ended = max(ended, key=lambda r: r.created) if ended else None
+    newer = sorted((r for r in mine if r.status != "completed"
+                    and (newest_ended is None or r.created > newest_ended.created)),
+                   key=lambda r: r.created, reverse=True)
+    for run in newer[:MAX_VIEWS]:
+        if ready(suite, view_of(ctx, run.id)):
+            return run, None
+    if newest_ended is not None:
+        return newest_ended, None
+    return None, newer[0] if newer else None
 
 
-def wait_for(ctx: Context, run_id: int) -> View:
-    """The run `run_id` once it has ended, looking every `POLL_S` seconds until the wait ends."""
+def wait_for(ctx: Context, suite: Suite, run_id: int) -> View:
+    """The run `run_id` once it is ready for the command, looking every `POLL_S` seconds until the wait ends."""
     while True:
         view = view_of(ctx, run_id)
-        if view.status == "completed":
+        if ready(suite, view):
             return view
         left = ctx.wait_ends - ctx.now()
         if left <= 0:
@@ -399,8 +420,9 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
         if runs:
             listed = True
             view = view_of(ctx, max(runs, key=lambda r: r.created).id)
-            if view.status == "completed":
-                ctx.own_ended = True
+            if ready(suite, view):
+                ctx.own_ended = view.status == "completed"
+                ctx.own_answered = True  # a run that goes on is left to end: the next ask reads it (CIS-B28)
                 return classify(ctx, suite, view)
         left = ctx.wait_ends - ctx.now()
         if left <= 0:
@@ -409,8 +431,9 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
 
 
 def cancel_own(ctx: Context) -> None:
-    """A run this program asked for and that has not ended is cancelled: only a run on its own ref, never another."""
-    if not ctx.asked_ref or ctx.own_ended:
+    """A run this program asked for, whose wait ended with no answer from it, is cancelled: only a run on its own ref,
+    never another. A run it answered from is left to end."""
+    if not ctx.asked_ref or ctx.own_ended or ctx.own_answered:
         return
     limit = max(2.0, ctx.reserve / 4)
     try:
@@ -445,14 +468,14 @@ def decide(ctx: Context) -> Verdict:
         raise Fail(OTHER_COMMIT)
     ctx.open_scratch()
     check_workflow_file(ctx)
-    ended, running = find_run(ctx)
-    if ended is not None:
-        view = view_of(ctx, ended.id)
-        if view.status != "completed":
+    found, running = find_run(ctx, suite)
+    if found is not None:
+        view = view_of(ctx, found.id)
+        if not ready(suite, view):
             raise Fail(STILL_RUNNING)
         return classify(ctx, suite, view)
     if running is not None:  # a run of the commit is on its way: wait for it, ask for no second one
-        return classify(ctx, suite, wait_for(ctx, running.id))
+        return classify(ctx, suite, wait_for(ctx, suite, running.id))
     return ask(ctx, suite)
 
 
