@@ -5,15 +5,15 @@
   "exit_code": 3,
   "exit_reason": "escalation",
   "cost": {
-    "reported": 35.02672,
-    "estimated": 25.996074
+    "reported": 41.639272,
+    "estimated": 30.248125
   },
   "unit": "code",
   "item": null,
-  "visit": 1,
+  "visit": 2,
   "attempt": null,
   "last": "finding_recorded",
-  "last_ts": "2027-01-01T23:40:25.190Z",
-  "log_bytes": 595582,
+  "last_ts": "2027-01-02T01:28:02.712Z",
+  "log_bytes": 726307,
   "manual": false
 }
