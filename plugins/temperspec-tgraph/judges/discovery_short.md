@@ -6,7 +6,7 @@ The task's acceptance criteria rank above the specs and decision records, those 
 
 Read the triage note, then the hand-off, then each spec that defines a behaviour a gap row cites. Open each file; the hand-off's summary of a behaviour is a claim.
 
-- For each gap row: read the cited behaviour and its acceptance criterion and decide whether together they answer the gap's question as the task's acceptance criteria need it: the event, the result and every limit a criterion names. A behaviour that answers a neighbouring question, or answers it without a limit the task states, does not answer the gap.
+- For each gap row: read the cited behaviour and its acceptance criterion and decide whether together they answer the gap's question as the task's acceptance criteria need it: the event, the result and each limit a criterion names. A limit a criterion names is answered when the cited behaviour states it or names the setting or the owner that holds it, and a gap is not `Not covered` for that reason. A behaviour that answers a neighbouring question, or that leaves out a limit and names no setting or owner for it, does not answer the gap.
 - A hand-off line that says `Not covered` is correct when the cited behaviour leaves out what the line says; it is a defect when the behaviour does answer the gap.
 - Judge meaning, not wording. Two sentences that say the same thing in different words agree.
 - Structure, ids, the reading list's files and the commit are checked before you and are given as check findings; take them as given.
