@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 11,
+  "blockers": [
+    {
+      "criterion": "ts-code-related",
+      "evidence": "UNVERIFIABLE: The places file marks 27 related specs 'for nobody: beyond the budget of related specs (15)' (orchestration, run-statistics-aggregate, status-lines, budgets-and-failures, prompt-rendering, wait-verb, and others) and 13 more 'not decided'. No reader covered them. The reader results cover worktree-mode, run-events, detached-runs, caller-provenance, schedules, improvement-proposals and…",
+      "fix": "Landing review compares the unread related specs, as the ruling states.",
+      "status": "UNVERIFIABLE",
+      "place": ".tempergraph/places/code.md (specs beyond the related-spec budget)",
+      "marks": {
+        "no_change": true
+      },
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-code-related",
+      "severity": "blocker",
+      "status": "UNVERIFIABLE",
+      "evidence": "The places file marks 27 related specs 'for nobody: beyond the budget of related specs (15)' (orchestration, run-statistics-aggregate, status-lines, budgets-and-failures, prompt-rendering, wait-verb, and others) and 13 more 'not decided'. No reader covered them. The reader results cover worktree-mode, run-events, detached-runs, caller-provenance, schedules, improvement-proposals and others. I fou…",
+      "place": ".tempergraph/places/code.md (specs beyond the related-spec budget)",
+      "fix": "Landing review compares the unread related specs, as the ruling states.",
+      "marks": {
+        "no_change": true
+      },
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        ".tempergraph/places/code.md": "dfab13c1e2ff6a13"
+      }
+    },
+    {
+      "criterion": "ts-code-lean",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Leads, none duplicating another test or asserting nothing: (1) `plugins/tempergraph/engine/tests/test_cli_help.py:129` `test_resume_help_says_a_resume_in_the_exit_pass_waits_and_answers`, pinned, asserts the exact phrases 'ending after its pause' and 'waits for it and then answers' in the help text. (2) `plugins/tempergraph/engine/tests/test_shell_skills.py:175` `test_operator_skill_says_a_resume…",
+      "place": "tests/test_cli_help.py:129, tests/test_shell_skills.py:175, tests/test_request_refusal_retired.py:27",
+      "fix": "Optional: assert that the parser or skill carries the wait sentence without pinning the full wording.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}
