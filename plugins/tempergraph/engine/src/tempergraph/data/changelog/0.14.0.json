@@ -476,6 +476,29 @@
       "line": "A run on Antigravity that reaches its quota now waits for the reset instead of spending its retries.",
       "group": "Runs",
       "note": "The quota end is read from the tool's error line and the wording of its result; the reset is counted from the session's end, and the pause takes no decision."
+    },
+    {
+      "id": "E0.14.0-22",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "An outside source is given its usual time (at most its declared bound) or is not called, and a call cut at its bound shows its three numbers in `logs --kind check`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: answers already stored keep their meaning and give the usual time"
+      },
+      "proof": [
+        "OSS-AC1",
+        "OSS-AC2",
+        "OSS-AC3",
+        "OSS-AC4",
+        "OSS-AC5"
+      ],
+      "line": "An outside source gets its usual time or is not called, and a call cut at its bound says so in the check log.",
+      "group": "Outside sources",
+      "note": "The usual time of a source is 1.25 times its longest answered call for the same command across the workflow's runs; with none known the source gets its declared bound. A call the check's limit leaves no room for is recorded as not asked with the reason no room. A call ended at its bound holds bound_s, usual_s and used_s in its run, stored row and entry."
     }
   ],
   "release": {

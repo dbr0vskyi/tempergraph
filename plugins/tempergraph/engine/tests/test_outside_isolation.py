@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import time
 from collections.abc import Callable
@@ -177,7 +178,7 @@ def test_osoac12_a_refused_command_is_unavailable_and_makes_no_layout(space: Spa
 
 def test_osoac12_the_layouts_seconds_count_and_a_call_left_no_bound_is_not_asked_with_the_layout_kept(
         space: Space) -> None:
-    # OSO-AC12 (OCR-B7, OCR-B6), AC 5
+    # OSO-AC12 (OCR-B7, OCR-B6), OSS-AC3 (OSS-B2), AC 5
     given: list[float] = []
 
     def slow(seconds: float) -> Path | None:
@@ -186,11 +187,18 @@ def test_osoac12_the_layouts_seconds_count_and_a_call_left_no_bound_is_not_asked
         time.sleep(1.2)
         return start
 
-    got = space.go(lay_out=slow, left_s=2.0, min_start_s=1.0)
-    assert got.word == "not asked" and got.seconds_used >= 1.2 and got.run is None
-    assert given and given[0] <= 1.0
+    # 61.5 s left hold the 60 s bound before the layout (a need of 1 s) and do not after its 1.2 s
+    got = space.go(lay_out=slow, left_s=61.5, min_start_s=1.0)
+    assert got.word == "not asked" and got.reason == "no room" and got.seconds_used >= 1.2 and got.run is None
+    assert given and given[0] <= 60.0
     assert (space.state / space.base).is_dir()
     assert not (space.tmp / "out" / "1.outside.out").exists()
+    # 2 s left do not hold the bound at once: no layout is made
+    given.clear()
+    shutil.rmtree(space.tmp / "state")
+    none = space.go(lay_out=slow, left_s=2.0, min_start_s=1.0)
+    assert none.word == "not asked" and none.reason == "no room" and none.seconds_used == 0 and given == []
+    assert not (space.tmp / "state").exists()
 
 
 # --- through a check call ------------------------------------------------------------------------------------------
