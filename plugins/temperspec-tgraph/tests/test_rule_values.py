@@ -3,11 +3,16 @@ Each phrase is matched in lower case with spacing ignored, inside the section of
 
 from __future__ import annotations
 
+import importlib
 import re
 import shutil
 from pathlib import Path
 
+from tempergraph.package.loader import load_package
+
 ROOT = Path(__file__).resolve().parents[1]
+load_package(ROOT)  # puts the package's own modules on the import path
+fmt = importlib.import_module("tgwf_temperspec.specfmt")
 RULES = ROOT / "rules"
 SPEC_SECTIONS = ("Behaviours", "General rules, not cases", "Acceptance criteria")
 
@@ -119,9 +124,33 @@ def test_rlf_ac8_the_spec_rule_says_a_tolerance_belongs_in_the_criterion(tmp_pat
     _prove("RLF-AC8", tmp_path)
 
 
+def _templates() -> dict[str, str]:
+    out: dict[str, str] = {}
+    for rule in sorted(RULES.glob("*.rule.md")):
+        out.update(fmt.rule_templates(rule.name.split(".")[0], rule.read_text(encoding="utf-8")))
+    return out
+
+
 def test_rlf_ac9_the_examples_state_each_limit_once_in_its_owner(tmp_path: Path) -> None:  # RLF-AC9, AC 3
+    # the checks run twice: on the examples inside the rule files, then on the templates generated from them
+    templates = _templates()
+    spec_template = templates["spec.template.md"]
+    assert spec_template.startswith("# <Capability name>")
+    for label, spec, plan, triage, decisions in (
+        ("rule files", _block_starting("spec.rule.md", "# <Capability name>"),
+         _block_starting("plan.rule.md", "---\ntask: TASK-12"),
+         _block_starting("task-notes.rule.md", "# Triage: TASK-12"),
+         _block_starting("task-notes.rule.md", "## Gaps")),
+        ("templates", spec_template, templates["plan.template.md"], templates["triage.template.md"], None),
+    ):
+        _examples_state_each_limit_once(label, spec, plan, triage, decisions)
+    # a generated template that drifted from its example (a second number of the limit) is reported
+    drifted = spec_template.replace("idle limit", "idle limit of 45 minutes", 1)
+    assert re.findall(r"\b\d+\b", drifted) != ["30"]
+
+
+def _examples_state_each_limit_once(label: str, spec: str, plan: str, triage: str, decisions: str | None) -> None:
     # the example spec: the idle limit's number stands once, in the behaviour sentence, as a setting with its default
-    spec = _block_starting("spec.rule.md", "# <Capability name>")
     numbers = re.findall(r"\b\d+\b", spec)
     assert numbers == ["30"], numbers
     (sentence,) = [ln for ln in spec.splitlines() if "30" in ln]
@@ -134,18 +163,16 @@ def test_rlf_ac9_the_examples_state_each_limit_once_in_its_owner(tmp_path: Path)
     # the criterion is no copy of a scenario
     assert all(c.split(": ", 1)[1] not in " ".join(scenarios) for c in criteria)
     # the plan example names the limit and holds no number of it
-    plan = _block_starting("plan.rule.md", "---\ntask: TASK-12")
-    assert not re.search(r"\b(30|31|29)\b", plan)
+    assert not re.search(r"\b(30|31|29)\b", plan), label
     rows = [ln for ln in plan.splitlines() if re.match(r"\| (R1|1\.1|1\.2) ", ln)]
-    assert len(rows) == 3 and all("idle limit" in ln for ln in rows)
+    assert len(rows) == 3 and all("idle limit" in ln for ln in rows), label
     # the triage example: the criterion holds no number of the limit; the options of the owner decision hold it once
-    triage = _block_starting("task-notes.rule.md", "# Triage: TASK-12")
     criterion = next(ln for ln in triage.splitlines() if ln.startswith("1. "))
-    assert "idle limit" in criterion and not re.search(r"\d", criterion.split(". ", 1)[1])
-    assert not re.search(r"\b30\b", triage)
-    decisions = _block_starting("task-notes.rule.md", "## Gaps")
-    with_number = [ln for ln in decisions.splitlines() if re.search(r"\b30\b", ln)]
-    assert len(with_number) == 1 and "Options:" in with_number[0], with_number
+    assert "idle limit" in criterion and not re.search(r"\d", criterion.split(". ", 1)[1]), label
+    assert not re.search(r"\b30\b", triage), label
+    if decisions is not None:  # the owner-decision example is a fragment, so no template holds it
+        with_number = [ln for ln in decisions.splitlines() if re.search(r"\b30\b", ln)]
+        assert len(with_number) == 1 and "Options:" in with_number[0], with_number
 
 
 def test_rlf_ac10_the_hand_off_rule_describes_the_values_section() -> None:  # RLF-AC10, AC 4
