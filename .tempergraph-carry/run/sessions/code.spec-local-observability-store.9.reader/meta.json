@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-local-observability-store.9.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/op2/sessions/code.spec-local-observability-store.9.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2027-01-02T02:21:12.362Z",
+  "ended_at": "2027-01-02T02:21:26.219Z",
+  "session_id": "c5b4b1ae-1ef4-4466-b292-ea125d1a4e47",
+  "model": "claude-sonnet-5-5",
+  "pgid": 2752613,
+  "cli_version": "2.1.358"
+}

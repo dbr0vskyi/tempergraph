@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 9,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: Every other behaviour holds in the code. RCT-B13 to B18: `control.py:34-54` (reason and text merged, stronger mode kept, RCT-B16), `cli/main.py:1645-1667` (six words, 8,000 limit, refusal before any write, an agent's stop needs `--reason`), `runner.py:353-357` and `:648-649` (`operator_reason`, `feedback` and `chars` on the record and the ledger row, never the text), `record.py:268-287` …",
+      "fix": "Give `work` as null in the JSON form when it is not recorded and keep the text `work: not recorded`. Have the owner settle how `last_passed` tells 'none' from 'not recorded' against STD-B19, in the spec or by a sentinel. Adjust the tests to match.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py:520-525 and :641-642 (pinned by tests/test_stop_document_last_passed.py:95, :143, :156)",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-related",
+      "evidence": "UNVERIFIABLE: `.tempergraph/places/code.md` marks 27 related specs 'for nobody: beyond the budget of related specs (15)': orchestration, run-statistics-aggregate, status-lines, budgets-and-failures, prompt-rendering, wait-verb, loop-summary-and-review-retries, command-turn-queue, workflow-authoring, central-run-stats, judge-model-by-risk, effort-ladder-and-model-escalation, observability-and-cost…",
+      "fix": "Leave to the landing review, as the direction from a person says.",
+      "status": "UNVERIFIABLE",
+      "place": "plugins/tempergraph/docs/specs/ (the 40 specs above), per .tempergraph/places/code.md lines 47-126",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-code-aligned",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Every other behaviour holds in the code. RCT-B13 to B18: `control.py:34-54` (reason and text merged, stronger mode kept, RCT-B16), `cli/main.py:1645-1667` (six words, 8,000 limit, refusal before any write, an agent's stop needs `--reason`), `runner.py:353-357` and `:648-649` (`operator_reason`, `feedback` and `chars` on the record and the ledger row, never the text), `record.py:268-287` and `:440…",
+      "place": "plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py:520-525 and :641-642 (pinned by tests/test_stop_document_last_passed.py:95, :143, :156)",
+      "fix": "Give `work` as null in the JSON form when it is not recorded and keep the text `work: not recorded`. Have the owner settle how `last_passed` tells 'none' from 'not recorded' against STD-B19, in the spec or by a sentinel. Adjust the tests to match.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py": "4194d569fd4c2e08"
+      }
+    },
+    {
+      "criterion": "ts-code-related",
+      "severity": "blocker",
+      "status": "UNVERIFIABLE",
+      "evidence": "`.tempergraph/places/code.md` marks 27 related specs 'for nobody: beyond the budget of related specs (15)': orchestration, run-statistics-aggregate, status-lines, budgets-and-failures, prompt-rendering, wait-verb, loop-summary-and-review-retries, command-turn-queue, workflow-authoring, central-run-stats, judge-model-by-risk, effort-ladder-and-model-escalation, observability-and-cost, security, de…",
+      "place": "plugins/tempergraph/docs/specs/ (the 40 specs above), per .tempergraph/places/code.md lines 47-126",
+      "fix": "Leave to the landing review, as the direction from a person says.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        ".tempergraph/places/code.md": "1f35a8cd0edf1d7d"
+      }
+    },
+    {
+      "criterion": "ts-code-lean",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Three added tests are pinned to the wording of a document. `tests/test_cli_help.py:129-134` (`test_resume_help_says_a_resume_in_the_exit_pass_waits_and_answers`) is a pinned test: it asserts the exact phrases 'ending after its pause' and 'waits for it and then answers' in the help. `tests/test_shell_skills.py:175-179` (`test_operator_skill_says_a_resume_waits_and_a_set_holds`) is pinned and only …",
+      "place": "plugins/tempergraph/engine/tests/test_cli_help.py:129; plugins/tempergraph/engine/tests/test_shell_skills.py:175; plugins/tempergraph/engine/tests/test_request_refusal_retired.py:27",
+      "fix": "For the reviewer only; blocks nothing. Loosen to a keyword check if the wording is expected to change.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_cli_help.py": "feb76cb538d152b1",
+        "plugins/tempergraph/engine/tests/test_shell_skills.py": "5499658fa613a87e",
+        "plugins/tempergraph/engine/tests/test_request_refusal_retired.py": "c36656656a103675"
+      }
+    }
+  ]
+}
