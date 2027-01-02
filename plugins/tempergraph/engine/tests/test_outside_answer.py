@@ -130,8 +130,13 @@ def test_ocr_ac4_the_source_starts_once_with_the_command_commit_tree_and_whole_s
     assert starts[0] == {"TEMPERGRAPH_OUTSIDE_COMMAND": "cd sub && make test -j 4",
                          "TEMPERGRAPH_OUTSIDE_COMMIT": repo.commits[-1],
                          "TEMPERGRAPH_OUTSIDE_TREE": _git(repo.root, "rev-parse", "HEAD^{tree}"),
-                         "TEMPERGRAPH_OUTSIDE_SECONDS": "90"}
+                         "TEMPERGRAPH_OUTSIDE_SECONDS": "91"}
     assert got.word == "answered" and got.commit_asked == repo.commits[-1]
+    # a bound under one second is given and told as one whole second (OCR-B7), AC 3
+    tiny = OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=0.4)
+    told: list[float] = []
+    assert go(repo, cmd=cmd, source=tiny, announce=told.append).word == "answered"
+    assert repo.starts()[-1]["TEMPERGRAPH_OUTSIDE_SECONDS"] == "1" and told == [1]
 
 
 def test_ocr_ac11_with_no_layout_function_the_call_is_no_base_layout_and_nothing_starts(repo: Repo) -> None:

@@ -57,8 +57,10 @@ def command_text(cmd: ResolvedCommand) -> str:
 
 
 def _bound(source: OutsideSource, usual_s: float | None) -> float:
-    """OCR-B7: the smaller of the declaration's bound and the source's usual time; the bound when none is known."""
-    return float(source.bound_s) if usual_s is None else min(float(source.bound_s), usual_s)
+    """OCR-B7: the smaller of the declaration's bound and the source's usual time (the bound when none is known),
+    rounded up to a whole number of seconds and at least 1."""
+    raw = float(source.bound_s) if usual_s is None else min(float(source.bound_s), usual_s)
+    return float(max(1, math.ceil(raw)))
 
 
 def _no_room(bound: float, left_s: float, min_start_s: float, recorded_s: float | None) -> bool:
