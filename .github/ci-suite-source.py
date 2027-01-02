@@ -17,8 +17,8 @@ What it answers:
 The text of a pass is one line for each job read, with its conclusion. The text of a fail holds those lines (the jobs
 that did not succeed last), then one line for each failing test that the logs of those jobs name (`FAILED <id>`, cut at
 the end of the id, in the form the `names` of `test_file_failures` declares): an id is a path inside the command's
-folder with its test parts and parameters, holds no whitespace, no `..` part and no absolute or home path, and is at
-most 300 characters; a failing-test line whose id breaks this names no test. The text holds at most 100 test lines. A
+folder with its test parts and parameters, holds no whitespace or control character, no `..` part and no absolute or home
+path, and is at most 300 characters; a failing-test line whose id breaks this names no test. The text holds at most 100 test lines. A
 word in parentheses ends the line of a job whose log yields no test (`log unreadable`, `log too long`, `no failing
 test named`), and a last line `<N> failed test(s)` that the declared `pattern` finds is written only when every failed
 job named a test, no failing-test line was refused and no test was left out. The log of a failed job is read once the
@@ -339,9 +339,10 @@ COLOUR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 STAMP = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 ID_MAX = 300  # the most characters of a failing test's id
 TESTS_MAX = 100  # the most failing-test lines in the text
-# What an id never holds: whitespace, and a `/`, `\` or `~` that no letter, digit, `.` or `_` directly precedes (an
-# absolute or home path). A `..` part is a whole part between `/`, `\`, `[`, `]`, `::` or an end of the id.
-ID_REFUSED = re.compile(r"\s|(?<![\w.])[/\\~]")
+# What an id never holds: whitespace, a control character (an escape sequence that a terminal would act on), and a `/`,
+# `\` or `~` that no letter, digit, `.` or `_` directly precedes (an absolute or home path). A `..` part is a whole part
+# between `/`, `\`, `[`, `]`, `::` or an end of the id.
+ID_REFUSED = re.compile(r"\s|[\x00-\x1f\x7f-\x9f]|(?<![\w.])[/\\~]")
 ID_PARTS = re.compile(r"[/\\\[\]]|::")
 
 

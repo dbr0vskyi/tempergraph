@@ -589,8 +589,8 @@ def test_a_failed_job_that_runs_only_the_commands_tests_is_a_fail_and_a_shared_j
     expect_exit(world.ask(ENGINE), world, ENGINE, 1)
     for package in PACKAGES:  # a red engine job says nothing about a package's command
         expect_exit(world.ask(package), world, package, 0)
-    # changed with the request: the log of the failed engine job is asked for by the host's interface for one job's
-    # log (first word `api`, the repository in the path), which is a read like the two verbs
+    # the log of the failed engine job is asked for by the host's interface for one job's log (first word `api`, the
+    # repository in the path), which is a read like the two verbs
     assert all(call[:2] == ["run", "list"] or call[:2] == ["run", "view"]
                or (call[:1] == ["api"] and call[1].endswith("/logs")) for call in world.calls())
     expect_exit(world.ask(SITE), world, SITE, 0)
@@ -910,7 +910,7 @@ def test_a_machine_with_no_tool_or_a_tool_that_refuses_is_left_to_the_machine(wo
 
 
 def test_a_failed_shared_job_is_not_attributed_to_the_command() -> None:
-    # CIS-AC7, CIS-B10: no command of the table has a shared job now; the rule stays for a later row
+    # CIS-AC7, CIS-B10: no command of the table has a shared job; the rule holds for a row that adds one
     program = load_program()
     ctx = program.Context(commit="a" * 40, command="x", top=Path("."), env={}, now=lambda: 0.0, sleep=lambda s: None,
                           start=0.0, seconds=60.0)
@@ -1004,7 +1004,7 @@ def log_calls(w: World) -> list[str]:
 
 def test_the_stand_in_gives_a_log_in_the_form_of_the_host_and_a_name_line_cuts_it_back(world: World) -> None:
     # CSA-AC2, AC 6: a time stamp before the line, an assertion text after the id, and a colour code around the words.
-    # Changed with the request: the stand-in's log is read through the host's interface for one job's log (the repository
+    # The stand-in's log is read through the host's interface for one job's log (the repository
     # in the path, a byte order mark and a time stamp before a line, no job or step column), the form the host gives; the
     # id of the ERROR line holds no space (`[x-y]`), as an id that keeps CSA-B5 holds none.
     world.add_run(conclusion="failure", jobs=all_jobs({SHARD_A: "failure"}, extra={SHARD_A: {"log": "\n".join([
@@ -1089,15 +1089,15 @@ def test_two_failed_shards_name_each_test_once_in_the_order_of_the_jobs_and_then
 
 
 def test_an_id_outside_the_commands_folder_is_no_failing_test(world: World) -> None:
-    # CSA-AC1, AC 1, AC 5. Changed with CSA-B10: a failing-test line that names no test beside one that names a test
-    # leaves the text with no line that the declared `pattern` finds, so the count line is no longer written.
+    # CSA-AC1, AC 1, AC 5. A failing-test line that names no test beside one that names a test leaves the text
+    # with no line that the declared `pattern` finds, so no count line is written.
     res = fail_of(world, {SHARD_A: failed_log("/abs/test_x.py::test_x", "tests/../other/test_y.py::test_y",
                                               "../test_z.py::test_z", tid("ok"))})
     assert lines_of(res)[len(SUITE_JOBS):] == [f"FAILED {tid('ok')}"]
 
 
 def test_an_error_line_and_a_parametrised_id_are_names_and_a_line_of_no_test_is_not(world: World) -> None:
-    # CSA-AC1, AC 1, AC 5. Changed with CSA-B5: an id holds no whitespace, so the parameter holds no space (`a_b-1::c`);
+    # CSA-AC1, AC 1, AC 5. An id holds no whitespace, so the parameter holds no space (`a_b-1::c`);
     # the refused space is a case of the tests of CSA-AC8.
     param = f"{tid('p')}[a_b-1::c]"
     res = fail_of(world, {SHARD_A: failed_log(param, noise=(
@@ -1140,8 +1140,8 @@ def test_a_file_of_commands_with_no_valid_entry_leaves_every_failed_job_with_the
 
 
 def test_a_log_given_only_after_the_wait_ends_is_unreadable(world: World) -> None:
-    # CSA-AC3, AC 2, AC 5. Changed with the request: the log is asked for by a call whose first word is `api` (the host's
-    # interface for one job's log), no longer by a call that holds `--log`, so the wait ends at the first such call.
+    # CSA-AC3, AC 2, AC 5. The log is asked for by a call whose first word is `api` (the host's
+    # interface for one job's log), so the wait ends at the first such call.
     class Jumps(FakeClock):
         def now(self) -> float:  # the wait ends while the first log is being asked for
             return self.t + (10_000.0 if any(call[:1] == ["api"] for call in world.calls()) else 0.0)
@@ -1202,6 +1202,8 @@ def test_an_id_that_is_no_path_of_parts_and_parameters_names_no_test_and_a_job_o
         "tests/test_cart.py::test_total ",  # a trailing space: nothing is stripped from an id
         "tests/test_cart.py::test_total\t",  # a trailing tab
         "tests/test_cart.py::test_total[\\\\srv\\\\prices.csv]",  # a parameter that begins with `\`
+        "tests/test_cart.py::test_total[\x1b]0;title\x07]",  # a control character that a colour code does not cover
+        "tests/test_cart.py::test_total[a\x00b]",  # a NUL character
     ]
     res = fail_of(world, {SHARD_A: {"log": "\n".join(f"FAILED {i}" for i in [kept, *refused])}})
     assert lines_of(res)[len(SUITE_JOBS):] == [f"FAILED {kept}"]  # only the id that keeps the rule, and no count line
