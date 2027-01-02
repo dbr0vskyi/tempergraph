@@ -499,6 +499,30 @@
       "line": "An outside source gets its usual time or is not called, and a call cut at its bound says so in the check log.",
       "group": "Outside sources",
       "note": "The usual time of a source is 1.25 times its longest answered call for the same command across the workflow's runs; with none known the source gets its declared bound. A call the check's limit leaves no room for is recorded as not asked with the reason no room. A call ended at its bound holds bound_s, usual_s and used_s in its run, stored row and entry."
+    },
+    {
+      "id": "E0.14.0-23",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A call cut at its bound counts in its source's usual time, a source is given whole seconds (at least 1), and the check preview names a source the limit cannot hold.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: stored rows keep their meaning and the next call reads them"
+      },
+      "proof": [
+        "OSS-AC1",
+        "OSS-AC6",
+        "OSS-AC7",
+        "OSS-AC8",
+        "OSS-AC9",
+        "OCR-AC4"
+      ],
+      "line": "A source cut at its bound is given more next time, is told whole seconds, and the preview names a call the limit cannot hold.",
+      "group": "Outside sources",
+      "note": "The usual time of a source is 1.25 times the longest of its answered seconds and the seconds its cut calls were given, at most the declared bound. The seconds given are rounded up to a whole number, at least 1, and the source is told that number. The check preview prints one line for each source, command prefix and folder whose call the limit leaves no room for, with the seconds the limit would have to leave; the gate's own check records the call as before."
     }
   ],
   "release": {

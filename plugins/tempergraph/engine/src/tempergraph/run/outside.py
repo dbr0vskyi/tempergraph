@@ -13,6 +13,7 @@ import math
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -57,15 +58,29 @@ def command_text(cmd: ResolvedCommand) -> str:
 
 
 def _bound(source: OutsideSource, usual_s: float | None) -> float:
-    """OCR-B7: the smaller of the declaration's bound and the source's usual time; the bound when none is known."""
-    return float(source.bound_s) if usual_s is None else min(float(source.bound_s), usual_s)
+    """OCR-B7: the smaller of the declaration's bound and the source's usual time (the bound when none is known),
+    rounded up to a whole number of seconds and at least 1."""
+    raw = float(source.bound_s) if usual_s is None else min(float(source.bound_s), usual_s)
+    return float(max(1, math.ceil(raw)))
+
+
+def _need(min_start_s: float, recorded_s: float | None) -> float:
+    """OSS-B2: the larger of the minimum start and 1.25 times the recorded duration, the product taken on the number
+    as written."""
+    times = float(Decimal("1.25") * Decimal(str(recorded_s))) if recorded_s is not None else 0.0
+    return max(min_start_s, times)
 
 
 def _no_room(bound: float, left_s: float, min_start_s: float, recorded_s: float | None) -> bool:
     """OSS-B2: the seconds left less the larger of the minimum start and the need of the recorded duration are below
     the seconds the source would be given."""
-    need = max(min_start_s, 1.25 * recorded_s if recorded_s is not None else 0.0)
-    return bound <= 0 or left_s - need < bound
+    return bound <= 0 or left_s - _need(min_start_s, recorded_s) < bound
+
+
+def room_s(source: OutsideSource, usual_s: float | None, min_start_s: float, recorded_s: float | None) -> float:
+    """OSS-B7: the seconds the check's limit has to leave at a call for the source to be asked: the bound of OCR-B7
+    plus the need of OSS-B2, rounded up to a whole second."""
+    return float(math.ceil(Decimal(str(_bound(source, usual_s))) + Decimal(str(_need(min_start_s, recorded_s)))))
 
 
 def _note(out_dir: Path, number: int, name: str, bound: float, usual_s: float | None, used: float) -> None:

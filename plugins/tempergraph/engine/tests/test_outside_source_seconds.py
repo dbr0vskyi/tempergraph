@@ -38,6 +38,18 @@ def _row(root: Path, thread: str, *, argv: list[str] | None = None, cwd: str | N
         fh.write(json.dumps({"key": "k", "at_base": False, "run": run, "unit": "gate"}) + "\n")
 
 
+def _cut(root: Path, thread: str, bound: float, *, argv: list[str] | None = None, cwd: str | None = None,
+         source: str = "elsewhere", finished: bool = False, result: str = "unavailable") -> None:
+    """The stored row of a call ended at its bound (OSS-B3, OSS-B5): `bound_s`, `usual_s`, `used_s`, no answer."""
+    run: dict[str, Any] = {"argv": argv or ARGV, "cwd": cwd, "finished": finished, "source": source,
+                           "outside_result": result, "bound_s": bound, "usual_s": None, "used_s": bound,
+                           "outcome": "finished" if finished else "not started", "duration_s": 0.0, "at_base": False}
+    folder = root / thread
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "command_runs.jsonl", "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"key": "k", "at_base": False, "run": run, "unit": "gate"}) + "\n")
+
+
 def _starts(r: Repo) -> list[dict[str, str]]:
     if not r.log.exists():
         return []
@@ -75,6 +87,59 @@ def test_oss_ac1_the_usual_time_is_1_25_times_the_longest_answer_of_the_same_sou
     _row(zero, "T-1", source="elsewhere", reported=0)
     assert _call(repo, zero, 5000)[2] == "3000"
     assert _call(repo, tmp_path / "none" / "wf", 5000)[2] == "3000"
+    # a call cut at its bound counts as a reported time equal to the seconds it was given (OSS-B1)
+    cut = tmp_path / "cut" / "wf"
+    _row(cut, "T-1", source="elsewhere", reported=900)
+    _cut(cut, "T-1", 1000)
+    assert _call(repo, cut, 5000)[2] == "1250"
+    small = tmp_path / "small" / "wf"
+    _row(small, "T-1", source="elsewhere", reported=900)
+    _cut(small, "T-2", 800, finished=True)
+    assert _call(repo, small, 5000)[2] == "1125"
+    alone = tmp_path / "alone" / "wf"
+    _cut(alone, "T-1", 1000)
+    assert _call(repo, alone, 5000)[2] == "1250"
+    elsewhere = tmp_path / "elsewhere" / "wf"  # the same cut rows for another argument list, folder and source
+    _cut(elsewhere, "T-1", 1000, argv=["python3", "other.py"])
+    _cut(elsewhere, "T-1", 1000, cwd="sub")
+    _cut(elsewhere, "T-1", 1000, source="someone else")
+    assert _call(repo, elsewhere, 5000)[2] == "3000"
+    idle = tmp_path / "idle" / "wf"  # calls left `not asked` and a call that reported 0 s give no usual time
+    _cut(idle, "T-1", 0)
+    _cut(idle, "T-1", 1000, result="not asked")
+    _row(idle, "T-1", source="elsewhere", reported=0)
+    assert _call(repo, idle, 5000)[2] == "3000"
+
+
+def _carry(r: Repo, root: Path, thread: str) -> None:
+    """Copy the rows the call stored into a thread folder of the workflow, where the usual time is read."""
+    folder = root / thread
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "command_runs.jsonl", "a", encoding="utf-8") as fh:
+        for row in r.rows():
+            fh.write(json.dumps(row) + "\n")
+
+
+def test_oss_ac6_a_call_cut_at_its_bound_is_followed_by_a_call_given_more_never_above_the_declared_bound(
+        repo: Repo, tmp_path: Path) -> None:  # OSS-AC6 (OSS-B1, OCR-B7), AC 1, AC 4
+    # the numbers of the criterion (80 s, 100 s, 125 s, 387 s, 400 s) scaled down so the stand-in source sleeps 1 to 2 s
+    repo.mode(sleep=30)  # the source never answers: each call is cut at its bound
+    repo.declare(bound_s=4)
+    root = tmp_path / "runs" / "wf"
+    _row(root, "T-0", source="elsewhere", reported=0.8)  # usual time 1 s
+    ctx, _run, given, got = _call(repo, root, 100)
+    assert given == "1" and got[0]["bound_s"] == 1  # cut at its bound of 1 s
+    _carry(repo, root, "T-1")
+    ctx, _run, given, got = _call(repo, root, 100)
+    assert given == "2" and got[0]["bound_s"] == 2  # 1.25 times the 1 s it was given, whole seconds, more than before
+    capped = tmp_path / "capped" / "wf"
+    repo.declare(bound_s=2)
+    _row(capped, "T-0", source="elsewhere", reported=0.8)
+    assert _call(repo, capped, 100)[2] == "1"
+    _carry(repo, capped, "T-1")
+    assert _call(repo, capped, 100)[2] == "2"
+    _carry(repo, capped, "T-2")
+    assert _call(repo, capped, 100)[2] == "2"  # cut at 2 s: still never above the declared bound
 
 
 def test_oss_ac2_the_seconds_given_are_the_usual_time_at_most_the_bound_whatever_the_recorded_duration(
@@ -94,6 +159,15 @@ def test_oss_ac2_the_seconds_given_are_the_usual_time_at_most_the_bound_whatever
     unknown = tmp_path / "unknown" / "wf"
     _row(unknown, "T-1", duration=300)  # a need of 375 s; 625 s left hold the 600 s of the bound
     assert _call(repo, unknown)[2] == "600"
+    # whole seconds, rounded up and at least 1; the source is told the number it is given (OCR-B7, OCR-AC4)
+    for name, reported, declared, want in (("frac", 72.2, 600, "91"), ("tiny", 0.32, 600, "1"),
+                                           ("declared", None, 15.5, "16")):
+        repo.declare(bound_s=declared)
+        root = tmp_path / name / "wf"
+        if reported is not None:
+            _row(root, "T-1", source="elsewhere", reported=reported)  # 72.2 s: a usual time of 90.25 s
+        ctx, _run, given, got = _call(repo, root)
+        assert given == want and got[0]["bound_s"] == int(want), name
 
 
 def test_oss_ac3_a_call_the_limit_leaves_no_room_for_is_not_asked_and_spends_nothing(
@@ -143,9 +217,19 @@ def test_oss_ac3_a_call_whose_room_equals_the_seconds_given_starts_and_one_secon
     started = ask(560)  # 1,005 - 700 is 305: the few seconds the layout takes still leave 300
     assert started.word != "not asked" and repo.starts() == 1
     assert _starts(repo)[0]["TEMPERGRAPH_OUTSIDE_SECONDS"] == "300" and len(laid) == 1
+    # a usual time of 90.25 s is given as 91 s: 90.5 s left after the need hold less than that (OCR-B7)
+    def ask_usual(left: float) -> outside.Asked:
+        return outside.ask(src, cmd, repo.root, left_s=left, min_start_s=1.0, recorded_s=None, usual_s=90.25,
+                           out_dir=repo.tmp / "out", number=2, lay_out=lay,
+                           resolve=lambda t: resolve_command(["python3 fake.py"], t, repo.root))
+
+    before = repo.starts()
+    low = ask_usual(91.5)
+    assert (low.word, low.reason) == ("not asked", "no room") and repo.starts() == before
+    assert ask_usual(95.0).word != "not asked" and _starts(repo)[-1]["TEMPERGRAPH_OUTSIDE_SECONDS"] == "91"
 
 
-def test_the_spec_is_sound_in_form() -> None:  # AC 5: ids, criteria and size of the spec
+def test_the_spec_is_sound_in_form() -> None:  # AC 5: ids (OSS-B1 to OSS-B7), criteria and size of the spec
     text = SPEC.read_text(encoding="utf-8")
     assert len(text.encode("utf-8")) < 30_720
     behaviours = re.findall(r"^### ([A-Z0-9]+-B\d+) ", text, flags=re.M)
@@ -155,4 +239,4 @@ def test_the_spec_is_sound_in_form() -> None:  # AC 5: ids, criteria and size of
     assert all(b in named for b in behaviours)
     assert all(i.startswith("OSS-AC") for i, _ in criteria)
     assert all(b.startswith(("OSS-B", "OCR-B")) for b in behaviours)
-    assert [b for b in behaviours if b.startswith("OSS-B")] == [f"OSS-B{n}" for n in range(1, 5)]
+    assert [b for b in behaviours if b.startswith("OSS-B")] == [f"OSS-B{n}" for n in range(1, 8)]
