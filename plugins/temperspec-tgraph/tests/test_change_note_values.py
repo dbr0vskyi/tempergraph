@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_rlf_ac9_ac10_change_note_of_the_value_change() -> None:  # RLF-AC9, AC 10
+def test_ac10_change_note_of_the_value_change() -> None:  # AC 10
     changes = json.loads((ROOT / "changes" / "0.11.0.json").read_text(encoding="utf-8"))
     notes = [e for e in changes["entries"] if e["id"] == "E0.11.0-22"]
     assert len(notes) == 1
