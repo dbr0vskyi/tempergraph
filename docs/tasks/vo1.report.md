@@ -13,7 +13,7 @@
 | AC 7 | done | `plugins/temperspec-tgraph/tests/test_skill_values.py::test_tsk_ac1_the_task_skill_asks_the_kind_of_each_number` |
 | AC 8 | done | `plugins/temperspec-tgraph/tests/test_skill_values.py::test_grm_ac1_the_groom_skill_finds_a_value_outside_its_owners_place` |
 | AC 9 | done | `plugins/temperspec-tgraph/tests/test_discovery_values.py::test_pinned_sentences_stay_and_no_sentence_repeats` |
-| AC 10 | done | `plugins/temperspec-tgraph/tests/test_change_note_values.py::test_rlf_ac9_ac10_change_note_of_the_value_change` |
+| AC 10 | done | `plugins/temperspec-tgraph/tests/test_change_note_values.py::test_ac10_change_note_of_the_value_change` |
 
 ## Verification
 
@@ -31,4 +31,6 @@
 - The test of row 4.1 was not run to see it fail before the entry was added to `changes/0.11.0.json` (noted by the previous review).
 - RLF-AC10 is carried twice: by `test_rule_values.py::test_rlf_ac10_the_hand_off_rule_describes_the_values_section` and, because the plan row of `test_discovery_values.py` proves it, by `test_discovery_values.py::test_rlf_ac10_the_hand_off_rule_describes_the_values_section_and_shows_a_line`, which checks the Values description and the example line of the task-notes rule, each with a removal case. The DVH-AC5 test no longer names RLF-AC10.
 - This visit (join visit): every row of the plan already carried its mark, so no row was built and no source or test file was changed; the visit set the plan's `status` to `completed` and updated this report. Phase runs of this visit: test_rule_values.py (10 passed), test_extraction_values.py and test_skill_values.py (14 passed), test_discovery_values.py, test_triage_needs.py, test_discovery_short_values.py and test_discovery_short_judge.py (19 passed), test_change_note_values.py (1 passed), all from the notes of the phases' own visits.
+- Row 4.1 (trip back, code finding): the test was renamed `test_ac10_change_note_of_the_value_change` and carries `# AC 10` and no spec id; its assertions are unchanged. It was not run to see it fail first, since the entry `E0.11.0-22` already stood in `changes/0.11.0.json`. The AC 10 row's note covers only the change note; the regenerated copy of the rules and the free check suite are run by the regeneration and the gate.
+- Join visit of the second trip back: rows 1.1-4.2 were all marked, so nothing was built; the visit set the plan's `status` to `completed` and corrected the AC 10 test name in this report. Phase runs: test_rule_values.py (10 passed), test_extraction_values.py and test_skill_values.py (14 passed), the discovery, triage and short-visit test files (19 passed), test_change_note_values.py (1 passed).
 - Specs outside the plan's front matter: none read; no spec found false by the change. `HANDOFF_HEADINGS` in `workflow/temperspec/specfmt.py` is unchanged.
