@@ -30,8 +30,6 @@ SAYS: dict[str, tuple[str, ...]] = {
     "RLF-AC7": ("the test holds the numbers it uses and takes the rule's value from the value's owner",),
     "RLF-AC8": ("a measuring tolerance belongs in the criterion that a test decides with and not in the behaviour sentence",),
 }
-AC_OF_TASK = {"RLF-AC1": 1, "RLF-AC2": 1, "RLF-AC3": 1, "RLF-AC4": 1, "RLF-AC5": 1,
-              "RLF-AC6": 2, "RLF-AC7": 2, "RLF-AC8": 2}
 
 VALUES_SAYS = ("one line for each limit, default, name or fixed wording",
                "the value's kind",
