@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "independent_review.2.retry",
+  "kind": "retry",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/op2/sessions/independent_review.2.retry/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2027-01-01T23:44:03.917Z",
+  "ended_at": "2027-01-01T23:46:39.519Z",
+  "session_id": "81a03ce2-d001-4f15-988e-1f10b348e148",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1313668,
+  "cli_version": "2.1.358"
+}

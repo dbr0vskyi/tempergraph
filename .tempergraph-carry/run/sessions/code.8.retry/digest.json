@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "session_key": "code.8.retry",
+  "kind": "retry",
+  "unit": "code",
+  "attempt": 8,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 27,
+  "peak_context": 68596,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": null,
+  "files_reread": 0,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 6,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.333
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 7,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 760.406
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 2,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 126.826
+    }
+  },
+  "declared_unused": [
+    "edit",
+    "list",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": {
+    "turn": 17,
+    "capability": "shell",
+    "tool": "Bash",
+    "target": "de0b933d4ecde9bf",
+    "error_class": "not_found",
+    "acted_after": true,
+    "recovered": false,
+    "last_ok": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "_commands": [
+    "0ec0c0f3b1f41d11",
+    "13f9e8a1219edab3",
+    "52d27b3f576d82c6",
+    "663400286815ab8b",
+    "8071378d6ddda733",
+    "9ed30a3be599f48d",
+    "c0ba67f27bbf7890"
+  ],
+  "_wrote": [],
+  "prior_overlap": 0.0
+}

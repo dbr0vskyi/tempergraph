@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rev-examined",
+      "evidence": "PARTIAL: Items 1-5, 7 and 8 name files and lines that hold what they say, e.g. cli/main.py:1659 (`if ... == \"agent\" and not a.operator_reason: raise UsageError(\"reason_missing...`), exit_pass.py:22 (`def in_exit_pass`), workspace.py:435 (`def _carry_request_file`), gate.py:699 (`def ruling_reaches`), run-control.spec.md:113 (`### RCT-B13 A stop takes a reason word`). Item 6 cites plugins/tempergr…",
+      "fix": "Change item 6's citation from main.py:618 to main.py:325-330 (the stop --reason/--feedback options) and the epilog at main.py:322.",
+      "status": "PARTIAL",
+      "place": ".tempergraph/review/findings.md line 20 (Examined item 6, citation cli/main.py:618)",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-rev-examined",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Items 1-5, 7 and 8 name files and lines that hold what they say, e.g. cli/main.py:1659 (`if ... == \"agent\" and not a.operator_reason: raise UsageError(\"reason_missing...`), exit_pass.py:22 (`def in_exit_pass`), workspace.py:435 (`def _carry_request_file`), gate.py:699 (`def ruling_reaches`), run-control.spec.md:113 (`### RCT-B13 A stop takes a reason word`). Item 6 cites plugins/tempergraph/engin…",
+      "place": ".tempergraph/review/findings.md line 20 (Examined item 6, citation cli/main.py:618)",
+      "fix": "Change item 6's citation from main.py:618 to main.py:325-330 (the stop --reason/--feedback options) and the epilog at main.py:322.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        ".tempergraph/review/findings.md": "21f5f53431066421"
+      }
+    }
+  ]
+}

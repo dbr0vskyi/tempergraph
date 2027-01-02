@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 8,
+  "blockers": [
+    {
+      "criterion": "ts-code-related",
+      "evidence": "UNVERIFIABLE: The places list (.tempergraph/places/code.md) marks these related specs 'for nobody: beyond the budget of related specs (15)': orchestration, run-statistics-aggregate, status-lines, budgets-and-failures, prompt-rendering, wait-verb, loop-summary-and-review-retries, command-turn-queue, workflow-authoring, central-run-stats, judge-model-by-risk, effort-ladder-and-model-escalation, obs…",
+      "fix": "Read the unbudgeted related specs (at least wait-verb.spec.md WTV-B1/B3, status-lines.spec.md STL-B5/B11/B15, security.spec.md SEC-B9/B10, improvement-data.spec.md IMD-B10) against the changed code.",
+      "status": "UNVERIFIABLE",
+      "place": "the specs named above, for nobody",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: RCT-AC17..20 (test_stop_reason.py:58-186), DUR-AC25/26 (test_resume_waits_exit_pass.py:96-201, including the pid-bound window at :168-180), SDR-AC6/7 (test_stop_document_last_passed.py:74-157), WRF-AC1/2 (test_worktree_request_file.py:34-71), SOS-AC1/2 (test_settings_origin.py:47-85), RRN-AC7/8 (test_ruling_given_at.py:71-134), CLI-AC27/28 (test_cli_help.py:107-134) and SHL-AC14/15 (test…",
+      "fix": "Run the non-check `run` with `--json`, or assert on the refusal's code and on `ref:b` in the message, as the --check half does at :105-108.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_worktree_request_file.py:109-110",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-code-related",
+      "severity": "blocker",
+      "status": "UNVERIFIABLE",
+      "evidence": "The places list (.tempergraph/places/code.md) marks these related specs 'for nobody: beyond the budget of related specs (15)': orchestration, run-statistics-aggregate, status-lines, budgets-and-failures, prompt-rendering, wait-verb, loop-summary-and-review-retries, command-turn-queue, workflow-authoring, central-run-stats, judge-model-by-risk, effort-ladder-and-model-escalation, observability-and…",
+      "place": "the specs named above, for nobody",
+      "fix": "Read the unbudgeted related specs (at least wait-verb.spec.md WTV-B1/B3, status-lines.spec.md STL-B5/B11/B15, security.spec.md SEC-B9/B10, improvement-data.spec.md IMD-B10) against the changed code.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    },
+    {
+      "criterion": "ts-code-tests",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "RCT-AC17..20 (test_stop_reason.py:58-186), DUR-AC25/26 (test_resume_waits_exit_pass.py:96-201, including the pid-bound window at :168-180), SDR-AC6/7 (test_stop_document_last_passed.py:74-157), WRF-AC1/2 (test_worktree_request_file.py:34-71), SOS-AC1/2 (test_settings_origin.py:47-85), RRN-AC7/8 (test_ruling_given_at.py:71-134), CLI-AC27/28 (test_cli_help.py:107-134) and SHL-AC14/15 (test_shell_sk…",
+      "place": "plugins/tempergraph/engine/tests/test_worktree_request_file.py:109-110",
+      "fix": "Run the non-check `run` with `--json`, or assert on the refusal's code and on `ref:b` in the message, as the --check half does at :105-108.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_worktree_request_file.py": "02df323a2fe4bfe3"
+      }
+    },
+    {
+      "criterion": "ts-code-lean",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Pinned-to-document tests: (1) plugins/tempergraph/engine/tests/test_request_refusal_retired.py:27 only greps source and test text for a retired word (pinned, text search). (2) test_request_refusal_retired.py:17 asserts byte and line counts of spec files and heading counts (pinned to document form). (3) plugins/tempergraph/engine/tests/test_cli_help.py:129 asserts the exact phrases 'ending after i…",
+      "place": "test_request_refusal_retired.py:17,27; test_cli_help.py:129; test_shell_skills.py:175",
+      "fix": "Lead only; it blocks nothing. Assert behaviour where possible, or accept these as the document-form checks the criteria ask for.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}

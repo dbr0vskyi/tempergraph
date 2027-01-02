@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-supervision-metrics.8.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/op2/sessions/code.spec-supervision-metrics.8.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2027-01-02T01:21:20.796Z",
+  "ended_at": "2027-01-02T01:21:32.617Z",
+  "session_id": "18f26668-15e3-4f56-a955-4a28d66cbf2c",
+  "model": "claude-sonnet-5-5",
+  "pgid": 2271135,
+  "cli_version": "2.1.358"
+}
