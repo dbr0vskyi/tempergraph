@@ -370,6 +370,12 @@ class CheckContext:
         marks: dict[str, Any] = {}
         if org is not None and not self.preview and org.word and org.declared is not None:
             marks = {"source": org.declared.name, "outside_result": org.word, "commit_asked": ""}  # OSO-B2, OSO-B4
+        if self.preview and org is not None and org.source is not None:  # OSS-B6: the room `ask` would find, before any spend
+            seen = self.usual_s(cmd, org.source.name)
+            found = self.recorded_s(cmd)
+            if outside._no_room(outside._bound(org.source, seen), left, min_start_s, found):
+                marks = {"source": org.source.name, "outside_result": "not asked", "commit_asked": "",
+                         "outside_reason": "no room", "room_s": outside.room_s(org.source, seen, min_start_s, found)}
         if source is not None:  # OCR-B4, OCR-B5: before any turn, so a source's call takes none (OCR-B14)
             try:
                 out_dir.mkdir(parents=True, exist_ok=True)
@@ -417,7 +423,10 @@ class CheckContext:
         if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
             recorded = self._recorded_heavy(cmd, base)
             if recorded is not None:
-                return self._added(self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0]))
+                held = self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0])
+                if marks:  # OSS-B6: the preview's line comes beside its `not finished` line
+                    self._mark(held, marks)
+                return self._added(held)
         waited = 0.0
         if self.preview:  # TRN-B16
             token, spent = self._preview_take(cmd, base, pp, False, timeout_s, left)
@@ -427,12 +436,7 @@ class CheckContext:
                 limit = taken
         if spent is not None:
             if marks:
-                spent.source, spent.outside_result, spent.commit_asked = (
-                    str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
-                spent.isolation = str(marks.get("isolation") or "")
-                spent.outside_reason = str(marks.get("outside_reason") or "")
-                spent.bound_s, spent.usual_s, spent.used_s = (
-                    marks.get("bound_s"), marks.get("usual_s"), marks.get("used_s"))  # OSS-B3
+                self._mark(spent, marks)
             spent.declaration_differs = differs
             self._cut_row(spent, marks)  # OSS-B5
             return spent
@@ -457,11 +461,7 @@ class CheckContext:
         r.left_out = named
         r.commits = list(tied)
         if marks:  # OCR-B17: the machine's run says what came of the source
-            r.source, r.outside_result, r.commit_asked = (
-                str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
-            r.isolation = str(marks.get("isolation") or "")
-            r.outside_reason = str(marks.get("outside_reason") or "")
-            r.bound_s, r.usual_s, r.used_s = marks.get("bound_s"), marks.get("usual_s"), marks.get("used_s")  # OSS-B3
+            self._mark(r, marks)
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
@@ -474,6 +474,16 @@ class CheckContext:
             self._cut_row(r, marks)  # OSS-B5: a command that did not start still leaves the cut call's row
         r.declaration_differs = differs  # after the row: a stored run carries no mark (OCR-B4)
         return r
+
+    @staticmethod
+    def _mark(r: CommandRun, marks: Mapping[str, Any]) -> None:
+        """OCR-B17, OSS-B3, OSS-B7: what came of the source, set on the run the call returns."""
+        r.source, r.outside_result, r.commit_asked = (
+            str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
+        r.isolation = str(marks.get("isolation") or "")
+        r.outside_reason = str(marks.get("outside_reason") or "")
+        r.bound_s, r.usual_s, r.used_s = marks.get("bound_s"), marks.get("usual_s"), marks.get("used_s")
+        r.room_s = marks.get("room_s")
 
     def _cut_row(self, r: CommandRun, marks: Mapping[str, Any]) -> None:
         """OSS-B5: the row of a call ended at its bound whose command does not finish on the machine: an empty key and
@@ -1223,6 +1233,7 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         bound_s=float(doc["bound_s"]) if doc.get("bound_s") is not None else None,
         usual_s=float(doc["usual_s"]) if doc.get("usual_s") is not None else None,
         used_s=float(doc["used_s"]) if doc.get("used_s") is not None else None,
+        room_s=float(doc["room_s"]) if doc.get("room_s") is not None else None,
         turn=str(doc.get("turn") or ""), tree_moved=bool(doc.get("tree_moved")),
         commits=[str(c) for c in doc.get("commits") or []], before_work=bool(doc.get("before_work")))
 

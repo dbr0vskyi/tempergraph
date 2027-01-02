@@ -349,6 +349,7 @@ class CommandRun:
     bound_s: float | None = None  # OSS-B3: the seconds a source was given, set only for a call that ended at its bound
     usual_s: float | None = None  # OSS-B3: the source's usual time (OSS-B1), None when none was known
     used_s: float | None = None  # OSS-B3: the seconds from the start of the call to its end
+    room_s: float | None = None  # OSS-B7: a preview's seconds the check's limit has to leave for the source to be asked
     declaration_differs: bool = False  # OSO-B3: the workspace's entry for the command is not the base commit's
     isolation: str = ""  # OSO-B15: `base layout` when the source's process was started in a base layout, else empty
     commits: list[str] = field(default_factory=list)  # CRR-B12 to CRR-B14: the commits the command is tied to
@@ -380,6 +381,7 @@ class CommandRun:
                 **({"reported_s": self.reported_s} if self.reported_s is not None else {}),
                 **({"bound_s": self.bound_s, "usual_s": self.usual_s, "used_s": self.used_s}
                    if self.bound_s is not None else {}),  # OSS-B3: all three, `usual_s` null when none was known
+                **({"room_s": self.room_s} if self.room_s is not None else {}),
                 **({"declaration_differs": True} if self.declaration_differs else {}),
                 **({"turn_spent": True} if self.turn_spent else {}),
                 **({"turn": self.turn} if self.turn else {}),
