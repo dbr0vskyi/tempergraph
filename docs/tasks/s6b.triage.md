@@ -25,11 +25,11 @@
 
 ## Existing documents
 
-- `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md`: CSA-B1 (names only a `/` start and `..` in the file part), CSA-B2 (time stamp and colour removed), CSA-B3 (log words), CSA-B4 (one request per failed job), CIS-B20, CIS-B25, CIS-B26; says nothing on whitespace or home paths in an id, an id length, a number of lines, a tab, or a log of a run in progress
+- `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md`: CSA-B1 (names only a `/` start and `..` in the file part), CSA-B2 (time stamp and colour removed), CSA-B3 (log words), CSA-B4 (one request per failed job) and the three behaviours of the CIS prefix numbered 20, 25 and 26; says nothing on whitespace or home paths in an id, an id length, a number of lines, a tab, or a log of a run in progress
 - `plugins/tempergraph/docs/specs/ci-suite-results.spec.md`: CIS-B5, CIS-B6, CIS-B13, CIS-B27, CIS-B28 (when the source answers and what is left to end); does not state how a job's log is asked for
 - `tempergraph.commands.json`: `test_file_failures` names the form (`^(?:FAILED|ERROR) ([^\s:]+\.py(?:::.+?)?)(?: - |$)`) and the count pattern
 - `.github/ci-suite-source.py` (`job_log`, `names_in`): uses `run view --job --log`; `names_in` keeps the text after the last tab only and checks `/` and `..` in the file part only
-- `docs/tasks/s6.handoff.md`: records that CIS-B20, CIS-B25 and CIS-B26 moved with their ids "and rewritten"
+- `docs/tasks/s6.handoff.md`: records that the CIS behaviours numbered 20, 25 and 26 moved with their ids "and rewritten"
 
 ## Architectural behaviours
 
@@ -38,13 +38,13 @@
 
 ## Uncertainties
 
-- U1 existing behaviour: which ids did `s6` change in meaning (CIS-B20, CIS-B25, CIS-B26 moved and rewritten; CIS-B5, CIS-B6, CIS-B8 to CIS-B13, CIS-B23 reworded), so that criterion 4 retires them and gives new ids to their present rules. Shapes which behaviours are retired and written new. Route: code
+- U1 existing behaviour: which ids did `s6` change in meaning (the CIS behaviours numbered 20, 25 and 26 moved and rewritten; CIS-B5, CIS-B6, CIS-B8 to CIS-B13, CIS-B23 reworded), so that criterion 4 retires them and gives new ids to their present rules. Shapes which behaviours are retired and written new. Route: code
 - U2 limits: the two bounds (length of an id, lines in an answer) that the spec must state. Detail the plan can settle. Route: plan
 
 ## Gaps
 
 - G1 spec update: a failed job's log is asked for once that job has ended, also while its run works, and is read in the host's line format with a tab in a message. Owner capability `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md` (CSA-B2, CSA-B4 state the prefix and one request, not the run in progress or the tab). Searched the specs for "in progress", "tab", "still works": nothing in that sense. Findable
-- G2 spec update: a test id holds only test parts and parameters with no whitespace, no absolute or home path and no `..` part, is bounded in length, and the answer holds at most a number of such lines; an id that breaks this names no test. Owner capability `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md` (CSA-B1 and CIS-B20 state only `/` and `..`). Searched for "whitespace", "length", "bound", "at most": nothing on ids. Findable
+- G2 spec update: a test id holds only test parts and parameters with no whitespace, no absolute or home path and no `..` part, is bounded in length, and the answer holds at most a number of such lines; an id that breaks this names no test. Owner capability `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md` (CSA-B1 and the CIS behaviour numbered 20 state only `/` and `..`). Searched for "whitespace", "length", "bound", "at most": nothing on ids. Findable
 - G3 spec update: ids whose meaning `s6` changed are retired and their present rules take new ids. Owner capability `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md` and `plugins/tempergraph/docs/specs/ci-suite-results.spec.md`; `spec.rule.md` says an id keeps its meaning. Searched `docs/tasks/s6.handoff.md` for the changed ids. Findable
 
 ## Owner decisions
