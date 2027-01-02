@@ -10,6 +10,14 @@ Part of the [overview](overview.spec.md). A triage note that lists two or more r
 
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the check preview and the number of calls an attempt may make (CHK-B17)
 - `triage.spec.md`: what a spec states for a need, the limits, defaults and cases of the criterion the need comes from (TRI-B4)
+- `../../../tempergraph/docs/specs/prompt-rendering.spec.md`: the rejection reason of a retry and the reason of a visit are sections of the rendered prompt (PRM-B5, PRM-B6)
+- `parallel-reading.spec.md`: the findings of the reading sessions are claims to confirm (PRL-B12)
+- `capability-list.spec.md`: the entries of the capability list (CAPL-B1)
+
+## Does not own
+
+- What a retry's prompt and a visit's prompt carry as the reason: `../../../tempergraph/docs/specs/prompt-rendering.spec.md`
+- That a return to discovery starts no reading session: `parallel-reading.spec.md`
 
 ## 2. Behaviours
 
@@ -59,6 +67,65 @@ WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the 
 - GIVEN the same prompt WHEN it is read THEN it tells the session to make the changes it knows for a file in one edit and not in a run of one-line edits
 - GIVEN the same prompt WHEN it is read THEN it tells the session to leave measuring a limit to the check, which reports every size (DIS-B5)
 
+### DIS-B7 The prompt tells the session to write a gap's documents once that gap is read
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to write the documents that close a gap as soon as that gap and each gap it depends on (DIS-B8) have been read, and before it reads any other gap.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to write the documents that close a gap as soon as that gap has been read
+- GIVEN the same prompt WHEN it is read THEN it tells the session to read no other gap before it writes those documents, apart from the gaps the written gap depends on
+
+### DIS-B8 The prompt tells the session to read a gap together with the gaps it depends on
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session that a gap depends on another when the documents that close it need a behaviour, a term or a limit that the other's documents define or change, and to read such a gap together with each gap it depends on before it writes the documents of any of them.
+
+- GIVEN the discovery prompt WHEN it is read THEN it says that a gap depends on another when the documents that close it need a behaviour, a term or a limit that the other gap's documents define or change
+- GIVEN the same prompt WHEN it is read THEN it tells the session to read a gap together with each gap it depends on before it writes the documents of any of them
+
+### DIS-B9 The prompt tells the session to confirm a finding at the place it cites
+
+WHEN the discovery step is prompted with the findings of the reading sessions (PRL-B12) THE workflow SHALL have the prompt tell the session to confirm each finding by reading the place it cites, and to read further in that gap's documents and code only where the place leaves the gap unanswered.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to confirm a finding by reading the file, with the line range or the id, that the finding cites
+- GIVEN the same prompt WHEN it is read THEN it tells the session to read further in the gap's documents and code only where the cited place leaves the gap unanswered
+
+### DIS-B10 The prompt tells a later attempt to start from the reason and the documents already written
+
+WHEN a discovery step is prompted, in its full visit or in its short visit, THE workflow SHALL have the prompt tell the session that, when the prompt carries the rejection reason of a retry or the reason of the visit (PRM-B5, PRM-B6), it starts from that reason, the hand-off and the documents the hand-off lists, and mends in place each place the reason names.
+
+- GIVEN a discovery prompt WHEN it is read THEN it tells the session that, when the prompt carries the rejection reason of a retry or the reason of the visit, it starts from that reason, the hand-off and the documents the hand-off lists
+- GIVEN the same prompt WHEN it is read THEN it tells the session to mend each place the reason names in the document that holds it
+- GIVEN the same prompt WHEN it is read THEN it tells the session that a prompt carrying neither reason starts from the triage note
+
+### DIS-B11 The prompt tells a later attempt to read only what a failing finding needs
+
+WHEN a discovery step is prompted, in its full visit or in its short visit, THE workflow SHALL have the prompt tell the session that, when the prompt carries the rejection reason of a retry or the reason of the visit, it reads beyond the places the reason names only what a failing finding needs, and reads no gap that no failing finding names by its id or by a document that closes it.
+
+- GIVEN a discovery prompt WHEN it is read THEN it tells the session that, when the prompt carries such a reason, it opens a document or code beyond the named places only for what a failing finding needs, and only by the line ranges needed
+- GIVEN the same prompt WHEN it is read THEN it tells the session to read the documents and the code of no gap that no failing finding names by its id or by a document that closes it
+- GIVEN the same prompt WHEN it is read THEN the reads it limits include no rule file: the session opens the rule files as on any visit
+
+### DIS-B12 The prompt tells the session how to find a capability in the capability list
+
+WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the session to find a capability by searching the capability list for a word of its name or for the path of its spec, and to read only the lines of the entries found.
+
+- GIVEN the discovery prompt WHEN it is read THEN it tells the session to search the capability list for a word of the capability's name or for the path of its spec, both of which an entry holds (CAPL-B1)
+- GIVEN the same prompt WHEN it is read THEN it tells the session to read only the lines of the entries found and not to open the whole list
+
+### DIS-B13 The prompt tells the session where the hand-off's form is
+
+WHEN a discovery step is prompted, in its full visit or in its short visit, THE workflow SHALL have the prompt tell the session to take the hand-off's form from the hand-off part of the task-notes rule, or from the hand-off template when the repository holds one, and to open no other task's hand-off for it.
+
+- GIVEN a discovery prompt WHEN it is read THEN it names the hand-off part of the task-notes rule, and the hand-off template when the repository holds one, as where the form of the hand-off is
+- GIVEN the same prompt WHEN it is read THEN it tells the session to open no other task's hand-off to learn the form
+
+### DIS-B14 The prompt or its rule files state each limit and literal form the gate's check applies
+
+WHEN a discovery prompt is rendered THE workflow SHALL state, in the prompt or in a rule file it names, each size, count, fixed word and literal line form that the check of its visit's gate applies to the documents and the hand-off, with the value or the words that check uses.
+
+- GIVEN the full visit's prompt and the rule files it names WHEN they are read THEN they state the lines and the bytes of a spec, the characters of a behaviour sentence and the bytes of a decision record, each with the limit the check measures it against
+- GIVEN the same texts WHEN they are read THEN they state each word the check flags in a line of a spec and each word it refuses at the start of a new spec's file name
+- GIVEN a discovery prompt and the rule files it names WHEN they are read THEN they state the headings of the hand-off in their order, the words that say how an uncertainty ended and the form of a reading-list item, and the short visit's prompt also the number of items its reading list may hold
+
 ## 3. Acceptance criteria of the behaviours
 
 - DIS-AC1 (DIS-B1): The discovery prompt tells the session to reread each behaviour the session wrote or edited, together with the behaviour's scenarios, its acceptance criteria and the purpose of its spec, as someone who never saw the task
@@ -70,6 +137,15 @@ WHEN the discovery step is prompted THE workflow SHALL have the prompt tell the 
 - DIS-AC7 (DIS-B5): The discovery check run on a fixture decision record of 10,240 bytes and on one of 10,241 bytes, each created by the run, gives a passing `ts-dis-adrlead` finding for the first that reports 10,240 bytes `within` its limit of 10,240 bytes (about 10 KB) and a lead for the second that reports 10,241 bytes `over` that limit, and neither finding fails the check
 - DIS-AC8 (DIS-B6): The discovery prompt tells the session to spend a call only where it adds a fact, to read a file by the one range it needs and not in adjacent slices, to make the changes it knows for a file in one edit and not in a run of one-line edits, and to leave measuring a limit to the check, which reports every size
 - DIS-AC9 (DIS-B6): The discovery prompt says that every call replays the whole context, so a call that adds no fact costs as much as one that does
+- DIS-AC10 (DIS-B7): The discovery prompt tells the session to write the documents that close a gap as soon as that gap has been read, and to read no other gap before it writes them, apart from the gaps the written gap depends on
+- DIS-AC11 (DIS-B8): The discovery prompt says that a gap depends on another when the documents that close it need a behaviour, a term or a limit that the other gap's documents define or change, and tells the session to read a gap together with each gap it depends on before it writes the documents of any of them
+- DIS-AC12 (DIS-B9): The discovery prompt tells the session to confirm a finding of a reading session by reading the file, with the line range or the id, that the finding cites, and to read further in the gap's documents and code only where the cited place leaves the gap unanswered
+- DIS-AC13 (DIS-B10): Each discovery prompt tells the session that, when the prompt carries the rejection reason of a retry or the reason of the visit, it starts from that reason, the hand-off and the documents the hand-off lists and mends each place the reason names in the document that holds it, and that a prompt carrying neither reason starts from the triage note
+- DIS-AC14 (DIS-B11): Each discovery prompt tells the session that, when the prompt carries the rejection reason of a retry or the reason of the visit, it opens a document or code beyond the named places only for what a failing finding needs and only by the line ranges needed, reads the documents and the code of no gap that no failing finding names by its id or by a document that closes it, and opens the rule files as on any visit
+- DIS-AC15 (DIS-B12): The discovery prompt tells the session to search the capability list for a word of the capability's name or for the path of its spec, and to read only the lines of the entries found and not the whole list
+- DIS-AC16 (DIS-B13): Each discovery prompt names the hand-off part of the task-notes rule, and the hand-off template when the repository holds one, as where the form of the hand-off is, and tells the session to open no other task's hand-off to learn it
+- DIS-AC17 (DIS-B14): The discovery prompt and the rule files it names state the lines and the bytes of a spec, the characters of a behaviour sentence and the bytes of a decision record with the limit of each, each word the check flags in a line of a spec or refuses at the start of a new spec's file name, the headings of the hand-off in their order, the words that say how an uncertainty ended and the form of a reading-list item, and the prompt of the short visit also states the number of items its reading list may hold
+- DIS-AC18 (DIS-B14): Each number that a discovery prompt states as a size or count of its gate's check equals the value the check applies, so that changing either the number in the prompt or the value in the check makes a comparison of the two fail
 
 ## 6. Acceptance criteria
 

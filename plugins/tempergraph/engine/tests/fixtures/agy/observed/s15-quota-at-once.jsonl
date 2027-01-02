@@ -1,0 +1,5 @@
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":0,"state":"ERROR","step_type":"error_message"}}
+{"event":"result","result":{"conversation_id":"<conversation-id>","status":"ERROR","response":"","error":"Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h19m46s.","duration_seconds":0.0,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"finished_reason":"error"}}
+NOTE: the exit code of this session was not recorded (no record a verb prints holds it) and was not 1: the session was recorded ok false and error_kind unknown, and exit code 1 with this result gives unlisted_error with the error kind model
+STDERR first line: error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h19m46s.
+STDERR structured line: AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h19m46s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"<id>"}

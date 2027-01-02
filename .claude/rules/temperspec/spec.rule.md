@@ -65,6 +65,7 @@ Rules a reader could expect to find here that another spec owns, one row each: t
 - One behaviour, one result. A sentence that needs "and" between two results is two behaviours.
 - The `WHEN … SHALL` sentence is at most 500 characters. Detail goes into the scenarios; a sentence that lists several results or options is split into behaviours.
 - A behaviour, like a criterion, uses no word that two readers could measure differently ("fast", "robust", "secure", "intuitive", "appropriate", "reasonable") and no placeholder left from drafting (`TODO`, `TBD`, `???`, `<…>`). One concept keeps one name: a term another spec defines is used with that spec's meaning.
+- The check of a discovery visit flags these words, in any letter case, in a behaviour sentence or a scenario line that starts with GIVEN: fast, quickly, robust, robustly, secure, securely, intuitive, intuitively, appropriate, appropriately, reasonable, reasonably, user-friendly, scalable, seamless, seamlessly, correctly, properly and as expected.
 
 ## Naming a spec
 
