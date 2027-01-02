@@ -1,7 +1,7 @@
 ---
 task: vo1
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/temperspec-tgraph/docs/specs/rule-files.spec.md, plugins/temperspec-tgraph/docs/specs/discovery-value-handling.spec.md, plugins/temperspec-tgraph/docs/specs/extraction.spec.md, plugins/temperspec-tgraph/docs/specs/task-skill.spec.md, plugins/temperspec-tgraph/docs/specs/groom-skill.spec.md, plugins/temperspec-tgraph/docs/specs/triage.spec.md, plugins/temperspec-tgraph/docs/specs/discovery-short.spec.md, plugins/temperspec-tgraph/docs/specs/discovery.spec.md, plugins/temperspec-tgraph/docs/specs/conversation.spec.md]
 ---
 
