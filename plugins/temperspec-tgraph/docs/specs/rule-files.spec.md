@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The rule files (`spec.rule.md`, `extraction.rule.md`, `task-notes.rule.md` and the others) tell a session or a person how each document of a repository that uses temperspec is written, and each example in one that is a whole document is also a fill-in template. What the spec rule says about a value decides whether the specs written by it describe rules or fix samples. This spec holds what the rule files say about where a value stands in a spec, what an acceptance criterion states, and how the hand-off records each value. The kinds of value are named by the behaviours RLF-B1 to RLF-B5. Whoever writes a spec, in a run or by hand, and whoever grooms one depend on it.
+The rule files (`spec.rule.md`, `extraction.rule.md`, `task-notes.rule.md` and the others) tell a session or a person how each document of a repository that uses temperspec is written, and each example in a rule file that shows a whole document is also a fill-in template. What the spec rule says about a value decides whether the specs written by it describe rules or fix samples. This spec holds what the rule files say about where a value stands in a spec, what an acceptance criterion states, and how the hand-off records each value. The kinds of value are named by the behaviours RLF-B1 to RLF-B5. Whoever writes a spec, in a run or by hand, and whoever grooms one depend on it.
 
 ## Does not own
 
