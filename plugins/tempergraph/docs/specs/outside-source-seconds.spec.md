@@ -11,6 +11,7 @@ A source that a repository declares for a command ([OCR-B1](outside-command-resu
 - `check-contract-and-command-runs.spec.md`: the seconds left of the check's limit (CHK-B10) and a command's minimum start (CHK-B12)
 - `command-run-reuse.spec.md`: the entry of a command in the `check` record (CRR-B6)
 - `local-observability-store.spec.md`: the `logs` verb and its kind `check` (LOS-B14)
+- `outside-source-origin.spec.md`: the run's base layout and its counted seconds (OSO-B9)
 
 ## Does not own
 
@@ -40,7 +41,7 @@ WHEN a call that OCR-B3 and OCR-B4 leave to a source is asked (OCR-B5) THE engin
 
 ### OSS-B2 A call the check's limit leaves no room for is not asked
 
-WHEN the seconds left of the check's limit (CHK-B10) less the larger of the command's minimum start (CHK-B12) and the seconds its recorded duration shows it needs (CLRD-B1) are below the bound that OCR-B7 gives the source THE engine SHALL leave the call `not asked` (OCR-B16), naming `outside_reason` `no room` in its run, stored row and entry (OCR-B17), so that no outside time is spent and the command runs on the machine with no call first.
+WHEN the seconds left of the check's limit (CHK-B10) less the larger of the command's minimum start (CHK-B12) and the seconds its recorded duration shows it needs (CLRD-B1) are below the bound that OCR-B7 gives the source, before the base layout is made or once its seconds are counted (OSO-B9), THE engine SHALL leave the call `not asked` (OCR-B16), naming `outside_reason` `no room` in its run, stored row and entry (OCR-B17), and start no source.
 
 - GIVEN a usual time of 300 s, `bound_s` 600 and 1,000 s left WHEN the command is asked for with a recorded duration of 120 s, which shows a need of 150 s, and with one of 400 s, which shows a need of 500 s, THEN the source is given 300 s in both calls
 - GIVEN the same usual time and 1,000 s left WHEN the command is asked for with a recorded duration of 640 s, which shows a need of 800 s, THEN no source starts, the command runs on the machine and its run, stored row and entry hold `outside_result` `not asked` and `outside_reason` `no room`
@@ -66,6 +67,6 @@ WHEN `logs` is given `--kind check` for a thread whose check holds a call ended 
 
 - OSS-AC1 (OSS-B1): With stored rows of a stand-in source's answers for one command that reported 400 s, 900 s and 650 s, in two threads of one workflow, the source is started for that command with 1,125 s; with the same rows it is started with its declared bound for another argument list, for another folder and for a source of another name, and with its declared bound when its only stored answer reported 0 s
 - OSS-AC2 (OCR-B7): A stand-in source is started with its usual time when that is below its declared `bound_s`, with `bound_s` when the usual time is above it and when none is known, and with the same seconds for a recorded duration of the command of 120 s and of 400 s while the limit leaves room for both
-- OSS-AC3 (OSS-B2): With 1,000 s left of the check's limit, a stand-in source is not started, and the entry, the stored row and the run hold `not asked` and `outside_reason` `no room`, for a usual time of 300 s with a recorded duration of 640 s and for no usual time with `bound_s` 600 and a recorded duration of 400 s; the source is started when the seconds left less the command's need equal the seconds it would be given, and no base layout is made for a call left out for lack of room
+- OSS-AC3 (OSS-B2): With 1,000 s left of the check's limit, a stand-in source is not started, and the entry, the stored row and the run hold `not asked` and `outside_reason` `no room`, for a usual time of 300 s with a recorded duration of 640 s and for no usual time with `bound_s` 600 and a recorded duration of 400 s; the source is started when the seconds left less the command's need equal the seconds it would be given, and a call left out for lack of room before the run's base layout exists makes none
 - OSS-AC4 (OSS-B3): The entry, the stored row and the run of a command whose stand-in source did not answer within its bound hold `outside_result` `unavailable`, `bound_s`, `usual_s` (null when none is known) and `used_s`, and those of a source that exits at once, that answers or that was left `not asked` hold none of the three
 - OSS-AC5 (OSS-B4): `logs` with `--kind check` on a fixture thread whose stand-in source did not answer within its bound prints a line with the source's name, the seconds given, the usual time or that none is known and the seconds used, beside the output of the command that ran on the machine, and prints no such line for a thread whose calls were answered or left `not asked`
