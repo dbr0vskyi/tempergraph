@@ -105,8 +105,32 @@ def test_dvh_ac4_the_prompt_writes_an_unowned_value_once_and_asks_it(tmp_path: P
     _prove("DVH-AC4", tmp_path)
 
 
-def test_dvh_ac5_and_rlf_ac10_the_prompt_records_kind_and_owner_in_the_values_section(tmp_path: Path) -> None:  # DVH-AC5, RLF-AC10, AC 4
+def test_dvh_ac5_the_prompt_records_kind_and_owner_in_the_values_section(tmp_path: Path) -> None:  # DVH-AC5, AC 4
     _prove("DVH-AC5", tmp_path)
+
+
+def _values_section_facts(rule_text: str) -> tuple[bool, bool]:
+    """(the hand-off part describes Values by kind and owner place, the example hand-off holds such a line)."""
+    hand_off = rule_text.split("## Hand-off", 1)[-1].split("## Code report", 1)[0]
+    parts = hand_off.split("```")
+    description = _norm(parts[2]) if len(parts) > 2 else ""
+    described = all(p in description for p in ("**values**", "one line for each limit, default, name or fixed wording",
+                                               "the value's kind", "where its owner was found"))
+    example = parts[1] if len(parts) > 1 else ""
+    section = example.split("## Values\n", 1)[1].split("\n## ", 1)[0] if "## Values\n" in example else ""
+    shown = any(re.search(r"\b(defined|setting|owned elsewhere|tuning)\b", ln)
+                and (re.search(r"`[^`]+` \(lines \d+-\d+\)", ln) or "none found" in ln)
+                for ln in section.splitlines() if ln.startswith("- "))
+    return described, shown
+
+
+def test_rlf_ac10_the_hand_off_rule_describes_the_values_section_and_shows_a_line() -> None:  # RLF-AC10, AC 4
+    text = (ROOT / "rules" / "task-notes.rule.md").read_text(encoding="utf-8")
+    assert _values_section_facts(text) == (True, True)
+    without_description = text.replace("one line for each limit, default, name or fixed wording", "")
+    assert _values_section_facts(without_description) == (False, True)
+    without_example = text.replace("## Values\n", "## Other\n")
+    assert _values_section_facts(without_example) == (True, False)
 
 
 def test_pinned_sentences_stay_and_no_sentence_repeats() -> None:  # AC 9
