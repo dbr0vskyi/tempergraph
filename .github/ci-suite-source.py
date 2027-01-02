@@ -16,10 +16,14 @@ What it answers:
 
 The text of a pass is one line for each job read, with its conclusion. The text of a fail holds those lines (the jobs
 that did not succeed last), then one line for each failing test that the logs of those jobs name (`FAILED <id>`, cut at
-the end of the id, in the form the `names` of `test_file_failures` declares), a word in parentheses at the end of the
-line of a job whose log yields none (`log unreadable`, `log too long`, `no failing test named`), and a last line
-`<N> failed test(s)` that the declared `pattern` finds, written only when every failed job named a test. The logs are
-asked for once for each failed job. No other line of a log enters the text.
+the end of the id, in the form the `names` of `test_file_failures` declares): an id is a path inside the command's
+folder with its test parts and parameters, holds no whitespace, no `..` part and no absolute or home path, and is at
+most 300 characters; a failing-test line whose id breaks this names no test. The text holds at most 100 test lines. A
+word in parentheses ends the line of a job whose log yields no test (`log unreadable`, `log too long`, `no failing
+test named`), and a last line `<N> failed test(s)` that the declared `pattern` finds is written only when every failed
+job named a test, no failing-test line was refused and no test was left out. The log of a failed job is read once the
+job has ended, whether or not its run has ended, by one request for that job's log; the logs are asked for once for
+each failed job. No other line of a log enters the text.
 
 Where the run comes from: the newest run of a push or a manual dispatch that the code host holds for the commit and
 that is ready for the command. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
@@ -333,6 +337,12 @@ LOG_CAP = 8_388_608  # the most bytes of one job's log that are read
 COMMANDS_FILE = "tempergraph.commands.json"
 COLOUR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 STAMP = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
+ID_MAX = 300  # the most characters of a failing test's id
+TESTS_MAX = 100  # the most failing-test lines in the text
+# What an id never holds: whitespace, and a `/`, `\` or `~` that no letter, digit, `.` or `_` directly precedes (an
+# absolute or home path). A `..` part is a whole part between `/`, `\`, `[`, `]`, `::` or an end of the id.
+ID_REFUSED = re.compile(r"\s|(?<![\w.])[/\\~]")
+ID_PARTS = re.compile(r"[/\\\[\]]|::")
 
 
 def declared_reading(ctx: Context) -> tuple[re.Pattern[str], re.Pattern[str]] | None:
@@ -355,7 +365,9 @@ def job_log(ctx: Context, view: View, name: str) -> str | None:
     if number is None or ctx.now() >= ctx.wait_ends:
         return None
     try:
-        done = subprocess.run(ctx.host("run", "view", str(view.run_id), "--job", str(number), "--log"),
+        # the host's interface for one job's log: it gives the log of a job that has ended whether or not its run has
+        # ended (the run view refuses it while the run works) and names the repository in its path
+        done = subprocess.run(["gh", "api", f"repos/{REPOSITORY}/actions/jobs/{number}/logs"],
                               cwd=ctx.scratch or ctx.top, env=ctx.env, stdin=subprocess.DEVNULL,
                               capture_output=True, timeout=ctx.call_limit(), check=False)
     except (OSError, subprocess.SubprocessError):
@@ -367,20 +379,24 @@ def job_log(ctx: Context, view: View, name: str) -> str | None:
     return done.stdout.decode("utf-8", errors="replace")
 
 
-def names_in(log: str, names: re.Pattern[str]) -> list[tuple[str, str]]:
+def names_in(log: str, names: re.Pattern[str]) -> tuple[list[tuple[str, str]], int]:
     """The failing tests a log names, in its order: (id, the line cut at the end of the id), the host's prefix and the
-    colour codes removed. An id that begins with `/` or holds a `..` part is no test of the command's folder."""
+    colour codes removed, and the number of failing-test lines refused. An id names a test of the command's folder only
+    when it is at most `ID_MAX` characters and holds no whitespace (nothing is stripped from it), no `..` part and no
+    absolute or home path."""
     found: list[tuple[str, str]] = []
+    refused = 0
     for raw in log.splitlines():
-        line = STAMP.sub("", COLOUR.sub("", raw).rsplit("\t", 1)[-1].lstrip())
+        line = STAMP.sub("", COLOUR.sub("", raw))
         match = names.search(line)
         if match is None:
             continue
         ident = match.group(1)
-        if ident.startswith("/") or ".." in ident.split("::")[0].split("/"):
+        if len(ident) > ID_MAX or ID_REFUSED.search(ident) or ".." in ID_PARTS.split(ident):
+            refused += 1
             continue
         found.append((ident, line[:match.end(1)]))
-    return found
+    return found, refused
 
 
 def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
@@ -404,9 +420,11 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
     bad: list[str] = []
     tests: dict[str, str] = {}  # each failing test once, at its first place
     every_job_named = True
+    refused = 0  # failing-test lines whose id is refused
     for name in failed:  # the log of each job that did not succeed, once, and no other
         log = job_log(ctx, view, name) if reading is not None else ""
-        found = names_in(log, reading[0]) if log and log != LOG_TOO_LONG_MARK and reading is not None else []
+        found, cut = names_in(log, reading[0]) if log and log != LOG_TOO_LONG_MARK and reading is not None else ([], 0)
+        refused += cut
         word = LOG_TOO_LONG if log == LOG_TOO_LONG_MARK else LOG_UNREADABLE if log is None else "" if found else NO_TEST_NAMED
         if reading is None:
             word = NO_TEST_NAMED
@@ -414,8 +432,8 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
             tests.setdefault(ident, line)
         every_job_named = every_job_named and not word
         bad.append(f"{name}: {read[name]}" + (f" ({word})" if word else ""))
-    text = list(tests.values())
-    if failed and every_job_named:
+    text = list(tests.values())[:TESTS_MAX]  # the first tests in the order of the jobs' lines and then of the logs
+    if failed and every_job_named and not refused and len(tests) <= TESTS_MAX:
         text.append(f"{len(tests)} failed test{'s' if len(tests) != 1 else ''}")
     return Verdict(1 if failed else 0, tuple(ok + bad + text))
 

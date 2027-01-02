@@ -4,6 +4,7 @@ that drops one fails."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from tests.conftest import REPO_ROOT
@@ -53,6 +54,35 @@ def test_the_guide_and_the_contributing_notes_say_what_a_fail_names_the_early_an
         assert phrase in section, phrase
     for text in (section, read(REPO_ROOT / "CONTRIBUTING.md")):
         assert "costs no new run" in text
+
+
+SPECS = REPO_ROOT / "plugins" / "tempergraph" / "docs" / "specs"
+ID = re.compile(r"\b(?:CIS|CSA)-(?:B|AC)\d+\b")
+
+
+def test_every_id_the_program_the_ci_source_tests_and_the_guide_name_is_defined_by_the_two_specs() -> None:
+    # AC 4: a behaviour id keeps its meaning, so a citation of an id that no spec defines (a retired one) is a defect
+    defined: set[str] = set()
+    for spec in ("ci-suite-results.spec.md", "ci-suite-answer-text.spec.md"):
+        text = (SPECS / spec).read_text(encoding="utf-8")
+        defined |= set(re.findall(r"^### ((?:CIS|CSA)-B\d+)\b", text, flags=re.MULTILINE))
+        defined |= set(re.findall(r"^- ((?:CIS|CSA)-AC\d+) \(", text, flags=re.MULTILINE))
+    assert "CSA-B10" in defined and "CIS-B27" in defined
+    files = [REPO_ROOT / ".github" / "ci-suite-source.py", GUIDE, *sorted((REPO_ROOT / "plugins" / "tempergraph" / "engine"
+                                                                         / "tests").glob("test_ci_suite_source_*.py"))]
+    assert len(files) == 7
+    for path in files:
+        named = set(ID.findall(path.read_text(encoding="utf-8")))
+        assert named <= defined, (path.name, sorted(named - defined))
+
+
+def test_the_guide_says_a_failed_jobs_log_is_read_while_its_run_works_what_an_id_holds_and_the_bounds() -> None:
+    # AC 4, AC 2
+    section = guide_section()
+    for phrase in ("once the job has ended", "while its run works", "no whitespace", "no `..` part",
+                   "no absolute or home path", "300 characters", "at most 100 test lines", "(no failing test named)",
+                   "no line was refused and no test was left out"):
+        assert phrase in section, phrase
 
 
 def test_the_contributing_notes_say_the_same_in_one_item_that_points_to_the_guide() -> None:
