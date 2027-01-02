@@ -408,6 +408,7 @@ class CheckContext:
                     r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp, prefix=cmd.prefix,
                                    cwd=cmd.cwd or None, reason="no time left", declaration_differs=differs, **marks)
                     self.runs.append(r)
+                    self._cut_row(r, marks)  # OSS-B5: the cut call leaves its row though the command does not start
                     return r
                 seconds = min(seconds, left) if read_from is None else seconds
                 base = min(base, left)
@@ -433,6 +434,7 @@ class CheckContext:
                 spent.bound_s, spent.usual_s, spent.used_s = (
                     marks.get("bound_s"), marks.get("usual_s"), marks.get("used_s"))  # OSS-B3
             spent.declaration_differs = differs
+            self._cut_row(spent, marks)  # OSS-B5
             return spent
         moved = False
         if key is not None and waited and not self.preview:  # TRS-B7: the key names the tree at the start, after a wait
@@ -468,8 +470,16 @@ class CheckContext:
         elif r.finished:  # KIL-B22: every finished command leaves its duration row
             r.before_work = self._before_work(tied)
             self._row(key, cmd, r, False)
+        elif r.not_started:
+            self._cut_row(r, marks)  # OSS-B5: a command that did not start still leaves the cut call's row
         r.declaration_differs = differs  # after the row: a stored run carries no mark (OCR-B4)
         return r
+
+    def _cut_row(self, r: CommandRun, marks: Mapping[str, Any]) -> None:
+        """OSS-B5: the row of a call ended at its bound whose command does not finish on the machine: an empty key and
+        `no_reuse`, so no call is answered from it and no reader counts a duration from it (its `finished` is false)."""
+        if marks.get("bound_s") is not None and not r.finished and not self.preview:
+            _store(self.reuse_store, "", r, no_reuse=True, unit=self._unit())
 
     def _layout_for(self, base: str) -> Callable[[float], Path | None] | None:
         """OSO-B8, OSO-B12: the function that gives a source its start folder in the base layout, None when no layout can
