@@ -19,6 +19,6 @@ The fails-on-the-base proof is made at the landing review; no criterion asks a s
 
 Version and notes: repository tooling only, no change note.
 
-Verify: the repository's declared commands that cover `.github` (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
+Verify: the repository's declared commands for the engine (the CI source's tests live in the engine's test folder), each whole-suite command written exactly as `tempergraph.commands.json` declares it (no added option); the test files the run adds or touches may also be run alone with `-n 0`; `ruff check` on the changed Python files; `python .github/check-versions.py` against the run's base, as CI runs it.
 
-Must not run beside: a run that edits `.github/ci-suite-source.py` or `ci.yml` (`tel2`). Start after `fr1` and `tel2` have landed.
+Must not run beside: a run that edits `.github/ci-suite-source.py` or `ci.yml`. `fr1` and `tel2` have landed. `ob1` (finished, landing) reads the source's answer from the engine side and edits no file of this run. This run edits the program the engine would call for its own suites; the engine then leaves those calls `source program changed` and runs the suites on the machine (OSO-B4), so no setting is needed for it.
