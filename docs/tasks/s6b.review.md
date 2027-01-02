@@ -1,0 +1,17 @@
+# Review: s6b
+
+## Findings
+
+1. `.github/ci-suite-source.py:344` not blocking: an id is refused only for whitespace, a `/`, `\` or `~` with no word character or `.` before it, a `..` part and length. A token-like text with none of these (for example a parameter `[ghp_...]`) still enters the answer as part of the id. Criterion 5 lists "a failing-test line whose id holds a token-like text" among ids that do not enter the answer. The test at `plugins/tempergraph/engine/tests/test_ci_suite_source_reads.py:1189` keeps the token out only by putting a space before it.
+2. `plugins/tempergraph/engine/tests/test_ci_suite_source_documents.py:73` not blocking: `assert len(files) == 7` fails as soon as a test file named `test_ci_suite_source_*.py` is added or removed. The check does not need the count.
+3. `.github/ci-suite-source.py:344` not blocking: `(?<![\w.])[/\\~]` also refuses a relative parameter such as `[a:/b]` or `[http://x]`, because the `/` follows `:`. That is stricter than "absolute or home path", and CSA-B5 states the same rule, so the code agrees with the spec.
+
+## Examined
+
+
+1. `.github/ci-suite-source.py:370` the log is read through `gh api repos/<repo>/actions/jobs/<n>/logs`, which the host serves for an ended job whatever its run does. `.github/ci-suite-source.py:390` strips the byte order mark, time stamp and colour code from each line before `names` is applied. `plugins/tempergraph/engine/tests/test_ci_suite_source_reads.py:1030` proves it with a failed job in an in_progress run, and `:1051` proves it with a log in the host's own format.
+2. `.github/ci-suite-source.py:395` refuses an id over `ID_MAX` (300), an id with whitespace, an absolute or home path, or a `..` part. `:435` caps the text at `TESTS_MAX` (100). `:436` writes no count line when a line was refused or a test was left out. A job whose logs yield only refused lines gets `(no failing test named)`. Spec `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md:52` states the id rule and the bounds, and `:60` states the cap. Tests are `test_ci_suite_source_reads.py:1189`, `:1220` and `:1232`. The id is cut from `match.end(1)`, so it has the name a machine run gives it.
+3. `.github/ci-suite-source.py:390` no longer splits the line on a tab, so a message with a tab keeps its test. `plugins/tempergraph/engine/tests/test_ci_suite_source_reads.py:1067` proves it with tabs after the separator and inside the assertion text.
+4. `plugins/tempergraph/docs/specs/ci-suite-answer-text.spec.md:74` CIS-B20, CIS-B25 and CIS-B26 are retired as CSA-B8, CSA-B9 and CSA-B10, and CSA-B5 to CSA-B7 are new ids. A search of the repository finds no spec, test or source that cites the old ids. `plugins/tempergraph/engine/tests/test_ci_suite_source_documents.py:63` checks that every id cited by the program, the guide and the tests is defined in the two specs.
+5. `plugins/tempergraph/engine/tests/test_ci_suite_source_reads.py:1030` covers the run in progress and `:1051` the host's own line format. `:1067` covers the tab, `:1189` the token-like text, home path and `..` ids, `:1220` the length bound, and `:1232` the 100-test cap. The stand-in at `:48` serves the log only through `gh api`. Existing tests changed at `:1005`, `:1091`, `:1099` and `:1142`, each with a comment that explains it.
+6. `.github/ci-suite-source.py:370` the real-host check is a manual check at the landing review and no step runs it. The change makes the request the host accepts for a job of a run that has not ended, and it does not cover the manual check itself.

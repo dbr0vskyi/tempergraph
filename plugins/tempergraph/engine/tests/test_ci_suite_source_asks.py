@@ -24,6 +24,10 @@ from tests.test_ci_suite_source_reads import (
     all_jobs,
     expect_exit,
     expect_word,
+    failed_log,
+    job_id,
+    log_calls,
+    tid,
     world,  # noqa: F401  (the fixture)
 )
 
@@ -48,8 +52,14 @@ def assert_one_ref_made_and_removed(w: World) -> str:
     return seen[0][1]
 
 
+LOG_PATH = re.compile(r"repos/dbr0vskyi/tempergraph/actions/jobs/\d+/logs")
+
+
 def assert_only_what_is_allowed(w: World) -> None:
-    assert {tuple(c[:2]) for c in w.calls()} <= ALLOWED
+    # the log of a failed job is asked for through the host's interface for one job's log, which names the repository
+    # in its path: a call whose first word is `api` is allowed only with that path (its verb is the word `logs`)
+    assert {("api", "logs") if c[:1] == ["api"] and LOG_PATH.fullmatch(c[1]) else tuple(c[:2]) for c in w.calls()} \
+        <= ALLOWED | {("api", "logs")}
     assert len([c for c in w.changes() if c.startswith("workflow run")]) <= 1
     assert all(c.startswith("workflow run") for c in w.changes())
 
@@ -69,6 +79,24 @@ def test_a_commit_with_no_ended_run_is_pushed_under_one_ref_and_answered_from_th
     expect_exit(res, world, ENGINE, 0 if verdict == "pass" else 1)
     ref = assert_one_ref_made_and_removed(world)
     assert world.changes() == ["workflow run " + ref.removeprefix("refs/heads/")]
+
+
+def test_a_run_asked_for_is_read_through_one_request_for_the_log_of_each_failed_job_of_the_command(
+        world: World) -> None:  # noqa: F811
+    # CSA-AC4: the log requests of an asked run are the host's read interface for one job's log, once for each failed job
+    # of the command (a refused one is not asked a second time), none for a job of another command, none for a pass
+    first, second = SUITE_JOBS[0], SUITE_JOBS[1]
+    world.set_ask({"conclusion": "failure", "jobs": all_jobs(
+        {first: "failure", second: "failure", "lint": "failure"},
+        extra={first: failed_log(tid("a")), second: {"log_refused": True}, "lint": failed_log(tid("l"))})})
+    expect_exit(world.ask(ENGINE), world, ENGINE, 1)
+    assert sorted(log_calls(world)) == sorted(str(job_id(name)) for name in (first, second))
+    assert world.state_calls_without_repository() == []
+    assert_only_what_is_allowed(world)
+    passing = World(world.root / "pass")
+    passing.set_ask({})
+    expect_exit(passing.ask(ENGINE), passing, ENGINE, 0)
+    assert log_calls(passing) == []
 
 
 def test_two_asks_of_one_commit_make_two_different_refs(world: World) -> None:  # noqa: F811

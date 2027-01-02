@@ -455,6 +455,74 @@
       "line": "The improvement loop now reviews sessions that ran on the Antigravity executor instead of skipping them, and names the executor of any unreadable session.",
       "group": "Improvement loop",
       "note": "When a session's raw stream gives no turn, the digest takes its turns and tool calls from the events the run mapped into the activity journal, so the full review names such a session as a target. A session that ended ok with no turn is skipped as unreadable_stream, with its executor on the skipped row and in the line that improve review show and improve review --dry-run print; infra_only is kept for a session that did not end ok."
+    },
+    {
+      "id": "E0.14.0-21",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A run on Antigravity that reaches its quota waits for the reset.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: the pause names the reset and resumes with no decision"
+      },
+      "proof": [
+        "AGU-AC1",
+        "AGU-AC4",
+        "AGU-AC5"
+      ],
+      "line": "A run on Antigravity that reaches its quota now waits for the reset instead of spending its retries.",
+      "group": "Runs",
+      "note": "The quota end is read from the tool's error line and the wording of its result; the reset is counted from the session's end, and the pause takes no decision."
+    },
+    {
+      "id": "E0.14.0-22",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "An outside source is given its usual time (at most its declared bound) or is not called, and a call cut at its bound shows its three numbers in `logs --kind check`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: answers already stored keep their meaning and give the usual time"
+      },
+      "proof": [
+        "OSS-AC1",
+        "OSS-AC2",
+        "OSS-AC3",
+        "OSS-AC4",
+        "OSS-AC5"
+      ],
+      "line": "An outside source gets its usual time or is not called, and a call cut at its bound says so in the check log.",
+      "group": "Outside sources",
+      "note": "The usual time of a source is 1.25 times its longest answered call for the same command across the workflow's runs; with none known the source gets its declared bound. A call the check's limit leaves no room for is recorded as not asked with the reason no room. A call ended at its bound holds bound_s, usual_s and used_s in its run, stored row and entry."
+    },
+    {
+      "id": "E0.14.0-23",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A call cut at its bound counts in its source's usual time, a source is given whole seconds (at least 1), and the check preview names a source the limit cannot hold.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing to do: stored rows keep their meaning and the next call reads them"
+      },
+      "proof": [
+        "OSS-AC1",
+        "OSS-AC6",
+        "OSS-AC7",
+        "OSS-AC8",
+        "OSS-AC9",
+        "OCR-AC4"
+      ],
+      "line": "A source cut at its bound is given more next time, is told whole seconds, and the preview names a call the limit cannot hold.",
+      "group": "Outside sources",
+      "note": "The usual time of a source is 1.25 times the longest of its answered seconds and the seconds its cut calls were given, at most the declared bound. The seconds given are rounded up to a whole number, at least 1, and the source is told that number. The check preview prints one line for each source, command prefix and folder whose call the limit leaves no room for, with the seconds the limit would have to leave; the gate's own check records the call as before."
     }
   ],
   "release": {

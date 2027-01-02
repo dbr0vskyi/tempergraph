@@ -15,7 +15,7 @@ from tempergraph.package.loader import load_package
 ROOT = Path(__file__).resolve().parents[1]
 PROMPTS = ROOT / "prompts"
 PACKAGE = load_package(ROOT)  # loading the package makes its modules importable as `tgwf_temperspec`
-checks =importlib.import_module("tgwf_temperspec.checks")
+checks = importlib.import_module("tgwf_temperspec.checks")
 fmt = importlib.import_module("tgwf_temperspec.specfmt")
 
 CHANGE_WORDS = ("no longer", "any more", "anymore", "known limit", "this change", "used to", "as before", "is now",

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -238,12 +239,22 @@ class AntigravityExecutor:
                           idle_s=req.idle_s, session_key=req.session_key, session_dir=req.session_dir,
                           grace_s=self.grace_s)
         raw = launch(spec, parse, sink, stop=req.stop or self.stop)
+        ended_at = time.time()  # the instant the process ended, read once (AGU-B1)
         first_error = None
+        structured = None
         if err_log is not None and err_log.exists():
             with err_log.open("rb") as f:
                 f.seek(skip)
-                first_error = f.readline()
-        outcome = agy.classify_outcome(reading, raw.exit_code, first_error, raw.stop_reason, req.tools)
+                for n, line in enumerate(f):  # the whole output: a structured line comes at any length (AGO-B18)
+                    one = line.rstrip(b"\n")
+                    if n == 0:
+                        first_error = one
+                    text = one.decode("utf-8", "replace")
+                    if text.startswith(agy.STRUCTURED_PREFIX):
+                        structured = text
+                        break
+        outcome = agy.classify_outcome(reading, raw.exit_code, first_error, raw.stop_reason, req.tools,
+                                       structured_error_line=structured, ended_at=ended_at)
         after = _workspace(req.workdir, owned)
         if before != after:  # EAD-B14: no step tool is enforced here, so the workspace itself is compared
             outcome = agy.workspace_changed(outcome)

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +92,31 @@ def recorded_duration(runs_root: Path | None, argv: Sequence[str], cwd: str | No
         seconds = float(run.get("duration_s") or 0)
         best = seconds if best is None or seconds > best else best
     return best
+
+
+def usual_time(runs_root: Path | None, source: str, argv: Sequence[str], cwd: str | None) -> float | None:
+    """OSS-B1: 1.25 times the longest of the `reported_s` above 0 of the answered rows of the source and the `bound_s`
+    above 0 of its rows cut at their bound (`outside_result` `unavailable`), for the same argument list and folder,
+    over every thread under `runs_root`. None when no such row gives seconds above 0. The product is taken on the
+    numbers as written, so a whole number of seconds does not round up by one."""
+    wanted = list(argv)
+    best = Decimal(0)
+    for run in thread_rows(runs_root):
+        if run.get("source") != source:
+            continue
+        if list(run.get("argv") or []) != wanted or (run.get("cwd") or None) != (cwd or None):
+            continue
+        result = run.get("outside_result")
+        field = "reported_s" if result == "answered" else "bound_s" if result == "unavailable" else None
+        if field is None:
+            continue
+        try:
+            seconds = Decimal(str(float(run.get(field) or 0)))
+        except (TypeError, ValueError, ArithmeticError):
+            continue
+        if seconds.is_finite():
+            best = max(best, seconds)
+    return float(Decimal("1.25") * best) if best > 0 else None
 
 
 # the file path -> (size, modification time in nanoseconds, the (unit, run document) pairs of its rows)

@@ -37,7 +37,7 @@ def _flow() -> Any:
     units = {"a": Step(prompt="Do {request}", tools=["read"], gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-a")])),
              "b": Step(prompt="Then {request}", tools=["read"],
                        gate=Gate(check=callable_ref(calling_check), judge=Judge(stance="V."), criteria=[crit("c-b")],
-                                 check_timeout_s=60))}
+                                 check_timeout_s=120))}  # OSS-B2: room for the fixture source's 60 s bound
     return named(Workflow(order=["a", "b"], units=units, issue_repository="acme/x",
                           allow_commands=[COMMAND, "python3 fake.py"],
                           routing=Routing(description="A step whose check calls a command")))

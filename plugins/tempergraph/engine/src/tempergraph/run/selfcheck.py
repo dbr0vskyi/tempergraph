@@ -150,6 +150,11 @@ def run(state_root: Path, ticket: str, out: IO[str]) -> int:
         out.write(line + "\n")
     for e in checkmod.unfinished_commands(res.runs, store):
         out.write(_unfinished_line(e) + "\n")
+    no_room = {(str(r.get("source") or ""), str(r.get("prefix") or ""), str(r.get("cwd") or ".")): r["room_s"]
+               for r in res.runs if r.get("outside_reason") == "no room" and r.get("room_s") is not None}
+    for (name, prefix, cwd), seconds in no_room.items():  # OSS-B6, OSS-B7: once for each source, prefix and folder
+        out.write(f"source `{name}` for `{prefix}` in `{cwd}`: not asked, no room: the limit would have to leave "
+                  f"{_secs(seconds)} at the call for the source to be asked\n")
     before = dict.fromkeys((str(r.get("prefix") or ""), str(r.get("cwd") or ".")) for r in res.runs
                            if r.get("before_work"))
     for prefix, cwd in before:  # CRR-B19

@@ -130,8 +130,13 @@ def test_ocr_ac4_the_source_starts_once_with_the_command_commit_tree_and_whole_s
     assert starts[0] == {"TEMPERGRAPH_OUTSIDE_COMMAND": "cd sub && make test -j 4",
                          "TEMPERGRAPH_OUTSIDE_COMMIT": repo.commits[-1],
                          "TEMPERGRAPH_OUTSIDE_TREE": _git(repo.root, "rev-parse", "HEAD^{tree}"),
-                         "TEMPERGRAPH_OUTSIDE_SECONDS": "90"}
+                         "TEMPERGRAPH_OUTSIDE_SECONDS": "91"}
     assert got.word == "answered" and got.commit_asked == repo.commits[-1]
+    # a bound under one second is given and told as one whole second (OCR-B7), AC 3
+    tiny = OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=0.4)
+    told: list[float] = []
+    assert go(repo, cmd=cmd, source=tiny, announce=told.append).word == "answered"
+    assert repo.starts()[-1]["TEMPERGRAPH_OUTSIDE_SECONDS"] == "1" and told == [1]
 
 
 def test_ocr_ac11_with_no_layout_function_the_call_is_no_base_layout_and_nothing_starts(repo: Repo) -> None:
@@ -200,24 +205,26 @@ def test_ocr_ac5_a_source_command_the_check_cannot_start_is_unavailable(repo: Re
 
 
 def test_ocr_ac5_the_bound_is_counted_against_the_seconds_left(repo: Repo) -> None:
-    # OCR-AC5
-    src = OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=600)
+    # OCR-AC5, OSS-AC2 (OCR-B7, OSS-B2): the source is given its bound whatever the recorded duration, or is not asked
+    src = OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=60)
     folder = layout.run_folder(repo.out.parent / "state", "wf", "T-1")
     laid = layout.lay_out(folder, repo.root, repo.commits[-1])  # made before the calls: the layout's seconds are small
     kw: dict[str, Any] = {"source": src, "min_start_s": 10, "lay_out": lambda _s: laid}
-    go(repo, left_s=100.5, recorded_s=20, **kw)  # half a second more than the old case: the layout's seconds come off
+    go(repo, left_s=100.5, recorded_s=20, **kw)  # a need of 25 s: 75 s of room hold the bound
     go(repo, left_s=100.5, recorded_s=None, **kw)
     go(repo, left_s=100.5, recorded_s=2, **kw)
-    assert [s["TEMPERGRAPH_OUTSIDE_SECONDS"] for s in repo.starts()] == ["75", "90", "90"]
+    assert [s["TEMPERGRAPH_OUTSIDE_SECONDS"] for s in repo.starts()] == ["60", "60", "60"]
+    short = go(repo, left_s=100.5, recorded_s=40, **kw)  # a need of 50 s: 50 s of room do not hold the bound
+    assert short.word == "not asked" and len(repo.starts()) == 3
     small = OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=15)
     go(repo, source=small, left_s=90, min_start_s=1)
     assert repo.starts()[-1]["TEMPERGRAPH_OUTSIDE_SECONDS"] == "15"
 
 
 def test_ocr_ac5_a_command_that_needs_all_the_seconds_left_is_not_asked(repo: Repo) -> None:
-    # OCR-AC5, OCR-AC3
+    # OCR-AC5, OCR-AC3, OSS-AC3
     got = go(repo, left_s=100, recorded_s=80, min_start_s=10)
-    assert got.word == "not asked" and got.commit_asked == "" and got.run is None
+    assert got.word == "not asked" and got.commit_asked == "" and got.run is None and got.reason == "no room"
     assert repo.starts() == []
     assert go(repo, left_s=5, min_start_s=10).word == "not asked"
 

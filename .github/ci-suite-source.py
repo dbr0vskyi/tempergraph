@@ -9,26 +9,38 @@ gate judges) and `TEMPERGRAPH_OUTSIDE_SECONDS` (the seconds it may take). It pri
 What it answers:
 
 - a pass (`finished` true, `exit_code` 0) or a fail (`exit_code` 1) from the jobs of the CI workflow that run the
-  command's tests, in a run of the workflow whose head is the commit;
+  command's tests, in a run of the workflow whose head is the commit; the command's own jobs decide: a run that has
+  not ended is read once every job of the command has a conclusion, whatever its other jobs do;
 - in every other case a fail-safe answer (`finished` false, `exit_code` null, empty `output`, and as `tail` one word
   of `WORDS`), which makes the engine run the command on the machine.
 
-The text of a pass or a fail is one line for each job read, with its conclusion; a fail of a workflow package's command
-ends with one more line, `K failed job of N: <names>`, that counts its jobs that did not succeed (no test is counted).
+The text of a pass is one line for each job read, with its conclusion. The text of a fail holds those lines (the jobs
+that did not succeed last), then one line for each failing test that the logs of those jobs name (`FAILED <id>`, cut at
+the end of the id, in the form the `names` of `test_file_failures` declares): an id is a path inside the command's
+folder with its test parts and parameters, holds no whitespace or control character, no `..` part and no absolute or home
+path, and is at most 300 characters; a failing-test line whose id breaks this names no test. The text holds at most 100 test lines. A
+word in parentheses ends the line of a job whose log yields no test (`log unreadable`, `log too long`, `no failing
+test named`), and a last line `<N> failed test(s)` that the declared `pattern` finds is written only when every failed
+job named a test, no failing-test line was refused and no test was left out. The log of a failed job is read once the
+job has ended, whether or not its run has ended, by one request for that job's log; the logs are asked for once for
+each failed job. No other line of a log enters the text.
 
-Where the run comes from: the newest ended run of a push or a manual dispatch that the code host holds for the
-commit. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
+Where the run comes from: the newest run of a push or a manual dispatch that the code host holds for the commit and
+that is ready for the command. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
 that names the commit, asks for one manual run of the workflow on that ref, waits for it inside its seconds and removes
-the ref before it ends. It makes nothing else on the code host: no pull request, issue, comment, tag or release. It
+the ref before it ends. A run it answered from before the run ended is left to end (the next ask of the commit reads
+it); a run not ready when the wait ends is cancelled. It makes nothing else on the code host: no pull request, issue, comment, tag or release. It
 trusts the CI only when the workflow file at the commit is, byte for byte, the file of the layout it starts in.
 
 It uses git and the code host's command-line tool as the machine has them, holds no sign-in of its own and reads no
-file but the two workflow files. Python 3.11, standard library only.
+file but the two workflow files and the file of commands `tempergraph.commands.json` (the `test_file_failures` entry
+of the command asked). Python 3.11, standard library only.
 """
 
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 import os
 import re
@@ -88,8 +100,7 @@ RESERVE_S = 15.0  # the most seconds kept at the end for the removal of the ref 
 @dataclass(frozen=True)
 class Suite:
     """The jobs of the workflow, as the code host names them, that run a command's tests, whether they run only that
-    command's tests (a failed job is then the command's failure), and whether it is a workflow package's command (the
-    text of its fail then ends with the count of its failed jobs)."""
+    command's tests (a failed job is then the command's failure), and whether it is a workflow package's command."""
     jobs: tuple[str, ...]
     alone: bool
     package: bool = False
@@ -158,6 +169,8 @@ class View:
     head: str
     jobs: dict[str, str]
     url: str = ""
+    job_ids: dict[str, int] = field(default_factory=dict)  # each job's `databaseId` beside its conclusion in `jobs`
+    run_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -178,7 +191,8 @@ class Context:
     seconds: float
     made: list[tuple[str, str]] = field(default_factory=list)
     asked_ref: str = ""  # the ref this program asked a run on: the one run it may cancel is the run on that ref
-    own_ended: bool = False
+    own_ended: bool = False  # the run it asked for has really ended
+    own_answered: bool = False  # it answered from the run it asked for: that run is never cancelled
     scratch: Path | None = None  # a folder of the program's own: the start folder of every call and the git directory
     gitdir: Path | None = None  # an empty bare repository that reads the commit's objects by path, with no configuration of its own
 
@@ -283,12 +297,17 @@ def read_view(reply: object) -> View:
     if not isinstance(reply, dict) or not isinstance(reply.get("jobs"), list):
         raise Fail(HOST)
     jobs: dict[str, str] = {}
+    ids: dict[str, int] = {}
     for item in reply["jobs"]:
         name = _text(item, "name")
         if not name:
             raise Fail(HOST)
         jobs[name] = _text(item, "conclusion")
-    return View(_text(reply, "status"), _text(reply, "conclusion"), _text(reply, "headSha"), jobs, _text(reply, "url"))
+        number = item.get("databaseId") if isinstance(item, dict) else None
+        if isinstance(number, int) and not isinstance(number, bool):
+            ids[name] = number
+    return View(_text(reply, "status"), _text(reply, "conclusion"), _text(reply, "headSha"), jobs, _text(reply, "url"),
+                ids)
 
 
 def check_workflow_file(ctx: Context) -> None:
@@ -307,11 +326,82 @@ def view_of(ctx: Context, run_id: int) -> View:
     view = read_view(ctx.reply(ctx.host("run", "view", str(run_id), "--json", "status,conclusion,headSha,url,jobs")))
     if not view.url.startswith(RUN_URL_START):  # a run of another repository is no run of this one
         raise Fail(OTHER_COMMIT)
-    return view
+    return dataclasses.replace(view, run_id=run_id)
+
+
+LOG_UNREADABLE = "log unreadable"
+LOG_TOO_LONG = "log too long"
+NO_TEST_NAMED = "no failing test named"
+LOG_TOO_LONG_MARK = "\x00" + LOG_TOO_LONG
+LOG_CAP = 8_388_608  # the most bytes of one job's log that are read
+COMMANDS_FILE = "tempergraph.commands.json"
+COLOUR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+STAMP = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
+ID_MAX = 300  # the most characters of a failing test's id
+TESTS_MAX = 100  # the most failing-test lines in the text
+# What an id never holds: whitespace, a control character (an escape sequence that a terminal would act on), and a `/`,
+# `\` or `~` that no letter, digit, `.` or `_` directly precedes (an absolute or home path). A `..` part is a whole part
+# between `/`, `\`, `[`, `]`, `::` or an end of the id.
+ID_REFUSED = re.compile(r"\s|[\x00-\x1f\x7f-\x9f]|(?<![\w.])[/\\~]")
+ID_PARTS = re.compile(r"[/\\\[\]]|::")
+
+
+def declared_reading(ctx: Context) -> tuple[re.Pattern[str], re.Pattern[str]] | None:
+    """The `names` and the `pattern` that the file of commands of the layout declares (`test_file_failures`) for the
+    command asked, compiled; None when the file, the entry or a form is missing or invalid. Neither form is typed here."""
+    try:
+        declared = json.loads((ctx.top / COMMANDS_FILE).read_text(encoding="utf-8"))
+        entries = declared["test_file_failures"]
+        entry = next(v for k, v in entries.items() if " ".join(k.split()) == " ".join(ctx.command.split()))
+        names, pattern = re.compile(entry["names"]), re.compile(entry["pattern"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration, re.error):
+        return None
+    return (names, pattern) if names.groups >= 1 else None
+
+
+def job_log(ctx: Context, view: View, name: str) -> str | None:
+    """The log of one job, asked for once; None when the host refuses it or gives it after the wait ends, and
+    `LOG_TOO_LONG_MARK` for a log over `LOG_CAP` bytes."""
+    number = view.job_ids.get(name)
+    if number is None or ctx.now() >= ctx.wait_ends:
+        return None
+    try:
+        # the host's interface for one job's log: it gives the log of a job that has ended whether or not its run has
+        # ended (the run view refuses it while the run works) and names the repository in its path
+        done = subprocess.run(["gh", "api", f"repos/{REPOSITORY}/actions/jobs/{number}/logs"],
+                              cwd=ctx.scratch or ctx.top, env=ctx.env, stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=ctx.call_limit(), check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0 or ctx.now() > ctx.wait_ends:
+        return None
+    if len(done.stdout) > LOG_CAP:
+        return LOG_TOO_LONG_MARK
+    return done.stdout.decode("utf-8", errors="replace")
+
+
+def names_in(log: str, names: re.Pattern[str]) -> tuple[list[tuple[str, str]], int]:
+    """The failing tests a log names, in its order: (id, the line cut at the end of the id), the host's prefix and the
+    colour codes removed, and the number of failing-test lines refused. An id names a test of the command's folder only
+    when it is at most `ID_MAX` characters and holds no whitespace (nothing is stripped from it), no `..` part and no
+    absolute or home path."""
+    found: list[tuple[str, str]] = []
+    refused = 0
+    for raw in log.splitlines():
+        line = STAMP.sub("", COLOUR.sub("", raw))
+        match = names.search(line)
+        if match is None:
+            continue
+        ident = match.group(1)
+        if len(ident) > ID_MAX or ID_REFUSED.search(ident) or ".." in ID_PARTS.split(ident):
+            refused += 1
+            continue
+        found.append((ident, line[:match.end(1)]))
+    return found, refused
 
 
 def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
-    """The answer from an ended run, the first condition that applies in the order of CIS-B24."""
+    """The answer from a run that is ready, the first condition that applies in the order of CIS-B24."""
     if view.head != ctx.commit:
         raise Fail(OTHER_COMMIT)
     read = {name: view.jobs.get(name) for name in suite.jobs}
@@ -325,33 +415,66 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
         raise Fail(SKIPPED)
     ok = [f"{name}: {c}" for name, c in read.items() if c == "success"]
     failed = [name for name, c in read.items() if c != "success"]
-    bad = [f"{name}: {read[name]}" for name in failed]
-    if bad and not suite.alone:
+    if failed and not suite.alone:
         raise Fail(NOT_ATTRIBUTABLE)
-    if bad and suite.package:
-        count = f"{len(failed)} failed job{'s' if len(failed) > 1 else ''} of {len(read)}"
-        bad.append(f"{count}: {'; '.join(failed)}")
-    return Verdict(1 if failed else 0, tuple(ok + bad))
+    reading = declared_reading(ctx) if failed else None
+    bad: list[str] = []
+    tests: dict[str, str] = {}  # each failing test once, at its first place
+    every_job_named = True
+    refused = 0  # failing-test lines whose id is refused
+    for name in failed:  # the log of each job that did not succeed, once, and no other
+        log = job_log(ctx, view, name) if reading is not None else ""
+        found, cut = names_in(log, reading[0]) if log and log != LOG_TOO_LONG_MARK and reading is not None else ([], 0)
+        refused += cut
+        word = LOG_TOO_LONG if log == LOG_TOO_LONG_MARK else LOG_UNREADABLE if log is None else "" if found else NO_TEST_NAMED
+        if reading is None:
+            word = NO_TEST_NAMED
+        for ident, line in found:
+            tests.setdefault(ident, line)
+        every_job_named = every_job_named and not word
+        bad.append(f"{name}: {read[name]}" + (f" ({word})" if word else ""))
+    text = list(tests.values())[:TESTS_MAX]  # the first tests in the order of the jobs' lines and then of the logs
+    if failed and every_job_named and not refused and len(tests) <= TESTS_MAX:
+        text.append(f"{len(tests)} failed test{'s' if len(tests) != 1 else ''}")
+    return Verdict(1 if failed else 0, tuple(ok + bad + text))
 
 
-def find_run(ctx: Context) -> tuple[Run | None, Run | None]:
-    """The newest ended run of a push or a manual dispatch of the repository whose head is the commit, and, when there
-    is none, the newest such run that has not ended."""
+def ready(suite: Suite, view: View) -> bool:
+    """CIS-B27: the run is ready for the command when it has ended, or when it lists every job of the command and each
+    has a conclusion, whatever the run's other jobs are doing."""
+    if view.status == "completed":
+        return True
+    return all(view.jobs.get(name) for name in suite.jobs)
+
+
+MAX_VIEWS = 5  # the most views of runs that have not ended for one ask
+
+
+def find_run(ctx: Context, suite: Suite) -> tuple[Run | None, Run | None]:
+    """The newest run of a push or a manual dispatch of the repository whose head is the commit that is ready for the
+    command: the newest ended run, else the newest not-ended run newer than it that is ready (at most `MAX_VIEWS`
+    views). When none is ready, the newest run that has not ended, to wait for."""
     runs = read_runs(ctx.reply(ctx.host("run", "list", "--workflow", WORKFLOW, "--commit", ctx.commit,
                                         "--json", RUN_FIELDS, "--limit", "50")))
-    ended = [r for r in runs if r.status == "completed" and r.event in READ_EVENTS and r.head == ctx.commit
-             and r.url.startswith(RUN_URL_START)]
-    if ended:
-        return max(ended, key=lambda r: r.created), None
-    open_runs = [r for r in runs if r.event in READ_EVENTS and r.head == ctx.commit and r.url.startswith(RUN_URL_START)]
-    return None, max(open_runs, key=lambda r: r.created) if open_runs else None
+    mine = [r for r in runs if r.event in READ_EVENTS and r.head == ctx.commit and r.url.startswith(RUN_URL_START)]
+    ended = [r for r in mine if r.status == "completed"]
+    newest_ended = max(ended, key=lambda r: r.created) if ended else None
+    newer = sorted((r for r in mine if r.status != "completed"
+                    and (newest_ended is None or r.created > newest_ended.created)),
+                   key=lambda r: r.created, reverse=True)
+    for run in newer[:MAX_VIEWS]:
+        if ready(suite, view_of(ctx, run.id)):
+            return run, None
+    if newest_ended is not None:
+        return newest_ended, None
+    return None, newer[0] if newer else None
 
 
-def wait_for(ctx: Context, run_id: int) -> View:
-    """The run `run_id` once it has ended, looking every `POLL_S` seconds until the wait ends."""
+def wait_for(ctx: Context, suite: Suite, run_id: int) -> View:
+    """The run `run_id` once it is ready for the command, looking every `POLL_S` seconds until the wait ends."""
     while True:
         view = view_of(ctx, run_id)
-        if view.status == "completed":
+        if ready(suite, view):
             return view
         left = ctx.wait_ends - ctx.now()
         if left <= 0:
@@ -399,8 +522,9 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
         if runs:
             listed = True
             view = view_of(ctx, max(runs, key=lambda r: r.created).id)
-            if view.status == "completed":
-                ctx.own_ended = True
+            if ready(suite, view):
+                ctx.own_ended = view.status == "completed"
+                ctx.own_answered = True  # a run that goes on is left to end: the next ask reads it (CIS-B28)
                 return classify(ctx, suite, view)
         left = ctx.wait_ends - ctx.now()
         if left <= 0:
@@ -409,8 +533,9 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
 
 
 def cancel_own(ctx: Context) -> None:
-    """A run this program asked for and that has not ended is cancelled: only a run on its own ref, never another."""
-    if not ctx.asked_ref or ctx.own_ended:
+    """A run this program asked for, whose wait ended with no answer from it, is cancelled: only a run on its own ref,
+    never another. A run it answered from is left to end."""
+    if not ctx.asked_ref or ctx.own_ended or ctx.own_answered:
         return
     limit = max(2.0, ctx.reserve / 4)
     try:
@@ -445,14 +570,14 @@ def decide(ctx: Context) -> Verdict:
         raise Fail(OTHER_COMMIT)
     ctx.open_scratch()
     check_workflow_file(ctx)
-    ended, running = find_run(ctx)
-    if ended is not None:
-        view = view_of(ctx, ended.id)
-        if view.status != "completed":
+    found, running = find_run(ctx, suite)
+    if found is not None:
+        view = view_of(ctx, found.id)
+        if not ready(suite, view):
             raise Fail(STILL_RUNNING)
         return classify(ctx, suite, view)
     if running is not None:  # a run of the commit is on its way: wait for it, ask for no second one
-        return classify(ctx, suite, wait_for(ctx, running.id))
+        return classify(ctx, suite, wait_for(ctx, suite, running.id))
     return ask(ctx, suite)
 
 

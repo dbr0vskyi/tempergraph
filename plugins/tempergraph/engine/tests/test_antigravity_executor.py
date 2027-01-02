@@ -28,6 +28,7 @@ CLEAN = FIXTURES / "observed" / "s01-init-text.jsonl"
 SOFT_DENIAL = FIXTURES / "observed" / "s05-soft-denial.jsonl"
 ERROR = FIXTURES / "observed" / "s08-error-empty-conversation.jsonl"
 NO_RESULT = FIXTURES / "observed" / "s11-no-result.jsonl"
+QUOTA = FIXTURES / "observed" / "s15-quota-at-once.jsonl"
 
 
 def git(work: Path, *args: str) -> None:
@@ -177,6 +178,51 @@ def test_an_error_result_is_a_model_failure(rig: Rig):
     res, ex = rig.run()
     assert (res.ok, res.error_kind, res.infra_cause) == (False, "model", None)
     assert ex.last_outcome.class_word == "unknown_model"
+
+
+def test_the_standin_prints_the_first_error_line_then_the_structured_line_of_a_fixture(rig: Rig):
+    # AGU-AC1, AC 1, AC 6: the stand-in replays both error lines of the quota fixture, in that order; the fixture holds
+    # no exit code, so the test gives 3
+    rig.stream(QUOTA)
+    rig.mp.setenv("STANDIN_AGY_EXIT", "3")
+    expected_exit = 3
+    first = structured = None
+    for raw in QUOTA.read_text(encoding="utf-8").split("\n"):
+        if raw.startswith("STDERR first line:"):
+            first = raw[len("STDERR first line:"):].strip()
+        elif raw.startswith("STDERR structured line:"):
+            structured = raw[len("STDERR structured line:"):].strip()
+    assert first and structured and structured.startswith("AGY_ERROR:")
+    _, ex = rig.run()
+    assert ex.last_outcome.exit_code == expected_exit
+    lines = (rig.sessions / "k1" / "stderr.log").read_text(encoding="utf-8").splitlines()
+    assert lines[:2] == [first, structured]
+
+
+def test_a_session_on_the_quota_error_is_a_usage_limit_with_its_reset_AGU_AC4_AC1_AC2(rig: Rig):
+    # AGU-AC4, AGU-B1, AGO-B18; AC 1, AC 2, AC 6: both signs are read from the session's error output, the reset is
+    # counted from the instant the process ended (1h19m46s = 4,786 seconds)
+    import time
+
+    rig.stream(QUOTA)
+    rig.mp.setenv("STANDIN_AGY_EXIT", "3")  # the fixture records no exit code; the test chooses one
+    before = time.time()
+    res, ex = rig.run()
+    after = time.time()
+    assert (res.ok, res.usage_limit, res.error_kind, res.infra_cause) == (False, True, "model", None)
+    assert ex.last_outcome.class_word == "allowance_spent"
+    assert res.usage_limit_resets_at is not None
+    assert before + 4786 <= res.usage_limit_resets_at <= after + 4786
+
+
+@pytest.mark.parametrize("code", [1, 3])
+def test_a_quota_result_with_no_error_output_is_not_a_usage_limit_AGU_AC2_AC1(rig: Rig, code: int):
+    # AGU-AC2, AGO-B18; AC 1, AC 4, AC 6: a request with no session folder has no `stderr.log`, so one sign is missing
+    rig.stream(QUOTA)
+    rig.mp.setenv("STANDIN_AGY_EXIT", str(code))
+    res, ex = rig.run(session_dir=None)
+    assert res.usage_limit is False
+    assert ex.last_outcome.class_word == ("unlisted_error" if code == 1 else "unrecognised")
 
 
 def test_a_stream_that_breaks_off_is_no_result(rig: Rig):

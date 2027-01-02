@@ -7,11 +7,13 @@ writes nothing in the repository.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +45,10 @@ class Asked:
     seconds_used: float = 0.0  # the seconds the source's process took, to count against the check's limit
     isolation: str = ""  # `base layout` exactly when the source's process was started (OSO-B15)
     key: str = ""  # OCR-B10: the reuse key of the tree the answer was tied to (read before and after the source ran)
+    reason: str = ""  # OSS-B2: `no room` for a call left `not asked` because the limit cannot hold its seconds
+    bound_s: float | None = None  # OSS-B3: the seconds given, set only for a call that ended at its bound
+    usual_s: float | None = None  # OSS-B3: the usual time, None when none was known
+    used_s: float | None = None  # OSS-B3: the seconds from the start of the call to its end
 
 
 def command_text(cmd: ResolvedCommand) -> str:
@@ -51,11 +57,38 @@ def command_text(cmd: ResolvedCommand) -> str:
     return f"cd {cmd.cwd} && {words}" if cmd.cwd else words
 
 
-def _bound(source: OutsideSource, left_s: float, min_start_s: float, recorded_s: float | None) -> float:
-    """OCR-B7: the smaller of the declaration's bound and the seconds left less the larger of the minimum start and
-    the need of the recorded duration."""
-    need = max(min_start_s, 1.25 * recorded_s if recorded_s is not None else 0.0)
-    return min(float(source.bound_s), left_s - need)
+def _bound(source: OutsideSource, usual_s: float | None) -> float:
+    """OCR-B7: the smaller of the declaration's bound and the source's usual time (the bound when none is known),
+    rounded up to a whole number of seconds and at least 1."""
+    raw = float(source.bound_s) if usual_s is None else min(float(source.bound_s), usual_s)
+    return float(max(1, math.ceil(raw)))
+
+
+def _need(min_start_s: float, recorded_s: float | None) -> float:
+    """OSS-B2: the larger of the minimum start and 1.25 times the recorded duration, the product taken on the number
+    as written."""
+    times = float(Decimal("1.25") * Decimal(str(recorded_s))) if recorded_s is not None else 0.0
+    return max(min_start_s, times)
+
+
+def _no_room(bound: float, left_s: float, min_start_s: float, recorded_s: float | None) -> bool:
+    """OSS-B2: the seconds left less the larger of the minimum start and the need of the recorded duration are below
+    the seconds the source would be given."""
+    return bound <= 0 or left_s - _need(min_start_s, recorded_s) < bound
+
+
+def room_s(source: OutsideSource, usual_s: float | None, min_start_s: float, recorded_s: float | None) -> float:
+    """OSS-B7: the seconds the check's limit has to leave at a call for the source to be asked: the bound of OCR-B7
+    plus the need of OSS-B2, rounded up to a whole second."""
+    return float(math.ceil(Decimal(str(_bound(source, usual_s))) + Decimal(str(_need(min_start_s, recorded_s)))))
+
+
+def _note(out_dir: Path, number: int, name: str, bound: float, usual_s: float | None, used: float) -> None:
+    """OSS-B4: the one line of a call that ended at its bound, in its own file beside the command's `<n>.out`."""
+    known = "usual time not known" if usual_s is None else f"usual time {round(usual_s)} s"
+    line = f"outside source {name} ended at its bound: given {round(bound)} s, {known}, used {round(used)} s\n"
+    with contextlib.suppress(OSError):  # a source never raises the check (OCR-B13)
+        (out_dir / f"{number}.outside.note").write_text(line, encoding="utf-8")
 
 
 def _last_line(path: Path) -> str | None:
@@ -136,15 +169,18 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
         left_s: float, min_start_s: float, recorded_s: float | None, out_dir: Path, number: int,
         resolve: Callable[[str], ResolvedCommand | CommandRefusal], python_path: Sequence[str] = (),
         scrubber: Callable[[str], str] = scrub, lay_out: Callable[[float], Path | None] | None = None,
-        key_of: Callable[[], str | None] | None = None) -> Asked:
+        key_of: Callable[[], str | None] | None = None, usual_s: float | None = None,
+        announce: Callable[[float], None] | None = None) -> Asked:
     """Ask `source` for the result of `cmd` on the workspace's head commit (OCR-B5, OCR-B8) and tie the answer to the
     tree (OCR-B10). `key_of` gives the call's reuse key as it stands now, None when it cannot be told; by default the
-    key of the tree alone. Never raises for a source's failure: the word says what came of it (OCR-B16)."""
+    key of the tree alone. `usual_s` is the source's usual time (OSS-B1), None when none is known; `announce` gets the
+    seconds the source is given just before it starts. Never raises for a source's failure: the word says what came
+    of it (OCR-B16)."""
     from tempergraph.run.checks import reuse_key  # see `_tie`
 
-    bound = _bound(source, left_s, min_start_s, recorded_s)
-    if bound <= 0:
-        return Asked("not asked")
+    bound = _bound(source, usual_s)
+    if _no_room(bound, left_s, min_start_s, recorded_s):
+        return Asked("not asked", reason="no room")
     try:
         commit = gitmod.head_commit(workdir)
         if not gitmod.workspace_clean(workdir):
@@ -166,11 +202,12 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
     laid = time.monotonic() - started
     if start is None:
         return Asked("no base layout", seconds_used=laid)
-    bound = _bound(source, left_s - laid, min_start_s, recorded_s)
-    if bound <= 0:
-        return Asked("not asked", seconds_used=laid)
+    if _no_room(bound, left_s - laid, min_start_s, recorded_s):
+        return Asked("not asked", seconds_used=laid, reason="no room")
     named = sorted(set(leave_out))
     current = key_of or (lambda: reuse_key(cmd, workdir, python_path, named))
+    if announce is not None:
+        announce(bound)
     before = current()
     own = out_dir / f"{number}.outside.out"
     try:
@@ -179,7 +216,11 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
             "TEMPERGRAPH_OUTSIDE_TREE": tree, "TEMPERGRAPH_OUTSIDE_SECONDS": str(int(bound))})
         used = time.monotonic() - started
         iso = "" if run.not_started else ISOLATED  # OSO-B15: set when the source's process was started
-        if run.not_started or run.timed_out or run.exit_code != 0:
+        if run.timed_out and not run.not_started:  # OSS-B3, OSS-B4: the call ended at its bound
+            _note(out_dir, number, source.name, bound, usual_s, used)
+            return Asked("unavailable", commit, seconds_used=used, isolation=iso, bound_s=bound, usual_s=usual_s,
+                         used_s=used)
+        if run.not_started or run.exit_code != 0:
             return Asked("unavailable", commit, seconds_used=used, isolation=iso)
         line = _last_line(own)
         if line is None:

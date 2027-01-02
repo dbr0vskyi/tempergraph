@@ -67,6 +67,17 @@ def test_ord_ac1_a_used_answer_is_framed_by_asked_before_the_source_and_ended_af
     assert got[1]["outside_result"] == "answered" == _word_of_entry(ctx)
 
 
+def test_ord_ac1_the_asked_record_holds_the_seconds_given_not_the_declared_bound(
+        source: Repo, tmp_path: Path) -> None:  # ORD-AC1, OSS-AC2 (OCR-B7)
+    folder = tmp_path / "runs" / "wf" / "T-0"
+    folder.mkdir(parents=True)
+    run = {"argv": ["python3", "cmd.py"], "cwd": None, "finished": True, "outcome": "finished", "duration_s": 20.0,
+           "source": "elsewhere", "outside_result": "answered", "reported_s": 20.0}
+    (folder / "command_runs.jsonl").write_text(json.dumps({"key": "k", "run": run}) + "\n", encoding="utf-8")
+    got, _starts, _ctx = _call(source, runs_root=tmp_path / "runs" / "wf")
+    assert got[0]["state"] == "asked" and got[0]["bound_s"] == 25  # the usual time, not the declared 60
+
+
 def test_ord_ac1_ended_holds_the_word_of_an_answer_naming_a_commit_whose_tree_differs(source: Repo) -> None:  # ORD-AC1
     old = gitmod.git(["rev-parse", "HEAD"], source.root).strip()
     source.commit({"a.txt": "1\n"})

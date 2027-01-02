@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A command that runs a whole test suite (the engine's, the site's or a workflow package's, as the repository's file of commands lists them) takes its result from the repository's CI through one outside source ([OCR-B1](outside-command-results.spec.md)): a program of the repository, called the CI source here. It answers for exactly the commit it is started with, from a run of the CI on that commit, so that a run does not hold the machine's turn for a suite the CI has run or can run. A run has ended when the code host gives it a conclusion; the jobs of a command are the jobs of the CI's workflow that run that command, or a share of its tests, in its folder. This spec owns the declaration of that one source, which commands it answers, the jobs it reads for each and the order in which what it finds decides its answer, what it asks of the code host when the CI holds no run of the commit, its answers (a pass, a fail, and the fail-safe answers that leave the command to the machine, each with a word of a closed list), what it leaves on the code host, what its text holds, and the agreement of the jobs it reads with the CI file and the file of commands. What a source is started with, how an answer is tied to the tree and used, the seconds a source may take and the folder it starts in are in the specs it depends on. Operators and the people who read a run's check depend on it.
+A command that runs a whole test suite (the engine's, the site's or a workflow package's, as the repository's file of commands lists them) takes its result from the repository's CI through one outside source ([OCR-B1](outside-command-results.spec.md)): a program of the repository, called the CI source here. It answers for exactly the commit it is started with, from a run of the CI on that commit, so that a run does not hold the machine's turn for a suite the CI has run or can run. A run or a job has ended when the code host gives it a conclusion; the jobs of a command are the jobs of the CI's workflow that run that command, or a share of its tests, in its folder; a run is ready for a command when it has ended or lists every job of the command with each of them ended, and the CI source answers from a ready run whatever the run's other jobs are doing. This spec owns the declaration of that one source, which commands it answers, the jobs it reads for each and the order in which what it finds decides its answer, when it answers, what it asks of the code host when the CI holds no run of the commit, its answers (a pass, a fail, and the fail-safe answers that leave the command to the machine, each with a word of a closed list), what it leaves on the code host, and the agreement of the jobs it reads with the CI file and the file of commands. What a source is started with, how an answer is tied to the tree and used, the seconds a source may take and the folder it starts in are in the specs it depends on. Operators and the people who read a run's check depend on it.
 
 ## Depends on
 
@@ -18,6 +18,7 @@ A command that runs a whole test suite (the engine's, the site's or a workflow p
 - What a source is started with, what it answers, the tie of an answer to the tree and the fallback to a run on the machine: `outside-command-results.spec.md`
 - Where a source's declaration and program are read from and the base layout it starts in: `outside-source-origin.spec.md`
 - What a CI job of a workflow package's command runs and that these jobs agree with the file of commands: `ci-package-suite-jobs.spec.md`
+- What the text of a pass or a fail holds, the lines that name the failing tests, the words for a failed job whose log yields none and the logs read for them: `ci-suite-answer-text.spec.md`
 
 ## Behaviours
 
@@ -49,9 +50,9 @@ WHEN the CI source cannot read a pass or a fail for the command from a run of th
 - GIVEN any case of this spec that names a word WHEN it occurs THEN `finished` is false, `exit_code` is null, `output` is empty and `tail` is that word
 - GIVEN a fail-safe answer WHEN the engine reads it THEN the call is `not finished` ([OCR-B16](outside-command-results.spec.md)) and the command runs on the machine ([OCR-B13](outside-command-results.spec.md))
 
-### CIS-B5 A run of the commit that has ended is read, and nothing is pushed
+### CIS-B5 A run of the commit that is ready is read, and nothing is pushed
 
-WHEN the CI holds a run of its workflow that has ended, whose head is the commit and whose event is a push or a manual dispatch THE CI source SHALL answer from the one of such runs that was created last, pushing no ref and asking for no run.
+WHEN the CI holds a run of its workflow that is ready for the command, whose head is the commit and whose event is a push or a manual dispatch THE CI source SHALL answer from the one of such runs that was created last, pushing no ref and asking for no run.
 
 - GIVEN an ended run from a push to the main branch WHEN the commit is asked THEN the answer comes from it and the remote's refs are as they were
 - GIVEN two such runs, the one created earlier failed and the one created later passed WHEN the commit is asked THEN the answer comes from the later
@@ -59,12 +60,28 @@ WHEN the CI holds a run of its workflow that has ended, whose head is the commit
 
 ### CIS-B6 A commit with no such run is run by the CI on a ref
 
-WHEN the CI holds no run that CIS-B5 reads THE CI source SHALL answer from a run that it asks for, once that run has ended, by pushing to one of the repository's own addresses (an HTTPS and an SSH address fixed in the program, tried in that order, the first at which a dry-run push is taken; never read from a remote, the environment or the repository's git configuration) one ref that names the commit and requesting a manual run of the CI's workflow on that ref.
+WHEN the CI holds no run that CIS-B5 reads THE CI source SHALL answer from a run that it asks for, once that run is ready for the command, by pushing to one of the repository's own addresses (an HTTPS and an SSH address fixed in the program, tried in that order, the first at which a dry-run push is taken; never read from a remote, the environment or the repository's git configuration) one ref that names the commit and requesting a manual run of the CI's workflow on that ref.
 
 - GIVEN no run of the commit WHEN it is asked THEN the remote holds one new ref at the commit, the CI holds one manual run on that ref and the answer comes from that run
 - GIVEN only a run of a pull request on the commit WHEN it is asked THEN the same holds
-- GIVEN only a run of the commit that has not ended (a push or a manual dispatch) WHEN it is asked THEN the CI source waits for that run within its seconds, asks for no other, pushes no ref and cancels nothing; when the wait ends the word is `job still running`
-- GIVEN a run the CI source asked for that has not ended when the wait ends WHEN it ends THEN it cancels that run, and no other, and removes its ref
+- GIVEN only a run of the commit that is not ready for the command (a push or a manual dispatch) WHEN it is asked THEN the CI source waits for that run within its seconds, asks for no other, pushes no ref and cancels nothing; when the wait ends the word is `job still running`
+- GIVEN a run the CI source asked for that is not ready for the command when the wait ends WHEN it ends THEN it cancels that run, and no other, and removes its ref
+
+### CIS-B27 A command is answered when its own jobs have ended
+
+WHEN a run of the commit, of a push or a manual dispatch, has not ended and is ready for the asked command THE CI source SHALL answer from that run at once, whatever the run's other jobs are doing.
+
+- GIVEN a run that lists every job of the engine's suite, each ended, and a job of another command still working WHEN the engine's suite is asked THEN the answer is given at once, a pass or a fail as those jobs decide (CIS-B8, CIS-B9)
+- GIVEN a run in which every job of the command but one has ended and that one still works WHEN the command is asked THEN the CI source waits for that job and, when the wait ends first, the word is `job still running`
+- GIVEN a run that has not ended and lists all but one of the command's jobs, the listed ones having ended, WHEN the command is asked THEN the CI source waits and does not answer `job missing` (CIS-B22)
+
+### CIS-B28 A run it asked for is left to end
+
+WHEN the CI source answers from a run that it asked for and that has not ended THE CI source SHALL cancel no run, so that the run goes on to its end.
+
+- GIVEN a run the CI source asked for in which the jobs of the command have ended and another job still works WHEN it answers THEN the code host records no cancellation of any run and the remote holds no ref the CI source made
+- GIVEN that run left to end and another command of the same commit asked next WHEN it is asked THEN the CI source reads that run and asks for no other (CIS-B5, CIS-B6)
+- GIVEN a run the CI source asked for that is not ready for the command when the wait ends WHEN it ends THEN it cancels that run (CIS-B6)
 
 ### CIS-B7 A command is answered from the jobs that run it
 
@@ -76,7 +93,7 @@ WHEN the CI source reads a run for a whole-suite command THE CI source SHALL ans
 
 ### CIS-B8 A pass
 
-WHEN the run the CI source reads has ended and every job of the command ended in success THE CI source SHALL answer with `finished` true and `exit_code` 0.
+WHEN the CI source reads a run ready for the command and every job of the command ended in success THE CI source SHALL answer with `finished` true and `exit_code` 0.
 
 - GIVEN every job that runs the engine's suite succeeded WHEN the engine's suite is asked THEN `exit_code` is 0
 - GIVEN a job that runs the tests of command a and of command b, and every other job of both commands, succeeded WHEN a is asked and b is asked THEN each answer has `exit_code` 0
@@ -84,14 +101,14 @@ WHEN the run the CI source reads has ended and every job of the command ended in
 
 ### CIS-B9 A fail
 
-WHEN the run the CI source reads has ended, a job of the command ended in a way other than success, cancellation or a skip, and every such job runs tests of that command alone, THE CI source SHALL answer with `finished` true and `exit_code` 1.
+WHEN the CI source reads a run ready for the command, a job of the command ended in a way other than success, cancellation or a skip, and every such job runs tests of that command alone, THE CI source SHALL answer with `finished` true and `exit_code` 1.
 
 - GIVEN one of the jobs that run the engine's suite failed and the others succeeded WHEN the engine's suite is asked THEN `exit_code` is 1
 - GIVEN the site's job failed WHEN the site's suite is asked THEN `exit_code` is 1
 
 ### CIS-B10 A failure that is not the command's alone is not attributed
 
-WHEN the run the CI source reads has ended and a job of the command ended in a way other than success, cancellation or a skip and runs tests outside the command too THE CI source SHALL answer fail-safe with the word `failure not attributable`.
+WHEN the CI source reads a run ready for the command and a job of the command ended in a way other than success, cancellation or a skip and runs tests outside the command too THE CI source SHALL answer fail-safe with the word `failure not attributable`.
 
 - GIVEN a job that runs the tests of command a and tests that are not a's, and that failed WHEN a is asked THEN the word is `failure not attributable`
 - GIVEN the same job succeeded and every other job of a succeeded WHEN a is asked THEN the answer is a pass (CIS-B8)
@@ -106,7 +123,7 @@ WHEN the command is a whole-suite command and the CI workflow file at the commit
 
 ### CIS-B12 A run or a job that was cancelled
 
-WHEN the run the CI source reads has ended and it was cancelled or a job of the command was cancelled THE CI source SHALL answer fail-safe with the word `run cancelled`.
+WHEN the CI source reads a run ready for the command that was cancelled or in which a job of the command was cancelled THE CI source SHALL answer fail-safe with the word `run cancelled`.
 
 - GIVEN a run that was cancelled WHEN it is read THEN the word is `run cancelled`
 - GIVEN a run that was not cancelled in which one job of the command was cancelled WHEN it is read THEN the word is `run cancelled`
@@ -121,7 +138,7 @@ WHEN the run the CI source reads has ended and does not list a job of the comman
 
 ### CIS-B23 A job that was skipped
 
-WHEN the run the CI source reads has ended and a job of the command was skipped THE CI source SHALL answer fail-safe with the word `job skipped`.
+WHEN the CI source reads a run ready for the command in which a job of the command was skipped THE CI source SHALL answer fail-safe with the word `job skipped`.
 
 - GIVEN a run in which a job of the command was skipped and the others succeeded WHEN it is read THEN the word is `job skipped`
 - GIVEN a run in which only a job that is no job of the command was skipped and every job of the command succeeded WHEN it is read THEN the answer is a pass
@@ -136,9 +153,9 @@ WHEN more than one of the conditions of CIS-B3, CIS-B8, CIS-B9, CIS-B10, CIS-B11
 
 ### CIS-B13 The wait ends inside the seconds the CI source was started with
 
-WHEN no run that the CI source reads has ended at the moment it must stop waiting so as to end inside the seconds it was started with ([OCR-B8](outside-command-results.spec.md)) THE CI source SHALL end inside those seconds, answering fail-safe with the word `job still running` when the code host lists a run it asked for and with the word `no answer in time` when it lists none.
+WHEN no run that the CI source reads is ready for the command at the moment it must stop waiting so as to end inside the seconds it was started with ([OCR-B8](outside-command-results.spec.md)) THE CI source SHALL end inside those seconds, answering fail-safe with the word `job still running` when the code host lists a run it asked for and with the word `no answer in time` when it lists none.
 
-- GIVEN 20 seconds and a run, asked for, that does not end WHEN the commit is asked THEN the CI source ends inside 20 seconds with `job still running` and the ref it made is gone
+- GIVEN 20 seconds and a run, asked for, in which a job of the command does not end WHEN the commit is asked THEN the CI source ends inside 20 seconds with `job still running` and the ref it made is gone
 - GIVEN 20 seconds and a CI that starts no run WHEN the commit is asked THEN it ends inside 20 seconds with `no answer in time`
 
 ### CIS-B14 A run of another commit is not read
@@ -186,28 +203,6 @@ WHEN the CI source reaches the code host or the remote THE CI source SHALL do so
 - GIVEN a run whose address is in another repository WHEN it is read THEN it is not used
 - GIVEN a token written to files named like credential stores in the home folder WHEN a commit is asked THEN the token is in none of the CI source's output
 
-### CIS-B20 The text of an answer holds job names and conclusions only
-
-WHEN the CI source answers a pass or a fail THE CI source SHALL put in its `tail` and its `output` only the name of each job it read and that job's conclusion, one job to a line, then the line of CIS-B26 where that behaviour gives one, and no line of a job's log, no token, no user name and no home path.
-
-- GIVEN a run in which a job of the engine's suite failed WHEN the engine's answer is read THEN its text holds the name and conclusion of each job read and nothing else
-- GIVEN a failing run whose log holds a token, a user name and a home path WHEN the answer is read THEN none of them is in it
-
-### CIS-B25 The jobs that did not succeed end the text of a fail
-
-WHEN the CI source answers a fail THE CI source SHALL write in its `tail` the lines of the jobs that did not succeed after the lines of the jobs that did.
-
-- GIVEN a fail in which the first job read failed and the others succeeded WHEN the answer is read THEN the last line of its `tail` names the failed job
-- GIVEN a fail in which two jobs failed and one succeeded WHEN the answer is read THEN the lines of the two failed jobs follow the line of the other
-
-### CIS-B26 A fail of a package's command counts its failed jobs
-
-WHEN the CI source answers a fail for a workflow package's whole-suite command THE CI source SHALL end its `tail` and its `output` with one line that reads `K failed job of N:` (`jobs` when K is above 1) and then names the jobs that did not succeed, K being their number and N the number of the command's jobs.
-
-- GIVEN a package's command with two jobs of which one failed WHEN it is asked THEN the last line of its `tail` starts with `1 failed job of 2:`, names that job and matches the pattern that `test_file_failures` of the file of commands declares for the command
-- GIVEN a package's command with two jobs that both failed WHEN it is asked THEN the last line of its `tail` starts with `2 failed jobs of 2:`
-- GIVEN a fail of the engine's or the site's suite WHEN its answer is read THEN its text holds no such line
-
 ### CIS-B21 The jobs it reads agree with the CI file
 
 WHEN the repository's tests run THE repository SHALL fail them when a job of the CI file that runs `python -m pytest` is read by the CI source for no command, when a job the CI source reads is not a job of the CI file, or when the CI source reads jobs for a command that the file of commands does not list, a job being named as the code host names it.
@@ -227,13 +222,13 @@ WHEN the repository's tests run THE repository SHALL fail them when a job of the
 - CIS-AC7 (CIS-B8, CIS-B9, CIS-B10): A run in which every job of the command succeeded gives `exit_code` 0; one in which a job that runs only the command's tests failed gives 1; one in which a job that also runs tests outside the command failed gives `failure not attributable`, and the same run with that job succeeded gives 0
 - CIS-AC8 (CIS-B11): A commit whose CI workflow file differs from the base layout's by one character, one whose file cannot be read and one whose file differs and which has an ended run are each answered `CI file differs` while the stand-in records no push and no request; a commit that leaves the file as it is and changes another file is read from the CI
 - CIS-AC9 (CIS-B12, CIS-B22, CIS-B23): A run that was cancelled and one in which only a job of the command was cancelled give `run cancelled`; an ended run that lists no job of the command and one that lists all but one give `job missing`; a run in which a job of the command was skipped gives `job skipped` and one in which only a job of another command was skipped gives a pass
-- CIS-AC10 (CIS-B13): With 20 seconds and a stand-in whose run never ends, the CI source ends inside 20 seconds with `job still running` and the ref it made removed; with 20 seconds and a stand-in that starts no run it ends inside 20 seconds with `no answer in time`
+- CIS-AC10 (CIS-B13): With 20 seconds and a stand-in in which a job of the command never ends, the CI source ends inside 20 seconds with `job still running` and the ref it made removed; with 20 seconds and a stand-in that starts no run it ends inside 20 seconds with `no answer in time`
 - CIS-AC11 (CIS-B14): A run whose head differs from the commit, because the ref moved after the push, gives `other commit`, and a run whose head is the commit is answered from its jobs
 - CIS-AC12 (CIS-B15, CIS-B16): With no code-host tool on the path, with no such tool and no remote, and with a tool that refuses a request the word is `host unavailable`; with a repository that has no remote and with a remote that refuses the push the word is `not pushable`
 - CIS-AC13 (CIS-B17, CIS-B18): After a pass, a fail, a wait that ends, a failed request after the push and a commit with an ended run, the stand-in's record holds no ref the CI source made, at most one run asked for, and no pull request, issue, comment, tag or release made
-- CIS-AC14 (CIS-B19, CIS-B20): With a token written to files named like credential stores in the test's home folder and a stand-in run whose log holds a token, a user name and a home path, none of the three is in the CI source's output; the `tail` and `output` of a pass and of a fail hold only job names and conclusions, and the line of CIS-B26 for a fail of a package's command; and the program's text names no credential file and no token variable
+- CIS-AC14 (CIS-B19): With a token written to files named like credential stores in the test's home folder and a stand-in run whose log holds a token, a user name and a home path, none of the three is in the CI source's output, and the program's text names no credential file and no token variable
 - CIS-AC15 (CIS-B21): A copy of the CI file with one more job that runs `python -m pytest`, one in which such a job gains a matrix value that adds jobs, one that drops a job the CI source reads and a file of commands that lacks a command the CI source reads jobs for each fail a test of the repository, and the repository as it is passes
 - CIS-AC16 (CIS-B24): A run in which a job of the command failed and another job of the command was skipped gives `job skipped`; a cancelled run that lacks a job of the command gives `run cancelled`; a cancelled run whose head is another commit gives `other commit`; a commit whose workflow file is not the base layout's, with an ended run of it in which every job of the command succeeded, gives `CI file differs`; a command that is not a whole-suite command, asked at such a commit, gives `not a suite command`
-- CIS-AC17 (CIS-B25): In the answer to a fail the lines of the jobs that did not succeed follow the lines of the jobs that did, also when the first job read is the one that failed
 - CIS-AC18 (CIS-B4, CIS-B8, CIS-B9): For each workflow package's command the file of commands lists, a stand-in run gives `exit_code` 0 when all its jobs succeeded and 1 when one failed, and the command is answered with each word of CIS-B4's list but `failure not attributable` in a case that names it
-- CIS-AC19 (CIS-B26): The answer to a fail of a package's command ends with a line that starts with the count of its failed jobs and of its jobs, names the failed ones and matches the pattern that `test_file_failures` declares for the command; a pass, and a fail of the engine's or the site's suite, hold no such line
+- CIS-AC20 (CIS-B27): With a stand-in whose run has not ended and lists every job of a command with each ended, while a job of another command still works, the command is answered at once, with `exit_code` 0 when those jobs succeeded and 1 when one failed; with one job of the command still working the CI source waits and, when the wait ends, answers `job still running`; with a run that has not ended and lists all but one of the command's jobs it answers `job still running` and not `job missing`
+- CIS-AC21 (CIS-B28): After an answer from a run the CI source asked for that had not ended, the stand-in's record holds no cancellation of any run and no ref the CI source made, and a later ask for another command of the same commit reads that run and asks for no other; a run it asked for that is not ready for the command when the wait ends is cancelled, and no other run is

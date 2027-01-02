@@ -25,23 +25,32 @@ from tempergraph.improve import causes
 from tempergraph.run.runner import RunSettings, start
 
 from .fixtures.workflows import two_step
-from .test_antigravity_classify import load_fixture, result_line, results_line, soft_denial_variants
+from .test_antigravity_classify import (
+    QUOTA,
+    load_fixture,
+    load_structured,
+    result_line,
+    results_line,
+    soft_denial_variants,
+)
 from .test_run import judge
 
 RETRY_BUDGET = 2  # the gate's default
 
 
 def result_of(lines: list[bytes], exit_code: int | None, error_line: str | None = None,
-              capabilities: Any = None) -> SessionResult:
+              capabilities: Any = None, structured: str | None = None,
+              ended_at: float | None = None) -> SessionResult:
     """The session result a later executor would build from the outcome of these lines.
 
     `denied` is the outcome's names, as `session.py` takes them from the denied events (a `rule_denied` session has none).
     """
     reading = agy.read_stream(lines)
+    extra: dict[str, Any] = {"structured_error_line": structured, "ended_at": ended_at}
     if capabilities is None:
-        o = agy.classify_outcome(reading, exit_code, error_line)
+        o = agy.classify_outcome(reading, exit_code, error_line, **extra)
     else:
-        o = agy.classify_outcome(reading, exit_code, error_line, None, capabilities)
+        o = agy.classify_outcome(reading, exit_code, error_line, None, capabilities, **extra)
     raw = RawOutcome(exit_code=exit_code, lines=len(lines))
     summary = dataclasses.replace(summarize(reading.events, 0.0), denied=o.denied)
     return build_result(raw, summary, cli_version="1.6.0", argv=[], applied=(),
@@ -207,9 +216,16 @@ def test_an_expired_sign_in_pauses_at_once_and_spends_no_counter_AGO_AC14(repo: 
     assert causes.cause_of(out.payload["reason"]).side == "host"  # the pause's own reason is the host's cause
 
 
-def test_a_spent_allowance_pauses_and_is_not_rerun_AGO_AC14(repo: Path):
+def quota_result(exit_code: int, ended_at: float | None) -> SessionResult:
+    """The session result of the observed quota session (scenario 15) with an exit code the test chooses."""
+    lines, _, first = load_fixture(QUOTA)
+    return result_of(lines, exit_code, first, structured=load_structured(QUOTA), ended_at=ended_at)
+
+
+@pytest.mark.parametrize("exit_code", [3, 1])
+def test_a_spent_allowance_pauses_and_is_not_rerun_AGO_AC14(repo: Path, exit_code: int):
     # AGO-AC14, AGO-B18, BUD-B17, SSN-B11; AC 9
-    res = result_of([results_line(7)], 1)
+    res = quota_result(exit_code, None)
     assert (res.ok, res.usage_limit, res.infra_cause) == (False, True, None)
     out, ex, sleeps = run_gate(repo, res)
     assert out.exit_code is ExitCode.PAUSED, out.message
@@ -217,3 +233,18 @@ def test_a_spent_allowance_pauses_and_is_not_rerun_AGO_AC14(repo: Path):
     assert steps_started(ex) == 1 and sleeps == []
     assert ex.name == "antigravity"
     assert causes.cause_of(out.payload["reason"]).side == "host"  # the pause's own reason is the host's cause
+
+
+@pytest.mark.parametrize("ended_at,resets_at", [(1_800_000_000.0, 1_800_004_786.0), (None, None)])
+def test_a_quota_session_pauses_with_its_reset_and_no_decision_AGU_AC5(
+        repo: Path, ended_at: float | None, resets_at: float | None):
+    # AGU-AC5, AGO-AC14; AC 3 and AC 6 of the task: no retry, no infra try, no judge, the reset in the payload
+    res = quota_result(3, ended_at)
+    assert (res.ok, res.usage_limit, res.usage_limit_resets_at) == (False, True, resets_at)
+    out, ex, sleeps = run_gate(repo, res)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "usage_limit"
+    assert steps_started(ex) == 1 and sleeps == []
+    assert all(c.kind != "judge" for c in ex.calls)
+    assert out.payload["usage_limit_resets_at"] == resets_at
+    assert "--decision" not in out.payload["resume"]
