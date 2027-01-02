@@ -45,6 +45,16 @@ def test_the_guide_and_the_contributing_notes_say_which_suites_the_ci_answers() 
     assert "only the engine's and the site's suites are read" not in section
 
 
+def test_the_guide_and_the_contributing_notes_say_what_a_fail_names_the_early_answer_and_the_run_left_to_end() -> None:
+    # AC 4, CIS-B28
+    section = guide_section()
+    for phrase in ("names its failing tests", "once its own jobs have ended", "left to end",
+                   "is not answered run cancelled"):
+        assert phrase in section, phrase
+    for text in (section, read(REPO_ROOT / "CONTRIBUTING.md")):
+        assert "costs no new run" in text
+
+
 def test_the_contributing_notes_say_the_same_in_one_item_that_points_to_the_guide() -> None:
     # AC 8
     text = read(REPO_ROOT / "CONTRIBUTING.md")
